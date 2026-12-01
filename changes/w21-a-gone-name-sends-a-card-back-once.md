@@ -1,0 +1,1 @@
+A card sent back because a name its landed spec cites is gone is keyed by the name as written, not by the sentence about it, so a later change of the nearest real name does not send it back again; after a re-cut lands, the commits told to the builder and the reviewer are only those since the re-cut.

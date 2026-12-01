@@ -1,0 +1,1 @@
+The slice of the code map given to an agent no longer has a line of commands to run: the reader never finds them, and a slice promises only what a real project can get. It names the files with their symbols and the tests of those files, as before; the pages say the same.

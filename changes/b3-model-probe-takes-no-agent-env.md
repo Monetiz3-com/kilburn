@@ -1,0 +1,2 @@
+### Fixed
+- The model-level probe passes its tool only the base environment and the tool's own sign-in folder variable, not the project's `agent_env`: a cloud account's keys, a cloud switch or an endpoint named there can no longer make the probe bill an account other than the subscription. Its cost sentence says it uses what the tool is signed in with, and a test lists such names in `agent_env` and sees none reach the tool.

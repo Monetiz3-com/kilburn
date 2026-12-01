@@ -1,0 +1,27 @@
+{
+  "wave": 1,
+  "requirements": [
+    "R-1"
+  ],
+  "tasks": [
+    {
+      "id": "T-1",
+      "title": "TBD",
+      "goal": "TBD",
+      "acceptance": [
+        "TBD"
+      ],
+      "paths": [
+        "src/"
+      ],
+      "risk": [],
+      "depends": [],
+      "requirements": [
+        "R-1"
+      ],
+      "must_not": "TBD",
+      "undo": "TBD",
+      "size": "TBD"
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+# recorded from this sandbox's kernel, scrubbed: uid, capabilities, seccomp and no-new-privs as the kernel printed them; each mount keeps its fields except that a source, a super option and a mount point that names a host folder are replaced
+status Uid:	0	0	0	0
+status CapEff:	000001fffeffffff
+status NoNewPrivs:	0
+status Seccomp:	0
+mountinfo 22 27 0:21 / /proc rw - proc scrubbed rw
+mountinfo 23 27 0:22 / /sys rw - sysfs scrubbed rw
+mountinfo 24 27 0:6 / /dev rw - devtmpfs scrubbed rw
+mountinfo 25 24 0:23 / /dev/shm rw - tmpfs scrubbed rw
+mountinfo 26 24 0:24 / /dev/pts rw - devpts scrubbed rw
+mountinfo 27 1 254:0 / / rw - ext4 scrubbed rw
+mountinfo 28 27 254:16 / /host/mount-1 ro - squashfs scrubbed rw
+mountinfo 29 27 254:32 / /host/mount-2 ro - ext4 scrubbed rw
+mountinfo 30 27 254:48 / /host/mount-3 ro - ext4 scrubbed rw
+mountinfo 31 27 254:64 / /host/mount-4 ro - squashfs scrubbed rw
+mountinfo 32 27 254:80 / /host/mount-5 ro - squashfs scrubbed rw
+mountinfo 33 27 0:25 / /host/mount-6 ro - tmpfs scrubbed rw
+mountinfo 34 26 0:26 / /dev/pts rw - devpts scrubbed rw
+mountinfo 35 25 0:27 / /dev/shm rw - tmpfs scrubbed rw
+mountinfo 36 23 0:28 / /sys/fs/cgroup rw - tmpfs scrubbed rw
+mountinfo 37 36 0:29 / /sys/fs/cgroup/cpu rw - cgroup scrubbed rw
+mountinfo 38 36 0:30 / /sys/fs/cgroup/cpuacct rw - cgroup scrubbed rw
+mountinfo 39 36 0:31 / /sys/fs/cgroup/cpuset rw - cgroup scrubbed rw
+mountinfo 40 36 0:32 / /sys/fs/cgroup/memory rw - cgroup scrubbed rw
+mountinfo 41 36 0:33 / /sys/fs/cgroup/devices rw - cgroup scrubbed rw
+mountinfo 42 36 0:34 / /sys/fs/cgroup/freezer rw - cgroup scrubbed rw
+mountinfo 43 36 0:35 / /sys/fs/cgroup/blkio rw - cgroup scrubbed rw
+mountinfo 44 36 0:36 / /sys/fs/cgroup/pids rw - cgroup scrubbed rw
+mountinfo 45 36 0:37 / /sys/fs/cgroup/systemd rw - cgroup scrubbed rw
+mountinfo 46 36 0:38 / /sys/fs/cgroup/unified rw - cgroup2 scrubbed rw
+mountinfo 47 27 0:39 / /host/mount-7 rw - tmpfs scrubbed rw
+attr 

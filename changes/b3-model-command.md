@@ -1,0 +1,2 @@
+### Added
+- `factory model` says what level each job runs at, and what the signed-in model tools offer, in plain words: with no word it shows each job; `factory model probe` asks each tool one tiny request per level with whatever the tool is signed in with (it says how many first, and passes the tool no key of its own) and keeps the answers for the day; `factory model set JOB LEVEL` prepares the settings change and changes nothing, because `jobs` is read from main and takes effect only when the owner's approved change lands there.

@@ -1,0 +1,1 @@
+The large-projects page says, at the top of what was measured, that the readers work the same on a private project as on a public one, and that the public projects are used only because anyone can repeat a measurement on them.

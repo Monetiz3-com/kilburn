@@ -1,0 +1,1 @@
+A shell command that reads a file in the run records folder or the owner's approvals folder (`cat`, `head`, `grep` and the other reading commands, by a path from the agent's working folder) is now stopped for an agent, as the Read tool already was; the approvals folder is also covered when read with the Read tool.

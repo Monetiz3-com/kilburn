@@ -1,0 +1,1 @@
+Eleven known issues of the fourth walk are added with a new roadmap section for the first patch release: lines of the status page and of the status command, a few set-up and cut-over lists, and the version shown before a release. Each says what happens, who it affects and what to do meanwhile.

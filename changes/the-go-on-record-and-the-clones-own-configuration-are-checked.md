@@ -1,0 +1,4 @@
+### Changed
+- The record of what the chat reports the owner was read is written only with names cleaned of control characters, never through a link, never twice for the same list on the same day, and never when nothing was listed; reading it returns only the lines the kit wrote and says how many others there are. The output says "kept in" the file, and says nothing about doctor or the status page until they show it.
+- `factory precheck --kit` refuses a clone whose own configuration file holds a key outside the short list a plain clone holds (a hooks path, a file-system monitor, an ssh command, an alias, an include, a filter, an attributes file, another remote), and names the key; its closing sentence says what is left unlooked at.
+- One wording for an owner with no terminal, in the page, the skill, the FAQ, the hand-over and the kit's own opening: practice mode is not left and real work does not begin.

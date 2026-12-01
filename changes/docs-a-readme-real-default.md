@@ -1,0 +1,4 @@
+### Changed
+- `README.md`: "What you need" says the two facts in the code's order: a real project runs its agents in a container by default and the kit refuses to start one outside it; to run them on your own computer you record that choice yourself (`factory choose where this-computer`), the quickest way to start today, and the kit says at every start what that exposes.
+- `README.md` ("What holds" for agents on this computer) and `THREAT_MODEL.md`: an agent here could also act as the runner's GitHub account and write the runner's own notes on a card; it cannot approve or land work (the same words doctor, the page and the runner print). The typed words may be spelled with a space or a hyphen in either place.
+- `README.md`: only the typed answer takes either spelling; on the command line the place is `this-computer`, with a hyphen.

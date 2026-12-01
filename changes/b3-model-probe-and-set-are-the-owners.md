@@ -1,0 +1,2 @@
+### Fixed
+- `factory model probe` and `factory model set` are the owner's commands and refuse inside an agent's run, as the guard on an agent's tools refuses them by name; `factory model` alone only shows, and an agent may run it. A word nobody listed is refused (the table names the words that only show). One rule and one helper, in the core's hook module, serve the command and the guard, for any command the same way.

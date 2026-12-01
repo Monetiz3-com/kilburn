@@ -1,0 +1,2 @@
+The coverage record's run on a Mac (source 7) and its loose ends of earlier sessions (source 8) are brought up to date from the repository: the Mac fixes now carry the reviewer's verdict, the open lists of the documents standard are empty, and the demo's infrastructure step is built and judged.
+Each row's state and evidence were re-read from the code, the tests and the verdict record; no code changed.

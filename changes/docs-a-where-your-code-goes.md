@@ -1,0 +1,2 @@
+### Changed
+- `README.md` (a first-screen line) and `docs/FAQ.md` (a new answer, "Where does my code go?"): Kilburn itself sends a project only to GitHub, through `gh` and `git`; it computes its code map locally; the model tools it starts send the code they work on to their providers (with API keys through the relay, the relay makes those calls); with the checks on a machine in the owner's cloud account, the code is checked there too.

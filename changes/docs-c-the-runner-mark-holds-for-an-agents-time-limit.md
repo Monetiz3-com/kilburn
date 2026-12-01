@@ -1,0 +1,1 @@
+The runner's page says the runner claims its mark at the start of each tick and before each agent starts and reads it back, that the mark holds for an agent's time limit plus two runner intervals, and its two limits: a gap between two agent starts longer than that, and a project with no page issue, which has no mark; the test holds the limit to halts.runner_stale.

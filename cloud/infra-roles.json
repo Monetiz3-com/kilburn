@@ -1,0 +1,379 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Kilburn's infrastructure roles: for each environment a read-only role that plans and a role that applies one approved plan. This template has not been run in a real account: check each role and setting on first use (see docs/INFRA.md).",
+  "Metadata": {
+    "Cloudflare": {
+      "Note": "Cloudflare is not made by this template. Make one token in the Cloudflare dashboard, scoped to ONE zone, and store it with the command the factory prints (docs/INFRA.md).",
+      "Scope": "one zone",
+      "TokenPermissions": [
+        "Zone: Read",
+        "DNS: Edit"
+      ],
+      "OneTokenPerRole": [
+        "plan: the Zone Read permission only",
+        "apply: the Zone Read and DNS Edit permissions"
+      ]
+    }
+  },
+  "Parameters": {
+    "MachineRoleArn": {
+      "Type": "String",
+      "Description": "The ARN of the checks machine's role (the MachineRole of cloud/machine.json). Only it may take these roles."
+    },
+    "MachineRoleName": {
+      "Type": "String",
+      "Description": "That role's name: the policy that lets it take these four roles is attached to it."
+    },
+    "StateBucket": {
+      "Type": "String",
+      "Description": "The bucket that holds the infrastructure state, the one place the settings allow. It must already exist and must not be public."
+    },
+    "ApplyBoundaryPolicyArn": {
+      "Type": "String",
+      "Description": "A policy you wrote that is the most any apply role may ever do (for example: no IAM changes, no deleting a data store). The apply roles cannot be made without one."
+    },
+    "StagingApplyPolicyArn": {
+      "Type": "String",
+      "Description": "A policy you wrote for exactly what infra/ may manage in staging."
+    },
+    "ProductionApplyPolicyArn": {
+      "Type": "String",
+      "Description": "A policy you wrote for exactly what infra/ may manage in production. Separate from staging's."
+    }
+  },
+  "Resources": {
+    "StagingPlanRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "Description": "Read-only: plans a change to the staging account and changes nothing. It reads the shape of the account, never its data or its secrets.",
+        "MaxSessionDuration": 3600,
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Ref": "MachineRoleArn"
+                }
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "ManagedPolicyArns": [
+          "arn:aws:iam::aws:policy/ReadOnlyAccess"
+        ],
+        "Policies": [
+          {
+            "PolicyName": "plan",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "s3:GetObject"
+                  ],
+                  "Resource": [
+                    {
+                      "Fn::Sub": "arn:aws:s3:::${StateBucket}/staging/*"
+                    }
+                  ]
+                },
+                {
+                  "Effect": "Deny",
+                  "Action": [
+                    "s3:GetObject",
+                    "secretsmanager:GetSecretValue",
+                    "ssm:GetParameter",
+                    "ssm:GetParameters",
+                    "ssm:GetParametersByPath",
+                    "dynamodb:GetItem",
+                    "dynamodb:BatchGetItem",
+                    "dynamodb:Query",
+                    "dynamodb:Scan"
+                  ],
+                  "NotResource": [
+                    {
+                      "Fn::Sub": "arn:aws:s3:::${StateBucket}/staging/*"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "StagingApplyRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "Description": "Applies one saved plan to the staging account, only after you approved that plan. It holds the policy you wrote for what infra/ may manage, inside the boundary you set, and no more.",
+        "MaxSessionDuration": 3600,
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Ref": "MachineRoleArn"
+                }
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "PermissionsBoundary": {
+          "Ref": "ApplyBoundaryPolicyArn"
+        },
+        "ManagedPolicyArns": [
+          {
+            "Ref": "StagingApplyPolicyArn"
+          }
+        ],
+        "Policies": [
+          {
+            "PolicyName": "state",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "s3:GetObject",
+                    "s3:PutObject"
+                  ],
+                  "Resource": [
+                    {
+                      "Fn::Sub": "arn:aws:s3:::${StateBucket}/staging/*"
+                    }
+                  ]
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "s3:ListBucket"
+                  ],
+                  "Resource": [
+                    {
+                      "Fn::Sub": "arn:aws:s3:::${StateBucket}"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "ProductionPlanRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "Description": "Read-only: plans a change to the production account and changes nothing. It reads the shape of the account, never its data or its secrets.",
+        "MaxSessionDuration": 3600,
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Ref": "MachineRoleArn"
+                }
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "ManagedPolicyArns": [
+          "arn:aws:iam::aws:policy/ReadOnlyAccess"
+        ],
+        "Policies": [
+          {
+            "PolicyName": "plan",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "s3:GetObject"
+                  ],
+                  "Resource": [
+                    {
+                      "Fn::Sub": "arn:aws:s3:::${StateBucket}/production/*"
+                    }
+                  ]
+                },
+                {
+                  "Effect": "Deny",
+                  "Action": [
+                    "s3:GetObject",
+                    "secretsmanager:GetSecretValue",
+                    "ssm:GetParameter",
+                    "ssm:GetParameters",
+                    "ssm:GetParametersByPath",
+                    "dynamodb:GetItem",
+                    "dynamodb:BatchGetItem",
+                    "dynamodb:Query",
+                    "dynamodb:Scan"
+                  ],
+                  "NotResource": [
+                    {
+                      "Fn::Sub": "arn:aws:s3:::${StateBucket}/production/*"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "ProductionApplyRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "Description": "Applies one saved plan to the production account, only after you approved that plan. It holds the policy you wrote for what infra/ may manage, inside the boundary you set, and no more.",
+        "MaxSessionDuration": 3600,
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Ref": "MachineRoleArn"
+                }
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "PermissionsBoundary": {
+          "Ref": "ApplyBoundaryPolicyArn"
+        },
+        "ManagedPolicyArns": [
+          {
+            "Ref": "ProductionApplyPolicyArn"
+          }
+        ],
+        "Policies": [
+          {
+            "PolicyName": "state",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "s3:GetObject",
+                    "s3:PutObject"
+                  ],
+                  "Resource": [
+                    {
+                      "Fn::Sub": "arn:aws:s3:::${StateBucket}/production/*"
+                    }
+                  ]
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "s3:ListBucket"
+                  ],
+                  "Resource": [
+                    {
+                      "Fn::Sub": "arn:aws:s3:::${StateBucket}"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "MachineMayTakeInfraRoles": {
+      "Type": "AWS::IAM::ManagedPolicy",
+      "Properties": {
+        "Roles": [
+          {
+            "Ref": "MachineRoleName"
+          }
+        ],
+        "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": [
+                "sts:AssumeRole"
+              ],
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "StagingPlanRole",
+                    "Arn"
+                  ]
+                },
+                {
+                  "Fn::GetAtt": [
+                    "StagingApplyRole",
+                    "Arn"
+                  ]
+                },
+                {
+                  "Fn::GetAtt": [
+                    "ProductionPlanRole",
+                    "Arn"
+                  ]
+                },
+                {
+                  "Fn::GetAtt": [
+                    "ProductionApplyRole",
+                    "Arn"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  },
+  "Outputs": {
+    "StagingPlanRole": {
+      "Value": {
+        "Fn::GetAtt": [
+          "StagingPlanRole",
+          "Arn"
+        ]
+      }
+    },
+    "StagingApplyRole": {
+      "Value": {
+        "Fn::GetAtt": [
+          "StagingApplyRole",
+          "Arn"
+        ]
+      }
+    },
+    "ProductionPlanRole": {
+      "Value": {
+        "Fn::GetAtt": [
+          "ProductionPlanRole",
+          "Arn"
+        ]
+      }
+    },
+    "ProductionApplyRole": {
+      "Value": {
+        "Fn::GetAtt": [
+          "ProductionApplyRole",
+          "Arn"
+        ]
+      }
+    }
+  }
+}

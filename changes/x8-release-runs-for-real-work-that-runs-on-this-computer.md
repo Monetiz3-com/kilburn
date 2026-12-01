@@ -1,0 +1,1 @@
+Staging and promotion now run in the machine pass for a real project whose owner chose to run on this computer, as grading already did: before, changes were graded and landed but the new version was never staged or promoted, and nothing said so. A real project that needs a container wrapper and has none now says in the pass that release was not run, and why.

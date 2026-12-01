@@ -1,0 +1,1 @@
+The shipped packs carry no example profile in this wave: a profile needs runs recorded from the real tool, the kit's recordings of Maven, Gradle and vitest are real but its sbt runs are written from the documentation, and the program document now says so under what is not built.

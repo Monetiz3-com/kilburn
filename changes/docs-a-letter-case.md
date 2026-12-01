@@ -1,0 +1,2 @@
+### Added
+- `THREAT_MODEL.md`: letter case on a disk that does not tell it apart: a rule of paths is matched letter for letter in this version, so a second spelling of a protected name is not refused and such a disk keeps one file for the two; what holds whatever the case (the guard's closed folders, credential files, records and approvals folders, the merge job's forbidden folders, the plan check's case-pair finding); the fix is planned for the next wave. Held by `tests/test_w18_mac.py`.

@@ -1,0 +1,14 @@
+recorded from ts-vitest (vitest/5.1.2 linux-x64 node-v22.23.5) on 2026-11-27
+ RUN  v5.1.2 /work
+ ❯ tests/acceptance/T5/greet.test.ts (0 test) 4ms
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  01:00:02
+   Duration  174ms (transform 61%, import 24%, tests 8%, worker 7%, environment 1%)
+⎯⎯⎯⎯⎯⎯ Failed Suites 2 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/acceptance/T5/greet.test.ts [ tests/acceptance/T5/greet.test.ts ]
+Error: No test found in suite tests/acceptance/T5/greet.test.ts
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+ FAIL  tests/acceptance/T5/greet.test.ts > greet
+Error: No test found in suite greet
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯

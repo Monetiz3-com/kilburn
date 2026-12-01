@@ -1,0 +1,1 @@
+The deny list now lets java run a jar or classes that the project's own build made (under target/ or build/libs/, in a folder git ignores, with the committed pom.xml or build.gradle as it was), judges java's class and module paths like its other file options, and keeps -javaagent:, -agentpath:, @argfile and any written folder refused.

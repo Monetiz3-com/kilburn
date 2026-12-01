@@ -1,0 +1,1 @@
+When the owner has halted the factory, the merge job still takes the old queue's label off a pull request whose version is no longer approved: that write takes a landing away, so the halt lets it out, along with the comment that says the factory is halted. Every other write of the merge job waits for the halt to be lifted.

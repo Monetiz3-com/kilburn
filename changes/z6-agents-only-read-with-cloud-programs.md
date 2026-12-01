@@ -1,0 +1,1 @@
+The guard's list of commands an agent does not run now lets an agent only read with the cloud and cluster programs (one table of verbs, read in the verb's position, on the infrastructure page), refuses a read of a secret value, starts no other model tool, finds a program through links, unwraps more wrappers, and treats publishing as a deploy.

@@ -1,0 +1,1 @@
+The comment lines that mark the kit's block in a project's CODEOWNERS, and the commit message that writes it, no longer carry an old ticket number. A CODEOWNERS file written with the old marker is still recognised: the next `protect --apply` replaces that block with one under the new marker and leaves the project's own lines as they are.

@@ -1,0 +1,3 @@
+### Fixed
+- A tool's instruction file that is the kit's map block with nothing but white space outside it, but not today's text (an older copy after the kit gained a skill), stops the start with its own sentence, "holds an older copy of the kit's map", and says to run `factory install --tool NAME` in the folder again; the words "your own lines" are kept for text outside the markers. Set-up's finder treats the older copy as the kit's own file.
+- A folder that is no repository, or one git cannot open, now stops the start with the "could not all be looked at" sentence like any other tree that cannot be read; the tests' own helper lets a fixture that is no repository say so for itself.

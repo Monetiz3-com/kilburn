@@ -1,0 +1,16 @@
+# not recorded here: constructed from the runtime's documentation (the narrow shape on a kernel with no confinement module: /proc/self/attr/current answers an error, so the program prints an empty `attr` line)
+status Uid:	1000	1000	1000	1000
+status CapEff:	0000000000000000
+status NoNewPrivs:	1
+status Seccomp:	2
+mountinfo 701 600 0:60 / / rw,relatime - overlay overlay rw
+mountinfo 702 701 0:61 / /proc rw,nosuid,nodev,noexec,relatime - proc proc rw
+mountinfo 703 701 0:62 / /dev rw,nosuid - tmpfs tmpfs rw
+mountinfo 704 703 0:63 / /dev/pts rw,nosuid,noexec,relatime - devpts devpts rw
+mountinfo 705 703 0:64 / /dev/shm rw,nosuid,nodev,noexec,relatime - tmpfs shm rw
+mountinfo 706 701 0:65 / /sys ro,nosuid,nodev,noexec,relatime - sysfs sysfs ro
+mountinfo 707 701 8:1 /var/lib/runtime/c1/resolv.conf /etc/resolv.conf rw,relatime - ext4 /dev/sda1 rw
+mountinfo 708 701 8:1 /var/lib/runtime/c1/hostname /etc/hostname rw,relatime - ext4 /dev/sda1 rw
+mountinfo 709 701 8:1 /var/lib/runtime/c1/hosts /etc/hosts rw,relatime - ext4 /dev/sda1 rw
+mountinfo 710 701 8:1 {work} /work rw,relatime - ext4 /dev/sda1 rw
+attr 

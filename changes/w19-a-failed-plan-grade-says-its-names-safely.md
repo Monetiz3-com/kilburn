@@ -1,0 +1,1 @@
+When the merge job fails a plan, the comment it posts now says the reason and the log in safe words: a folder or file name in the plan can no longer close the block of log, mention anyone or become a link, and the plan check's notes are left out of that block because they are posted on their own.

@@ -1,0 +1,1 @@
+Set-up and doctor said nothing about a nested build once any gate covered a path below it, so a gate for `docs/sub/**` silenced the sentence for all of `docs`. A gate now counts only when its path is the folder or above it. The set-up's end list also takes its steps in one call, which keeps the onboarding folder at its ceiling.

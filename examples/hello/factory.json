@@ -1,0 +1,16 @@
+{
+  "repo": "OWNER/REPO",
+  "main": "main",
+  "accounts": {"builder": "BUILDER-LOGIN", "reviewer": "REVIEWER-LOGIN", "reviewer2": "", "merger": "MERGE-ACCOUNT-LOGIN"},
+  "owners": ["YOUR-LOGIN"],
+  "models": {
+    "primary": {"family": "scripted", "command": ["python3", "/path/to/kilburn/examples/hello/agent.py"]},
+    "secondary": {"family": "scripted", "command": ["python3", "/path/to/kilburn/examples/hello/agent.py"]}
+  },
+  "require_two_families": false,
+  "merge_mode": "job",
+  "acceptance_tests": ["tests/acceptance/**/test_*.sh"],
+  "acceptance_test_cmd": "sh {path}",
+  "acceptance_ran_patterns": [],
+  "agent_timeout_minutes": 5
+}

@@ -1,0 +1,1 @@
+The deny list now judges the body of a shell function and the value of an alias defined in a command, covers more database programs (pg_dump, mysqldump, mongodump, cqlsh, sqlcmd and others) with the remote-host rule, refuses a variable as the connection, and refuses supabase with --linked or a remote --db-url.

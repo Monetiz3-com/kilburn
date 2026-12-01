@@ -1,0 +1,1 @@
+The published files no longer name a wave or a round of the build: the code map's notes give its measurements on "a large private project" and name the test that really holds its size, the design record, the settings page, the real-run page and the large-projects page say what happened in plain words, and a test keeps every published file free of them.

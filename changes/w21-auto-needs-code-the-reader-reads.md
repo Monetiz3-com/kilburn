@@ -1,0 +1,1 @@
+The map's auto setting no longer comes on for a project whose main holds only a Dockerfile, a Makefile, shell scripts or other files the reader merely counts: it needs a source file in a language the reader reads, and a pass asks git for main's file list once.

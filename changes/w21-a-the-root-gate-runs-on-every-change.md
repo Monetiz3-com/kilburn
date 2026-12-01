@@ -1,0 +1,1 @@
+A gate's paths mean what they say again when a change decides which gates run: a gate whose paths hold a changed file runs, so a root gate written as `**` runs on every change. Set-up now says so in one sentence when it writes a root gate beside narrower ones, and how to narrow it: put the folders it builds in the gate's `paths`.

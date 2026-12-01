@@ -1,0 +1,14 @@
+recorded from python-pytest (pytest 9.1.1) on 2026-11-26
+F                                                                        [100%]
+=================================== FAILURES ===================================
+__________________________________ G.test_hi ___________________________________
+self = <tests.acceptance.T5.test_greet.G testMethod=test_hi>
+    def test_hi(self):
+>       self.assertEqual(hi(), "hi")
+E       AssertionError: 'x' != 'hi'
+E       - x
+E       + hi
+tests/acceptance/T5/test_greet.py:7: AssertionError
+=========================== short test summary info ============================
+FAILED tests/acceptance/T5/test_greet.py::G::test_hi - AssertionError: 'x' !=...
+1 failed in 0.01s

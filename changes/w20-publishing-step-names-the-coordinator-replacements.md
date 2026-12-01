@@ -1,0 +1,1 @@
+The publishing steps list two more replacements for the learnings page at the release that makes the first public version, so that it names no role of the first project (a stopped coordinator becomes an agent that routes messages), and the test that holds the list checks them.

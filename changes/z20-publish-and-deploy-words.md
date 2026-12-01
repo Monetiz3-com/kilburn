@@ -1,0 +1,1 @@
+The deny list now names the common release, registry, image and deploy tools (nx release, changeset publish, goreleaser, poetry publish, mvn deploy, gradle publish, docker build --push, vercel, eas, fastlane, ansible-playbook and others), and lets their ordinary build and test lines run.

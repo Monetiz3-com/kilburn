@@ -1,0 +1,1 @@
+The time at which a model's limit ends, in `factory pace` and on the page, no longer fails on a computer whose Python has no `time.tzset` (Windows): the clock of that computer is read as it stands. The kit is still not claimed to run outside WSL; this stops that one failure.

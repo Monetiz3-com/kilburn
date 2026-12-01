@@ -1,0 +1,20 @@
+#!/usr/bin/env python3
+"""The second half of the pre-push hook: the lines git gives it on stdin, and a refusal (exit 1) when the commits being
+pushed add what looks like a secret. See scripts/sfk/hook.py (push_secrets) for the rule."""
+
+import sys
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+if __name__ == '__main__':
+    try:  # whatever goes wrong here, the push is refused
+        from sfk import hook
+
+        said = hook.push_secrets(sys.stdin.read().splitlines())
+    except BaseException as e:  # noqa: BLE001
+        said = 'refused: the push could not be checked for secrets (%s)' % type(e).__name__
+    if said:
+        sys.stderr.write(said + '\n')
+    sys.exit(1 if said else 0)

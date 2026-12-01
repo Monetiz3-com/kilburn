@@ -1,0 +1,90 @@
+{
+  "about": "TypeScript tests run by jest (ts-jest).",
+  "settings": {
+    "acceptance_tests": [
+      "tests/acceptance/**/*.test.ts",
+      "tests/acceptance/**/*.spec.ts"
+    ],
+    "acceptance_test_cmd": "npx jest {path}",
+    "acceptance_norun_patterns": [
+      "Test suite failed to run",
+      "Cannot find module",
+      "SyntaxError",
+      "No tests found"
+    ],
+    "acceptance_ran_patterns": [
+      "^Tests:\\s+.*\\b[1-9]\\d* (failed|passed)"
+    ],
+    "acceptance_passed_patterns": [
+      "^Tests:\\s+.*\\b[1-9]\\d* passed"
+    ],
+    "acceptance_failed_patterns": [
+      "^Tests:\\s+.*\\b[1-9]\\d* failed",
+      "^Test Suites:\\s+.*\\b[1-9]\\d* failed",
+      "^FAIL "
+    ],
+    "runner_files": [
+      "**/jest.config.*",
+      "**/jest.setup.*",
+      "**/jest.preset.*",
+      "**/jest-preset.*",
+      "**/babel.config.*",
+      "**/.babelrc",
+      "**/.babelrc.*"
+    ],
+    "runner_lines": {
+      "**/package.json": "\"(?:jest|vitest|babel|ts-jest)\"|\"test\"\\s*:|setupFiles|setupFilesAfterEach|preset|reporters|testEnvironment|globalSetup|globalTeardown|transform"
+    }
+  },
+  "fixtures": {
+    "passed": "fixtures/ts-jest/passed.txt",
+    "failed": "fixtures/ts-jest/failed.txt",
+    "broken": "fixtures/ts-jest/broken.txt",
+    "empty": "fixtures/ts-jest/empty.txt"
+  },
+  "reads": "typescript",
+  "suffixes": [
+    ".ts",
+    ".tsx",
+    ".js",
+    ".jsx",
+    ".mjs",
+    ".cjs"
+  ],
+  "all_cmd": "npx jest",
+  "passing_test": {
+    ".ts": "test('stub', () => {})\n\nexport {}\n",
+    ".tsx": "test('stub', () => {})\n\nexport {}\n",
+    ".js": "test('stub', () => {})\n\nexport {}\n",
+    ".jsx": "test('stub', () => {})\n\nexport {}\n",
+    ".mjs": "test('stub', () => {})\n\nexport {}\n",
+    ".cjs": "test('stub', () => {})\n\nexport {}\n"
+  },
+  "canary": {
+    "exit": 1,
+    "subject": "path",
+    "test": {
+      ".ts": "import { test, expect } from '@jest/globals'\n\ntest('{name}', () => { expect({a}).toBe({b}) })\n",
+      ".tsx": "import { test, expect } from '@jest/globals'\n\ntest('{name}', () => { expect({a}).toBe({b}) })\n",
+      ".mjs": "import { test, expect } from '@jest/globals'\n\ntest('{name}', () => { expect({a}).toBe({b}) })\n",
+      ".jsx": "import { test, expect } from '@jest/globals'\n\ntest('{name}', () => { expect({a}).toBe({b}) })\n",
+      ".js": "const { test, expect } = require('@jest/globals')\n\ntest('{name}', () => { expect({a}).toBe({b}) })\n",
+      ".cjs": "const { test, expect } = require('@jest/globals')\n\ntest('{name}', () => { expect({a}).toBe({b}) })\n"
+    },
+    "cmd": "npx jest --json {path} {canary_path}",
+    "passed": "\"name\":\"[^\"]*{subject}\",\"startTime\":\\d+,\"status\":\"passed\"",
+    "failed": "\"name\":\"[^\"]*{subject}\",\"startTime\":\\d+,\"status\":\"failed\"",
+    "example": {
+      "acceptance": "tests/acceptance/T5/greet.test.ts",
+      "canary": "tests/acceptance/T5/canary_k3x9.test.ts"
+    },
+    "isolation": "jest takes --config and --rootDir, so the judge can be given main's own jest config (a copy outside the tree) and be kept to the acceptance folder; it still loads the build's code and its node_modules, and a config of main's that names setup files runs build code: what stands is the canary. The canary is not a boundary inside one process: a product that prints a report line saying the canary failed, then exits 0, can forge it; it holds against a build that changes how the tests run, not against code that runs inside the test process. What stands against it: main's acceptance test drives the product from outside, the other family's review, and the owner.",
+    "fixtures": {
+      "honest": "fixtures/ts-jest/canary-honest.txt",
+      "all-passed": "fixtures/ts-jest/canary-all-passed.txt",
+      "no-canary": "fixtures/ts-jest/canary-no-canary.txt",
+      "no-acceptance": "fixtures/ts-jest/canary-no-acceptance.txt",
+      "nothing": "fixtures/ts-jest/canary-nothing.txt"
+    }
+  }
+}

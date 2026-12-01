@@ -1,0 +1,7 @@
+{
+  "start": "docker run --rm --name factory-postgres -e POSTGRES_HOST_AUTH_METHOD=trust -p 5432:5432 postgres:16",
+  "ready": "docker exec factory-postgres pg_isready -U postgres",
+  "stop": "docker stop factory-postgres",
+  "limit_seconds": 90,
+  "for": "the tests that need a database"
+}

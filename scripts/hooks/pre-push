@@ -1,0 +1,24 @@
+#!/bin/sh
+# Agent pushes go to task/<id> branches only (task/<id>.s for a spec); the deploy branch is never pushed to by an
+# agent, and no push carries a secret. Set by the runner through core.hooksPath for every agent; branch
+# protection is the authority.
+main="${FACTORY_MAIN:-main}"
+input=$(cat)
+while read -r _local_ref _local_sha remote_ref _remote_sha; do
+  [ -n "$remote_ref" ] || continue  # a push with nothing to send names no branch: it is no refusal
+  case "$remote_ref" in
+    "refs/heads/$main")
+      echo "refused: agents never push to $main; push task/<id> and open a pull request" >&2; exit 1 ;;
+    refs/heads/task/*)  # with the agent's own branch known, the destination must be it: not another task's
+      if [ -n "${FACTORY_BRANCH:-}" ] && [ "$remote_ref" != "refs/heads/$FACTORY_BRANCH" ]; then
+        echo "refused: you push only your own branch $FACTORY_BRANCH, not $remote_ref" >&2; exit 1
+      fi ;;
+    *)
+      echo "refused: agents push only task/<id> branches, not $remote_ref" >&2; exit 1 ;;
+  esac
+done <<EOF
+$input
+EOF
+# and what is pushed is read for secrets: a key or token in the new commits refuses the push, rotated, never printed
+printf '%s\n' "$input" | python3 "$(dirname "$0")/prepush_scan" || exit 1
+exit 0

@@ -1,0 +1,1 @@
+The code map's auto setting is now on for a new project too as soon as main holds source code (after its first landing), so a later wave's plan is held against what earlier waves built; before that, and with the map off, nothing changes.

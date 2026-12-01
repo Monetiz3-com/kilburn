@@ -1,0 +1,1 @@
+A test holds that wrong answers to set-up's question about running agents on this computer end set-up with nothing written and announce no fallback, and the page for `choose` and its landed note (which said wrong answers count as pressing Enter) are corrected by the notes that follow it: the code stops set-up, and only a blank Enter records nothing.

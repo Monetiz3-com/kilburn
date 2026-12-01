@@ -1,0 +1,1 @@
+The most lines of code one task may cover now counts a skipped file (generated, vendored or too large to read) at its full size only when it is code, from the reader's own count of skipped code; skipped data and documents are left out, as unread ones always were.

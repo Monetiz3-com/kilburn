@@ -1,0 +1,1 @@
+The first-hour guide and the first-day page tell the owner about the names step where a plan is opened: what the kit shows, the line to type at the owner's own terminal and why a yes to names is the owner's. A test holds the pages to the code's own heading and the word typed.

@@ -1,0 +1,9 @@
+{
+  "name": "jvm-sbt",
+  "summary": "A Scala or Java project built with sbt: how to run its tests and read the result.",
+  "applies_to": [
+    "build.sbt",
+    "project/**",
+    "**/*.scala"
+  ]
+}

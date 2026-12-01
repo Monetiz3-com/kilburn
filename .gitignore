@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.factory/state/
+.factory/local-leak-terms.txt
+.venv/
+.ruff_cache/
+.factory/runs/
+.factory/infra/

@@ -1,0 +1,6 @@
+{
+  "tool": "codex",
+  "source": "no stable selector found in the tool's own documentation: the tool's default is used",
+  "command": ["codex", "exec", "-"],
+  "tiers": {}
+}

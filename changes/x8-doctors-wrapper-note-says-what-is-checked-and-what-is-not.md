@@ -1,0 +1,1 @@
+The note `factory doctor` gives about the container wrapper no longer says the kit has not checked what it mounts: it says the kit reads the wrapper's text here, that before grading it runs one small program through the wrapper to see what it mounts, and that this check has not yet been run through a real container tool.

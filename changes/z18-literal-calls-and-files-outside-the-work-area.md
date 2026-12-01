@@ -1,0 +1,1 @@
+The deny list now judges a function called with literal words as the command it makes, refuses settings and variables that make a program load a file outside the work area and a registry the project does not name, and says too deeply nested for a very long chain of options.

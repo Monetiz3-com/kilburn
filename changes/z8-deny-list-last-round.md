@@ -1,0 +1,1 @@
+The deny list now refuses a variable that redirects or injects into a cloud program anywhere in the same command line (named, built by quoting or expansion, or sourced), the proxy, certificate and code-loading variables, and the sign-in flags of more cloud programs; a plain context, cluster or user name runs. The page lists the standing limits in one place.

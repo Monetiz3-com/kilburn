@@ -1,0 +1,1 @@
+The web page now names a card by the project's own id before its number, as the issue page and the summary do: `PRJ-102 #501 Export` instead of `#501 Export`, in its lists of what is in progress and what waits. A card with no id of its own reads as before.

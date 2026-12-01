@@ -1,0 +1,1 @@
+With the checks on a separate machine, the plain sentences about where agents run speak of that machine for the tests of a change ("on that machine, behind its container wrapper") and never read this computer's wrapper, so doctor and the runner's start no longer say that tests run as you here and on a separate machine at once.

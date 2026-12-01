@@ -1,0 +1,11 @@
+recorded from ts-jest (30.5.2) on 2026-11-26
+FAIL tests/acceptance/T5/greet.test.ts
+  ● Test suite failed to run
+    tests/acceptance/T5/greet.test.ts:2:20 - error TS2307: Cannot find module '../../../src/greet' or its corresponding type declarations.
+    2 import { hi } from '../../../src/greet'
+                         ~~~~~~~~~~~~~~~~~~~~
+Test Suites: 1 failed, 1 total
+Tests:       0 total
+Snapshots:   0 total
+Time:        0.861 s
+Ran all test suites matching tests/acceptance/T5/greet.test.ts.

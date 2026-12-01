@@ -1,0 +1,1 @@
+When an approval is withdrawn from a change handed to the old queue while observing, the label came off and the merge status said so, but the review status still said approved. A change merged afterwards by the old queue then looked approved to the page's check for changes merged without approval. The withdrawal now sets the review status back to waiting too.

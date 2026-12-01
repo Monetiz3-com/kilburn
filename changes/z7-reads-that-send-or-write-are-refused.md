@@ -1,0 +1,1 @@
+The guard now refuses a read that sends an agent's sign-in elsewhere (a server, endpoint, kubeconfig or similar flag or variable) or writes a file outside the work area, takes terraform output and show off the read list, and lets terraform init run in its one offline form.

@@ -1,0 +1,1 @@
+`factory roster` says who runs now, what finished lately, what waits and why, and the controls in force, all read from GitHub. A `Factory run:` line from an account that is not the factory's own is not believed, and the roster is the same with every local run record removed.

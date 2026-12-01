@@ -1,0 +1,1 @@
+A name a contract cites under Changes or Follows is now refused only when its word is not in the file's text on main (a method, a private helper, a name past the record's cut, a copy's original or a name that is not exported are all found); a file too large to read says cannot tell. One case of the spec check runs in the fast set.

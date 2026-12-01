@@ -1,0 +1,1 @@
+The ceiling decision lines in CONTRIBUTING.md say they were decided by the maintainers in the final review before the first public version; the design record says what its phases are and no longer carries the learning ids of another page.

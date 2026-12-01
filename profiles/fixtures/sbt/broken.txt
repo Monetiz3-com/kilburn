@@ -1,0 +1,15 @@
+recorded from sbt (sbt version in this project: 1.10.7) on 2026-11-27
+[info] welcome to sbt 1.10.7 (Ubuntu Java 21.0.13.0.3)
+[info] loading project definition from /work/project
+[info] loading settings for project tmp5t0pqx_m from build.sbt...
+[info] set current project to tmp5t0pqx_m (in build file:/work/)
+[info] compiling 1 Scala source to /work/target/scala-2.13/test-classes ...
+[error] /work/src/test/scala/acceptance/T5/GreetSpec.scala:2:12: object acme is not a member of package com
+[error] import com.acme.Greet
+[error]            ^
+[error] /work/src/test/scala/acceptance/T5/GreetSpec.scala:4:64: not found: value Greet
+[error] class GreetSpec extends AnyFunSuite { test("says hi") { assert(Greet.hi == "hi") } }
+[error]                                                                ^
+[error] two errors found
+[error] (Test / compileIncremental) Compilation failed
+[error] Total time: 5 s, completed Nov 27, 2026, 4:10:08 AM

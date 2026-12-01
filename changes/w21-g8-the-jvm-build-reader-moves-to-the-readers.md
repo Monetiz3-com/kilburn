@@ -1,0 +1,1 @@
+The reading of JVM build files (sbt, Maven, Gradle and a version catalog) that the package limit uses moves from the core to `scripts/readers/buildfiles.py`: the reader says which libraries and plugins a file names, and the core keeps only the decision whether a change adds new ones. A pom that is not XML is still refused, with the same words. No behaviour changed.

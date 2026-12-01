@@ -1,0 +1,35 @@
+recorded from gradle (Gradle 8.14.3) on 2026-11-26
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build
+> Task :compileJava NO-SOURCE
+> Task :processResources NO-SOURCE
+> Task :classes UP-TO-DATE
+> Task :compileTestJava FAILED
+[Incubating] Problems report is available at: file:///work/build/reports/problems/problems-report.html
+1 actionable task: 1 executed
+/work/src/test/java/acceptance/T5/GreetTest.java:2: error: package com.acme does not exist
+import com.acme.Greet;
+               ^
+/work/src/test/java/acceptance/T5/GreetTest.java:5: error: cannot find symbol
+class GreetTest { @Test void says_hi() { assertEquals("hi", Greet.hi()); } }
+                                                            ^
+  symbol:   variable Greet
+  location: class GreetTest
+2 errors
+FAILURE: Build failed with an exception.
+* What went wrong:
+Execution failed for task ':compileTestJava'.
+> Compilation failed; see the compiler output below.
+  /work/src/test/java/acceptance/T5/GreetTest.java:5: error: cannot find symbol
+  class GreetTest { @Test void says_hi() { assertEquals("hi", Greet.hi()); } }
+                                                              ^
+    symbol:   variable Greet
+    location: class GreetTest
+  /work/src/test/java/acceptance/T5/GreetTest.java:2: error: package com.acme does not exist
+  import com.acme.Greet;
+                 ^
+  2 errors
+* Try:
+> Check your code and dependencies to fix the compilation error(s)
+> Run with --scan to get full insights.
+BUILD FAILED in 5s

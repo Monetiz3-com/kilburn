@@ -1,0 +1,3 @@
+### Fixed
+- An old instruction file is graded on the whole text of each line (and each line joined to the next) after normalising it: prose that tells an agent to deploy, release, publish or force, remote shells, cloud tools, writing requests, decode-and-run, look-alike letters and files the lists cannot read are proposed for hiding, and a file that imports another is graded with it.
+- A rule that matches the acting or clashing words is never offered for the kit's conventions, each offered rule is shown exactly as it will be written, and the listing says the grade is a filter by rules, not a proof.

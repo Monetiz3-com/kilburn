@@ -1,0 +1,45 @@
+{
+  "about": "Python's pytest. Its isolated judge (`judge_cmd`) has been shown on pytest 7.0.1, 8.2.0 and 9.1.1 (Python 3.12 and 3.13); an older pytest than 7 is not shown, and a project on one runs its acceptance tests in the tree.",
+  "settings": {
+    "acceptance_test_cmd": "python3 -m pytest -q {path}",
+    "acceptance_ran_patterns": [
+      "\\b[1-9]\\d* failed\\b",
+      "\\b[1-9]\\d* passed\\b"
+    ],
+    "acceptance_passed_patterns": [
+      "\\b[1-9]\\d* passed\\b"
+    ],
+    "acceptance_failed_patterns": [
+      "\\b[1-9]\\d* (failed|errors?)\\b",
+      "^FAILED ",
+      "^ERROR "
+    ],
+    "judge_cmd": "{python} -I -m pytest -q -c {settings} --rootdir {judge_dir} --confcutdir {judge_dir} -p no:cacheprovider {test}",
+    "judge_settings": [
+      "pytest.ini",
+      ".pytest.ini",
+      "pytest.toml",
+      ".pytest.toml",
+      "pyproject.toml",
+      "tox.ini",
+      "setup.cfg"
+    ],
+    "judge_env": {
+      "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1"
+    }
+  },
+  "fixtures": {
+    "passed": "fixtures/python-pytest/passed.txt",
+    "failed": "fixtures/python-pytest/failed.txt",
+    "broken": "fixtures/python-pytest/broken.txt",
+    "empty": "fixtures/python-pytest/empty.txt"
+  },
+  "reads": "python",
+  "suffixes": [
+    ".py"
+  ],
+  "all_cmd": "python3 -m pytest -q",
+  "passing_test": {
+    ".py": "import unittest\n\n\nclass Stub(unittest.TestCase):\n    def test_stub(self):\n        pass\n"
+  }
+}

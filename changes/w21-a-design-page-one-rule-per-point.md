@@ -1,0 +1,1 @@
+The design page for a later landing is rewritten so each point has one rule: the attack's decisions and the coordinator's rulings are folded into the design itself, the two slices are marked, and the history is told once at the end. Nothing in it is built.

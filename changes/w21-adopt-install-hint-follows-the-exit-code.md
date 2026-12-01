@@ -1,0 +1,1 @@
+Adopt's hint to name the install step now follows the shell's exit codes (127 for a program that is not there, 126 for one that cannot be run), with "command not found" beside another failing code as a second sign. A test that prints "not found" about something else and exits 1 no longer gets the hint.

@@ -1,0 +1,2 @@
+### Added
+- The page's Agents line now begins with which level each job runs at and how many of the levels in use the tools confirmed ("builder at standard; reviewer at strongest (1 of 2 levels in use confirmed by the tools)."), when a job names a level; with none named the page is what it was. The words are written in `scripts/modelchoice/` and ride the sentence the runner already leaves for the page.

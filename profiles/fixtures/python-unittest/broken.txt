@@ -1,0 +1,15 @@
+recorded from python-unittest (Python 3.13.18) on 2026-11-26
+E
+======================================================================
+ERROR: test_greet (unittest.loader._FailedTest.test_greet)
+----------------------------------------------------------------------
+ImportError: Failed to import test module: test_greet
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/unittest/loader.py", line 141, in loadTestsFromName
+    module = __import__(module_name)
+  File "/work/tests/acceptance/T5/test_greet.py", line 2, in <module>
+    from greet import hi
+ModuleNotFoundError: No module named 'greet'
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+FAILED (errors=1)

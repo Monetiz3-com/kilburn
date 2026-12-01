@@ -1,0 +1,1 @@
+The deny list now also judges the options that name a program to run (go -exec and -vettool, a compiler's -wrapper, -fplugin, -specs, -B and -Xclang -load, cmake -P, java -jar and @file) and refuses NAME=<(...); a package manager's output folder is not judged; the known issues say what is left to the owner's review (KI-45).

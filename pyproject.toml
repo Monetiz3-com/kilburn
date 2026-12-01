@@ -1,0 +1,27 @@
+[project]
+name = "kilburn"
+version = "0.9.1"
+description = "A runner that takes GitHub issues to merged pull requests with AI agents, using GitHub as the only evidence and a person for the merge."
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.9"
+dependencies = []
+
+[tool.ruff]
+line-length = 120
+target-version = "py39"
+
+[tool.ruff.format]
+quote-style = "single"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "UP", "I"]
+ignore = ["UP031", "UP032", "UP015", "B905"]
+
+[tool.ruff.lint.isort]
+section-order = ["future", "standard-library", "paths", "third-party", "first-party", "local-folder"]
+known-first-party = ["sfk", "kit_test", "fake", "helpers", "repo_helpers"]
+known-local-folder = ["test_spec", "test_skills"]
+
+[tool.ruff.lint.isort.sections]
+paths = ["_paths"]

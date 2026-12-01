@@ -1,0 +1,15 @@
+recorded from python-unittest (Python 3.13.18) on 2026-11-26
+F
+======================================================================
+FAIL: test_hi (tests.acceptance.T5.test_greet.G.test_hi)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/work/tests/acceptance/T5/test_greet.py", line 7, in test_hi
+    self.assertEqual(hi(), "hi")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: 'x' != 'hi'
+- x
++ hi
+----------------------------------------------------------------------
+Ran 1 test in 0.001s
+FAILED (failures=1)

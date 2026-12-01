@@ -1,0 +1,1 @@
+The test that every test file puts the kit's folder on the path before it imports from there no longer takes a helper that imports nothing from the kit for one that sets the path: a file that imports such a helper and then the kit is now caught.

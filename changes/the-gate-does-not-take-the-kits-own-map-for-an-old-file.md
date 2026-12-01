@@ -1,0 +1,3 @@
+### Fixed
+- A folder in the owner's list covers only the files that were in it when the owner chose: a file added later under a listed folder stops the start, a removal never does. A tree with more names than the cap, or one that cannot be read in a repository, stops the start with a sentence that says so.
+- The kit's own map (a tool's instruction file that is exactly the block install writes there today) is not an old instruction file: the gate and set-up's finder both leave it out, so set-up, install, commit and push no longer stop every start. A file that holds the map beside other text, or the markers around other text, is held and listed, and the sentence says it holds the owner's own lines beside the kit's map.

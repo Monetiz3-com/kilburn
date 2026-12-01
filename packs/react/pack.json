@@ -1,0 +1,9 @@
+{
+  "name": "react",
+  "summary": "A React interface: how to run its component tests and read the result.",
+  "applies_to": [
+    "package.json",
+    "src/**/*.jsx",
+    "src/**/*.tsx"
+  ]
+}

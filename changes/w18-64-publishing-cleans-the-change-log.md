@@ -1,0 +1,1 @@
+The publishing steps now tell the owner to take every build ticket id and build phrase out of the change log at the release that makes version 0.9.0, with the cleaned text ready in docs/program, a line in the list of what to check on the new repository, and a test that holds the step, the text and its currency.

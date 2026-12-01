@@ -1,0 +1,21 @@
+recorded from ts-vitest (vitest/5.1.2 linux-x64 node-v22.23.5) on 2026-11-27
+ RUN  v5.1.2 /work
+ × tests/acceptance/T5/canary_k3x9.test.ts > canary k3x9 9ms
+   → expected 1 to be 2 // Object.is equality
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  01:00:56
+   Duration  158ms (transform 52%, import 22%, tests 20%, worker 6%)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/acceptance/T5/canary_k3x9.test.ts > canary k3x9
+AssertionError: expected 1 to be 2 // Object.is equality
+- Expected
++ Received
+- 2
++ 1
+ ❯ tests/acceptance/T5/canary_k3x9.test.ts:2:39
+      1| import { test, expect } from 'vitest'
+      2| test('canary k3x9', () => { expect(1).toBe(2) })
+       |                                       ^
+      3|
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯

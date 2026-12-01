@@ -1,0 +1,1 @@
+The comments and docstrings of the tests, the scripts and the examples no longer name the people of the build (a numbered builder, a numbered reviewer, the coordinator, an auditor) or label a test by the wave that wrote it; what each test holds is said in plain words. A test keeps it so. Test and class names are unchanged.

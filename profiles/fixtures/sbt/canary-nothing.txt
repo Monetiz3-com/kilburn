@@ -1,0 +1,10 @@
+recorded from sbt (sbt version in this project: 1.10.7) on 2026-11-27
+[info] welcome to sbt 1.10.7 (Ubuntu Java 21.0.13.0.3)
+[info] loading project definition from /work/project
+[info] loading settings for project tmpsto_da6a from build.sbt...
+[info] set current project to tmpsto_da6a (in build file:/work/)
+[info] compiling 1 Scala source to /work/target/scala-2.13/classes ...
+[info] done compiling
+[info] Passed: Total 0, Failed 0, Errors 0, Passed 0
+[info] No tests to run for Test / testOnly
+[success] Total time: 6 s, completed Nov 27, 2026, 4:16:27 AM

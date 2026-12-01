@@ -1,0 +1,7 @@
+recorded from ts-vitest (vitest/5.1.2 linux-x64 node-v22.23.5) on 2026-11-27
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90m/work[39m
+ [32m✓[39m tests/acceptance/T5/greet.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 4[2mms[22m[39m
+[2m Test Files [22m [1m[32m1 passed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[32m1 passed[39m[22m[90m (1)[39m
+[2m   Start at [22m 01:00:09
+[2m   Duration [22m 201ms[2m (transform 59%, import 28%, worker 7%, tests 6%)[22m

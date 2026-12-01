@@ -1,0 +1,20 @@
+recorded from sbt (sbt version in this project: 1.10.7) on 2026-11-27
+[info] welcome to sbt 1.10.7 (Ubuntu Java 21.0.13.0.3)
+[info] loading project definition from /work/project
+[info] loading settings for project tmp1u44nnet from build.sbt...
+[info] set current project to tmp1u44nnet (in build file:/work/)
+[info] compiling 1 Scala source to /work/target/scala-2.13/classes ...
+[info] done compiling
+[info] compiling 1 Scala source to /work/target/scala-2.13/test-classes ...
+[info] done compiling
+[info] GreetSpec
+[error] x says hi
+[error]  'x' != 'hi' (GreetSpec.scala:4)
+[info] Total for specification GreetSpec
+[info] Finished in 242 ms
+[info] 1 example, 1 failure, 0 error
+[error] Failed: Total 1, Failed 1, Errors 0, Passed 0
+[error] Failed tests:
+[error] 	acceptance.T5.GreetSpec
+[error] (Test / testOnly) sbt.TestsFailedException: Tests unsuccessful
+[error] Total time: 12 s, completed Nov 27, 2026, 4:12:06 AM

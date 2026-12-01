@@ -1,0 +1,584 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Kilburn's checks machine. This template has not been run in a real account: check each resource and setting on first use (see docs/MACHINE.md).",
+  "Parameters": {
+    "VpcId": {
+      "Type": "AWS::EC2::VPC::Id",
+      "Description": "A network with outbound access (for GitHub) and no inbound route."
+    },
+    "SubnetId": {
+      "Type": "AWS::EC2::Subnet::Id",
+      "Description": "A private subnet in that network."
+    },
+    "ImageId": {
+      "Type": "AWS::EC2::Image::Id",
+      "Description": "A Linux image with git, python3 and a container runtime."
+    },
+    "InstanceType": {
+      "Type": "String",
+      "Default": "t3.small"
+    },
+    "SecretPrefix": {
+      "Type": "String",
+      "Default": "factory/",
+      "Description": "The machine reads only secrets whose name starts with this."
+    },
+    "WakeSchedule": {
+      "Type": "String",
+      "Default": "rate(1 hour)",
+      "Description": "How often the timer switches the machine on."
+    },
+    "ApprovalCodeBucket": {
+      "Type": "String",
+      "Description": "Where cloud/approve_handler.py and cloud/approve_lambda.py are uploaded as a zip."
+    },
+    "ApprovalCodeKey": {
+      "Type": "String"
+    },
+    "AllowedApprovers": {
+      "Type": "String",
+      "Description": "Comma separated sign-in identities of the owners."
+    },
+    "IdentityHeader": {
+      "Type": "String",
+      "Description": "The header the sign-in gateway sets to the verified identity. Check the real name on first use."
+    },
+    "MaxRunMinutes": {
+      "Type": "Number",
+      "Default": 120,
+      "MinValue": 10,
+      "Description": "The longest one run may last: the machine is switched off after this many minutes, whatever it is doing."
+    },
+    "MonthlySpendLimit": {
+      "Type": "Number",
+      "MinValue": 1,
+      "Description": "What you are willing to spend in a month, in US dollars. You are told when the account is forecast to pass 80 percent of it and again when it passes it. No default: you give it."
+    },
+    "AlertEmail": {
+      "Type": "String",
+      "Description": "Where the spend alert is sent."
+    },
+    "KitAddress": {
+      "Type": "String",
+      "Description": "The address of the kit's repository the machine clones at start-up."
+    },
+    "KitVersion": {
+      "Type": "String",
+      "AllowedPattern": "^[0-9a-f]{40}$|^v[0-9][0-9A-Za-z._-]*$",
+      "Description": "The one commit (40 hex characters) or tag the machine runs. Never a branch: a branch moves."
+    },
+    "ContainerImage": {
+      "Type": "String",
+      "AllowedPattern": "^[^\\s@]+@sha256:[0-9a-f]{64}$",
+      "Description": "The image every graded command runs in, pinned by digest."
+    },
+    "LandingTokenSecret": {
+      "Type": "String",
+      "Description": "The NAME of the secret that holds the landing token. The machine reads it at each start; its value is never in this template."
+    }
+  },
+  "Resources": {
+    "MachineSecurityGroup": {
+      "Type": "AWS::EC2::SecurityGroup",
+      "Properties": {
+        "GroupDescription": "The machine: nothing may connect in",
+        "VpcId": {
+          "Ref": "VpcId"
+        }
+      }
+    },
+    "RecordsBucket": {
+      "Type": "AWS::S3::Bucket",
+      "Properties": {
+        "PublicAccessBlockConfiguration": {
+          "BlockPublicAcls": true,
+          "BlockPublicPolicy": true,
+          "IgnorePublicAcls": true,
+          "RestrictPublicBuckets": true
+        }
+      }
+    },
+    "PageBucket": {
+      "Type": "AWS::S3::Bucket",
+      "Properties": {
+        "PublicAccessBlockConfiguration": {
+          "BlockPublicAcls": true,
+          "BlockPublicPolicy": true,
+          "IgnorePublicAcls": true,
+          "RestrictPublicBuckets": true
+        }
+      }
+    },
+    "MachineRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "ec2.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "machine",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "s3:GetObject",
+                    "s3:ListBucket"
+                  ],
+                  "Resource": [
+                    {
+                      "Fn::GetAtt": [
+                        "RecordsBucket",
+                        "Arn"
+                      ]
+                    },
+                    {
+                      "Fn::Sub": "${RecordsBucket.Arn}/*"
+                    }
+                  ]
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "s3:PutObject"
+                  ],
+                  "Resource": [
+                    {
+                      "Fn::Sub": "${PageBucket.Arn}/*"
+                    }
+                  ]
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "secretsmanager:GetSecretValue"
+                  ],
+                  "Resource": [
+                    {
+                      "Fn::Sub": "arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:${SecretPrefix}*"
+                    }
+                  ]
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "sts:AssumeRole"
+                  ],
+                  "Resource": [
+                    {
+                      "Fn::GetAtt": [
+                        "StagingRole",
+                        "Arn"
+                      ]
+                    },
+                    {
+                      "Fn::GetAtt": [
+                        "ProductionRole",
+                        "Arn"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "MachineProfile": {
+      "Type": "AWS::IAM::InstanceProfile",
+      "Properties": {
+        "Roles": [
+          {
+            "Ref": "MachineRole"
+          }
+        ]
+      }
+    },
+    "Machine": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "ImageId": {
+          "Ref": "ImageId"
+        },
+        "InstanceType": {
+          "Ref": "InstanceType"
+        },
+        "IamInstanceProfile": {
+          "Ref": "MachineProfile"
+        },
+        "InstanceInitiatedShutdownBehavior": "stop",
+        "MetadataOptions": {
+          "HttpTokens": "required"
+        },
+        "NetworkInterfaces": [
+          {
+            "DeviceIndex": "0",
+            "AssociatePublicIpAddress": false,
+            "SubnetId": {
+              "Ref": "SubnetId"
+            },
+            "GroupSet": [
+              {
+                "Ref": "MachineSecurityGroup"
+              }
+            ]
+          }
+        ],
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Sub": "#cloud-config\nwrite_files:\n  - path: /var/lib/cloud/scripts/per-boot/10-factory-loop.sh\n    permissions: '0755'\n    content: |\n      #!/bin/sh\n      mkdir -p -m 0750 /var/lib/factory/hidden\n      shutdown -h +${MaxRunMinutes}\n      command -v docker >/dev/null 2>&1 || command -v podman >/dev/null 2>&1 || dnf install -y docker || apt-get install -y docker.io\n      systemctl start docker\n      [ -d /opt/factory/.git ] || git clone ${KitAddress} /opt/factory\n      cd /opt/factory && git fetch --tags origin && git checkout --detach ${KitVersion}\n      docker pull ${ContainerImage}\n      export FACTORY_GRADE_WRAPPER='[\"docker\",\"run\",\"--rm\",\"--network\",\"none\",\"--user\",\"65534:65534\",\"--cap-drop\",\"ALL\",\"--security-opt\",\"no-new-privileges\",\"--read-only\",\"-v\",\"{work}:/work\",\"-w\",\"/work\",\"${ContainerImage}\"]'\n      export GH_TOKEN=$(aws secretsmanager get-secret-value --region ${AWS::Region} --secret-id ${LandingTokenSecret} --query SecretString --output text)\n      python3 scripts/factory.py machine --once > /var/log/factory-first-pass.log 2>&1\n      cat /var/log/factory-first-pass.log\n      python3 scripts/factory.py machine --loop\n      shutdown -h now\n"
+          }
+        }
+      }
+    },
+    "StagingRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "Description": "Used only by the release step. Add the staging permissions the project needs, and no production ones.",
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Fn::GetAtt": [
+                    "MachineRole",
+                    "Arn"
+                  ]
+                }
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        }
+      }
+    },
+    "ProductionRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "Description": "Used only by the release step. Add the production permissions the project needs.",
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Fn::GetAtt": [
+                    "MachineRole",
+                    "Arn"
+                  ]
+                }
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        }
+      }
+    },
+    "ApprovalFunctionRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "lambda.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "ManagedPolicyArns": [
+          "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+        ],
+        "Policies": [
+          {
+            "PolicyName": "records",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "s3:PutObject"
+                  ],
+                  "Resource": [
+                    {
+                      "Fn::Sub": "${RecordsBucket.Arn}/*"
+                    }
+                  ]
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "s3:GetObject"
+                  ],
+                  "Resource": [
+                    {
+                      "Fn::Sub": "${PageBucket.Arn}/page.json"
+                    }
+                  ]
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "kms:Sign"
+                  ],
+                  "Resource": [
+                    {
+                      "Fn::GetAtt": [
+                        "ApprovalKey",
+                        "Arn"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "ApprovalFunction": {
+      "Type": "AWS::Lambda::Function",
+      "Properties": {
+        "Runtime": "python3.12",
+        "Handler": "approve_lambda.lambda_handler",
+        "Role": {
+          "Fn::GetAtt": [
+            "ApprovalFunctionRole",
+            "Arn"
+          ]
+        },
+        "Timeout": 10,
+        "Code": {
+          "S3Bucket": {
+            "Ref": "ApprovalCodeBucket"
+          },
+          "S3Key": {
+            "Ref": "ApprovalCodeKey"
+          }
+        },
+        "Environment": {
+          "Variables": {
+            "RECORDS_BUCKET": {
+              "Ref": "RecordsBucket"
+            },
+            "PAGE_BUCKET": {
+              "Ref": "PageBucket"
+            },
+            "APPROVE_ALLOWED": {
+              "Ref": "AllowedApprovers"
+            },
+            "APPROVE_IDENTITY_HEADER": {
+              "Ref": "IdentityHeader"
+            },
+            "APPROVAL_KEY_ID": {
+              "Ref": "ApprovalKey"
+            }
+          }
+        }
+      }
+    },
+    "ApprovalUrl": {
+      "Type": "AWS::Lambda::Url",
+      "Properties": {
+        "AuthType": "AWS_IAM",
+        "TargetFunctionArn": {
+          "Fn::GetAtt": [
+            "ApprovalFunction",
+            "Arn"
+          ]
+        }
+      }
+    },
+    "WakeRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "scheduler.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "wake",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "ec2:StartInstances"
+                  ],
+                  "Resource": [
+                    {
+                      "Fn::Sub": "arn:aws:ec2:${AWS::Region}:${AWS::AccountId}:instance/${Machine}"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "WakeTimer": {
+      "Type": "AWS::Scheduler::Schedule",
+      "Properties": {
+        "ScheduleExpression": {
+          "Ref": "WakeSchedule"
+        },
+        "FlexibleTimeWindow": {
+          "Mode": "OFF"
+        },
+        "Target": {
+          "Arn": "arn:aws:scheduler:::aws-sdk:ec2:startInstances",
+          "RoleArn": {
+            "Fn::GetAtt": [
+              "WakeRole",
+              "Arn"
+            ]
+          },
+          "Input": {
+            "Fn::Sub": "{\"InstanceIds\": [\"${Machine}\"]}"
+          }
+        }
+      }
+    },
+    "SpendAlert": {
+      "Type": "AWS::Budgets::Budget",
+      "Properties": {
+        "Budget": {
+          "BudgetType": "COST",
+          "TimeUnit": "MONTHLY",
+          "BudgetLimit": {
+            "Amount": {
+              "Ref": "MonthlySpendLimit"
+            },
+            "Unit": "USD"
+          }
+        },
+        "NotificationsWithSubscribers": [
+          {
+            "Notification": {
+              "NotificationType": "FORECASTED",
+              "ComparisonOperator": "GREATER_THAN",
+              "Threshold": 80,
+              "ThresholdType": "PERCENTAGE"
+            },
+            "Subscribers": [
+              {
+                "SubscriptionType": "EMAIL",
+                "Address": {
+                  "Ref": "AlertEmail"
+                }
+              }
+            ]
+          },
+          {
+            "Notification": {
+              "NotificationType": "ACTUAL",
+              "ComparisonOperator": "GREATER_THAN",
+              "Threshold": 100,
+              "ThresholdType": "PERCENTAGE"
+            },
+            "Subscribers": [
+              {
+                "SubscriptionType": "EMAIL",
+                "Address": {
+                  "Ref": "AlertEmail"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "ApprovalKey": {
+      "Type": "AWS::KMS::Key",
+      "Properties": {
+        "Description": "Signs the owner's approvals. The private half never leaves the key service; the machine is given only the public half.",
+        "KeySpec": "RSA_2048",
+        "KeyUsage": "SIGN_VERIFY",
+        "KeyPolicy": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Sid": "owner account",
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Fn::Sub": "arn:aws:iam::${AWS::AccountId}:root"
+                }
+              },
+              "Action": [
+                "kms:Describe*",
+                "kms:GetPublicKey",
+                "kms:ScheduleKeyDeletion",
+                "kms:CancelKeyDeletion",
+                "kms:PutKeyPolicy",
+                "kms:GetKeyPolicy",
+                "kms:EnableKey",
+                "kms:DisableKey",
+                "kms:TagResource",
+                "kms:UntagResource",
+                "kms:ListResourceTags"
+              ],
+              "Resource": "*"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "Outputs": {
+    "ApprovalUrl": {
+      "Value": {
+        "Fn::GetAtt": [
+          "ApprovalUrl",
+          "FunctionUrl"
+        ]
+      }
+    },
+    "PageBucket": {
+      "Value": {
+        "Ref": "PageBucket"
+      }
+    },
+    "RecordsBucket": {
+      "Value": {
+        "Ref": "RecordsBucket"
+      }
+    },
+    "ApprovalPublicKeyCommand": {
+      "Description": "Run this once as the owner and save the output as the file named in approval_public_key on the machine; the machine checks signatures with it and cannot make one.",
+      "Value": {
+        "Fn::Sub": "aws kms get-public-key --key-id ${ApprovalKey} --query PublicKey --output text | base64 -d | openssl pkey -pubin -inform DER -out approval-public.pem"
+      }
+    }
+  }
+}

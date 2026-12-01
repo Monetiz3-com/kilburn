@@ -1,0 +1,9 @@
+{
+  "id": "EXAMPLE",
+  "parent": "",
+  "kind": "behaviour",
+  "paths": ["src/report/**"],
+  "accept": "python3 -m unittest tests/acceptance/EXAMPLE/test_report.py",
+  "risk": [],
+  "depends": []
+}

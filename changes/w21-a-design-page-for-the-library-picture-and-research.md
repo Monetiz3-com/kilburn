@@ -1,0 +1,1 @@
+A design page for a later landing is on the branch, `docs/program/DESIGN-W23-libraries-research-reading.md`: the library picture (what the project declares and imports), a research role, framework knowledge as packs, a research and design stage with an expert challenge for specs, and a prior-art section. Nothing in it is built.

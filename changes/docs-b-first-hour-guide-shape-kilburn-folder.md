@@ -1,0 +1,4 @@
+### Changed
+- `docs/FIRST_HOUR.md`: written in the guide shape of the document standard. The opening says what the page gets you; "Before you start" holds the five things, the words, the modes and what the guide takes for granted; the steps are `## 1.` to `## 9.` with the notes that sat apart now under their step (stopping everything is step 9, not 10); "If something goes wrong" holds what to send back; "Next" links the by-hand commands. Every command and quoted line is the one the tests hold (the set-up skill's order, doctor's notes, the practice sentence).
+- `docs/FIRST_HOUR.md` and `docs/QUICKSTART.md`: the clone folder is `kilburn`.
+- `docs/REAL-RUN.md`: one reference, "step 9, stopping everything", follows the renumbering. The tests that read the first hour's headings follow the new ones.

@@ -1,0 +1,1 @@
+No published file gives the size of the private project the code map was measured on: the README, the large-projects page, the code map's notes and the build's own notes call it a large private project and keep its timings and accuracy checks. A test keeps a sentence that names that project from also giving a size in millions.

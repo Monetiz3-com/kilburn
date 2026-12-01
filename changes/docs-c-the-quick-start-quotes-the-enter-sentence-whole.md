@@ -1,0 +1,1 @@
+The quick start quotes whole what set-up says when Enter is pressed at the where question (nothing is recorded for this computer; real work then needs a container; until one is set up, no agent starts), and a test holds that sentence, the retry line and the end of a look to the code; step 1 is rewrapped.

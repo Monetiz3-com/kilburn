@@ -1,0 +1,1 @@
+The set-up sentence about an empty `project_checks` now tells the administrator where to look: the jobs their pull requests already run. Suggesting values from those jobs and from the status logins is not built yet, and the wave's "not built" list says so.

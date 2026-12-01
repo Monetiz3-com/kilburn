@@ -1,0 +1,1 @@
+The rule that the reviewing model must be a different family from the building one is now judged on the sides the `jobs` setting gives those jobs, in the settings check and in the merge job's rule, instead of on the fixed table of roles.

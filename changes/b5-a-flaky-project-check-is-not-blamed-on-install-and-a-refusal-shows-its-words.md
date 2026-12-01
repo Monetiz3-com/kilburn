@@ -1,0 +1,1 @@
+Install and set-up no longer say they broke a project check that merely failed once: a check that passed before and fails after is run once more, and only one that fails again is blamed and undone. When a check is blamed, the refusal now shows the end of what that check printed, so the owner can see why it failed.

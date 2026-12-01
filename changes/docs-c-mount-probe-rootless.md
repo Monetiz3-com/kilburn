@@ -1,0 +1,1 @@
+The real-run list's mount-probe item adds a rootless Docker or Podman, whose own hosts, hostname and resolv.conf files under the home folder the probe now allows, and nothing else from the home, the project or the kit.

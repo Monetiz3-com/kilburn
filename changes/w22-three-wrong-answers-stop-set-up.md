@@ -1,0 +1,1 @@
+The page for the `choose` command now says what set-up does with its question about this computer: wrong answers are asked again and, when its tries run out, set-up stops and writes nothing; pressing Enter alone records nothing and says real work then needs a container. An earlier note said wrong answers count as Enter, which the code never did.

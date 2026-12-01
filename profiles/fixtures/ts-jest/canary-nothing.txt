@@ -1,0 +1,9 @@
+recorded from ts-jest (30.5.2) on 2026-11-26
+No tests found, exiting with code 1
+Run with `--passWithNoTests` to exit with code 0
+In /work
+  5 files checked.
+  testMatch: **/__tests__/**/*.?([mc])[jt]s?(x), **/?(*.)+(spec|test).?([mc])[jt]s?(x) - 0 matches
+  testPathIgnorePatterns: /node_modules/ - 5 matches
+  testRegex:  - 0 matches
+Pattern: tests/acceptance/T5/greet.test.ts|tests/acceptance/T5/canary_k3x9.test.ts - 0 matches

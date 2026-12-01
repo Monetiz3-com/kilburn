@@ -1,0 +1,3 @@
+### Fixed
+- Each agent start, and doctor, looks at the names in main's tree (one listing, no contents read, bounded) and stops, in words, when a file that tells an AI how to work is there that the owner's recorded list does not cover: a file added after the owner chose, or one set-up never listed. A choice covers exactly the files it was made over.
+- More names are held: `AGENTS.override.md`, `.junie/`, `.zed/`, `.vscode/settings.json` and a name with a trailing space or dot; the sentence says the names are a list of known ones, not a measure of what a tool loads, and that a file merely named like one is held and only the owner changes it.

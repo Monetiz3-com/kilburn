@@ -1,0 +1,1 @@
+The design page for a later landing records the coordinator's rulings on the attack and marks the two slices the sixth landing is built in: slice one (the library picture, the research role with its library review, the design stage without the spike, and the expert challenge) and slice two (the spike, after slice one has run on a real project). Nothing in it is built.

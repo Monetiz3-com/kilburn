@@ -1,0 +1,13 @@
+recorded from ts-jest (30.5.2) on 2026-11-26
+FAIL tests/acceptance/T5/greet.test.ts
+  ● Test suite failed to run
+    Your test suite must contain at least one test.
+      at onResult (node_modules/@jest/core/build/index.js:1054:18)
+      at node_modules/emittery/index.js:363:13
+          at Array.map (<anonymous>)
+      at Emittery.emit (node_modules/emittery/index.js:361:23)
+Test Suites: 1 failed, 1 total
+Tests:       0 total
+Snapshots:   0 total
+Time:        1.185 s
+Ran all test suites matching tests/acceptance/T5/greet.test.ts.

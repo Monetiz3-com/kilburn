@@ -1,0 +1,1 @@
+The words the page gives for what stops the queue (a held task, several held tasks, a plan that cannot be used, the problems waiting behind it) are now held by a test, so a reworded sentence is noticed.

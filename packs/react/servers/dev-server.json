@@ -1,0 +1,6 @@
+{
+  "start": "npm run dev -- --port 5173 --strictPort",
+  "ready": "curl -sf http://localhost:5173",
+  "limit_seconds": 60,
+  "for": "the component tests that need the page served"
+}

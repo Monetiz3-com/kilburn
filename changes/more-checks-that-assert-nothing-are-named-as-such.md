@@ -1,0 +1,2 @@
+### Changed
+- Adoption names more checks that assert nothing or never run the test: a shell or interpreter given a body that only succeeds, dry-run, collect-only, if-present and pass-with-no-tests flags, `touch`, `sleep` and `git status` alone, and always-true tails in brackets, braces or behind a pipe, or `true ||` in front. A pipe is never read as a plain listing. "Runs something" is documented as the class for what the kit could not class.

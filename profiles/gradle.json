@@ -1,0 +1,137 @@
+{
+  "about": "Java and Kotlin tests run by Gradle (JUnit platform). It assumes a build.gradle or build.gradle.kts at the root of the gate's folder and the bare `gradle` on the path: a project that keeps an executable of its own (`gradlew` or `gradle` at the root or in a bin/ or build/ folder) has set-up propose the gate's `launcher` from it, and doctor says when the gate does not name it, and a multi-project build sets the gate's `module` (`core` makes `:core:test`). The test task prints nothing for a test that passes, so its own line `> Task :test` is what shows tests ran. Every command carries `--rerun-tasks`: a second run of the same test prints `> Task :test UP-TO-DATE` (or `FROM-CACHE` with the build cache on, even after `cleanTest`) and runs no test, which would refuse an honest build.",
+  "reads": "imports",
+  "suffixes": [
+    ".java",
+    ".kt"
+  ],
+  "test_roots": [
+    "src/*/java/",
+    "src/*/kotlin/"
+  ],
+  "source_roots": [
+    "src/main/java/",
+    "src/main/kotlin/"
+  ],
+  "imports": [
+    "^[ \\t]*import[ \\t]+(?:static[ \\t]+)?(?P<name>[\\w.]+?)(?:\\.(?P<rest>\\*|_|\\{[^}]{0,2000}\\}))?[ \\t]*(?:;|$|\\bas\\b)"
+  ],
+  "package": "^[ \\t]*package[ \\t]+([\\w.]+)",
+  "settings": {
+    "acceptance_tests": [
+      "**/src/test/java/acceptance/**/*Test.java",
+      "**/src/test/kotlin/acceptance/**/*Test.kt"
+    ],
+    "acceptance_test_cmd": "{launcher} --no-daemon --console=plain --rerun-tasks {module}test --tests {class}",
+    "acceptance_norun_patterns": [
+      "^> Task :\\S*[cC]ompile\\S* FAILED",
+      "Compilation failed",
+      "No tests found for given includes",
+      "Could not resolve",
+      "Execution failed for task .:\\S*[cC]ompile"
+    ],
+    "acceptance_ran_patterns": [
+      "^> Task :(\\S+:)?test$",
+      "^[1-9]\\d* tests? completed, [1-9]\\d* failed"
+    ],
+    "acceptance_passed_patterns": [
+      "^BUILD SUCCESSFUL"
+    ],
+    "acceptance_failed_patterns": [
+      "^BUILD FAILED",
+      " FAILED$",
+      "^[1-9]\\d* tests? completed, [1-9]\\d* failed"
+    ],
+    "runner_files": [
+      "init.gradle",
+      "init.gradle.kts",
+      "**/init.d/**",
+      "buildSrc/**",
+      "**/buildSrc/**",
+      "**/junit-platform.properties",
+      "**/META-INF/services/org.junit.*",
+      "**/META-INF/services/org.testng.*"
+    ],
+    "runner_lines": {
+      "**/build.gradle": "test\\s*\\{|tasks\\.(test|withType)|useJUnit|useTestNG|testLogging|ignoreFailures|failFast|doFirst|doLast|exclude|filter\\s*\\{|jvmArgs|systemProperty|finalizedBy|onlyIf|enabled\\s*=|apply\\s+plugin|id\\s*\\(?[\"\\']",
+      "**/build.gradle.kts": "test\\s*\\{|tasks\\.(test|withType)|useJUnit|useTestNG|testLogging|ignoreFailures|failFast|doFirst|doLast|exclude|filter\\s*\\{|jvmArgs|systemProperty|finalizedBy|onlyIf|enabled\\s*=|id\\s*\\(?[\"\\']",
+      "**/settings.gradle": "pluginManagement|plugins|includeBuild|apply\\s+plugin",
+      "**/settings.gradle.kts": "pluginManagement|plugins|includeBuild"
+    }
+  },
+  "fixtures": {
+    "passed": "fixtures/gradle/passed.txt",
+    "failed": "fixtures/gradle/failed.txt",
+    "broken": "fixtures/gradle/broken.txt",
+    "empty": "fixtures/gradle/empty.txt",
+    "failed-stub": "fixtures/gradle/failed-stub.txt",
+    "empty-up-to-date": "fixtures/gradle/empty-up-to-date.txt",
+    "empty-from-cache": "fixtures/gradle/empty-from-cache.txt"
+  },
+  "all_cmd": "{launcher} --no-daemon --console=plain --rerun-tasks {module}test",
+  "passing_test": {
+    ".java": "package {package};\n\nimport org.junit.jupiter.api.Test;\n\nclass {name} {\n    @Test\n    void stub() {}\n}\n",
+    ".kt": "package {package}\n\nimport org.junit.jupiter.api.Test\n\nclass {name} {\n    @Test\n    fun stub() {}\n}\n"
+  },
+  "stub": {
+    ".java": {
+      "allow": [
+        "^\\s*(?:package|import)\\s+(?:static\\s+)?[\\w.*]+\\s*;\\s*$",
+        "^\\s*(?:@\\w+(?:\\([^)]*\\))?\\s+)*(?:(?:public|protected|private|static|final|abstract|sealed|non-sealed)\\s+)*(?:class|interface|enum|record)\\s+\\w+[^{;]*\\{\\s*$",
+        "^\\s*(?:@\\w+(?:\\([^)]*\\))?\\s+)*(?:(?:public|protected|private|static|final|abstract|default|synchronized)\\s+)*(?!(?:if|else|for|while|switch|try|catch|do|synchronized|return|new|throw|case)\\b)[\\w<>\\[\\],.?][\\w<>\\[\\],.? ]*\\s+\\w+\\s*\\([^)]*\\)\\s*(?:throws\\s+[\\w., ]+)?\\{\\s*$",
+        "^\\s*(?:(?:public|protected|private)\\s+)?[A-Z]\\w*\\s*\\([^)]*\\)\\s*\\{\\s*$",
+        "^\\s*(?:(?:public|abstract)\\s+)*[\\w<>\\[\\],.?][\\w<>\\[\\],.? ]*\\s+\\w+\\s*\\([^)]*\\)\\s*;\\s*$",
+        "^\\s*\\}\\s*$",
+        "^\\s*@\\w+(?:\\([^)]*\\))?\\s*$"
+      ],
+      "fail": [
+        "^\\s*throw new (?:UnsupportedOperationException|IllegalStateException|AssertionError|RuntimeException)\\((?:\"(?:[^\"\\\\]|\\\\.)*\")?\\)\\s*;\\s*$"
+      ]
+    },
+    ".kt": {
+      "allow": [
+        "^\\s*(?:package|import)\\s+[\\w.*]+(?:\\s+as\\s+\\w+)?\\s*$",
+        "^\\s*(?:(?:open|abstract|data|sealed|internal|public|private|enum|annotation)\\s+)*(?:class|interface|object)\\s+\\w+[^{=]*(?:\\{\\s*)?$",
+        "^\\s*\\}\\s*$",
+        "^\\s*(?:(?:open|override|private|public|internal|abstract|suspend)\\s+)*fun\\s+\\w+(?:<[^>]*>)?\\([^)]*\\)(?:\\s*:\\s*[\\w<>?,.\\[\\] ]+)?\\s*\\{\\s*$"
+      ],
+      "fail": [
+        "^\\s*TODO\\((?:\"(?:[^\"\\\\]|\\\\.)*\")?\\)\\s*$",
+        "^\\s*throw\\s+\\w+\\((?:\"(?:[^\"\\\\]|\\\\.)*\")?\\)\\s*$",
+        "^\\s*(?:(?:open|override|private|public|internal)\\s+)*fun\\s+\\w+(?:<[^>]*>)?\\([^)]*\\)(?:\\s*:\\s*[\\w<>?,.\\[\\] ]+)?\\s*=\\s*TODO\\((?:\"(?:[^\"\\\\]|\\\\.)*\")?\\)\\s*$"
+      ]
+    }
+  },
+  "launcher": "gradle",
+  "module_form": ":{}:",
+  "expects": {
+    "files": [
+      "build.gradle",
+      "build.gradle.kts"
+    ]
+  },
+  "canary": {
+    "exit": 1,
+    "subject": "class",
+    "test": {
+      ".java": "package {package};\n\nimport org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.assertEquals;\n\nclass {name} {\n    @Test\n    void canary() {\n        assertEquals({b}, {a});\n    }\n}\n",
+      ".kt": "package {package}\n\nimport org.junit.jupiter.api.Assertions.assertEquals\nimport org.junit.jupiter.api.Test\n\nclass {name} {\n    @Test\n    fun canary() {\n        assertEquals({b}, {a})\n    }\n}\n"
+    },
+    "init": "allprojects { tasks.withType(Test).configureEach {\n  testLogging { events 'passed', 'failed'; exceptionFormat 'short' } } }\n",
+    "cmd": "{launcher} --no-daemon --console=plain --rerun-tasks --init-script {init} {module}test --tests {class} --tests {canary_class}",
+    "passed": "^{simple} > .* PASSED$",
+    "failed": "^{simple} > .* FAILED$",
+    "example": {
+      "acceptance": "acceptance.T5.GreetTest",
+      "canary": "acceptance.T5.CanaryK3x9"
+    },
+    "isolation": "Gradle runs the build's own build scripts, plugins and buildSrc, and prints nothing for a passed test unless an init script turns test logging on (the judge writes one outside the tree: --init-script); it cannot be given main's build files without replacing the build: what stands is the canary. The canary is not a boundary inside one process: a product that prints a report line saying the canary failed, then exits 0, can forge it; it holds against a build that changes how the tests run, not against code that runs inside the test process. What stands against it: main's acceptance test drives the product from outside, the other family's review, and the owner.",
+    "fixtures": {
+      "honest": "fixtures/gradle/canary-honest.txt",
+      "all-passed": "fixtures/gradle/canary-all-passed.txt",
+      "no-canary": "fixtures/gradle/canary-no-canary.txt",
+      "no-acceptance": "fixtures/gradle/canary-no-acceptance.txt",
+      "nothing": "fixtures/gradle/canary-nothing.txt"
+    }
+  }
+}

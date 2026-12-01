@@ -1,0 +1,2 @@
+### Fixed
+- An agent refused because the runner is stopping no longer leaves its prompt, output and error files behind. The test that looks for a run's files now looks only in a temporary folder of its own: the fast set's worker processes share one scratch folder, so another process's live agent showed up as a leftover now and then. A new test holds that `wait` leaves nothing behind, 200 runs in a row with every core busy.

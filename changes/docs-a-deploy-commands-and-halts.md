@@ -1,0 +1,5 @@
+### Changed
+- `README.md`, `docs/FAQ.md`: where your code goes also names the commands Kilburn runs for you: the release commands, which send the built project where they send it, and `summary_cmd`, which gets a short daily summary.
+- `THREAT_MODEL.md`: two runners for one project are refused while the first runner's mark on the page issue is fresh, and only the owner takes over (`factory takeover`); T11's control says the halt is a mark on the page issue and the local file a copy the hook reads, kept in step by the runner and the checks machine, never lifted by the file alone; with the page issue unreadable nothing starts or lands. Checked against `tests/test_halts_survive.py`.
+- `README.md`, `docs/FAQ.md`: "The only other commands it starts that send anything out are ones you give it", since it also runs your test, format and server commands locally.
+- `docs/FAQ.md` (existing project): a project whose main holds a link that leaves the project is refused by doctor and by every grade, with the path named.

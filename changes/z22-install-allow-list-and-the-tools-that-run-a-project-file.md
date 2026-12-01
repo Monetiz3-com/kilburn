@@ -1,0 +1,1 @@
+The deny list now lets an install name only a plain package (with a version) from the project's registry or a path that was there at the start, refuses direnv, mise, nix and devbox lines that run a file the run wrote (and direnv allow and mise trust always), and lets the system's own folders and an exported PATH with a trailing separator through.

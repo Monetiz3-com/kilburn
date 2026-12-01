@@ -1,0 +1,2 @@
+### Fixed
+- Set-up on a new folder no longer says "I found that your tests run with ..." for the starter's own test command: it now says "I will write a small Python starter project with its first test, so the check is ...", names the language, and the owner's number for that line asks the language again; a test command that was really found still reads as found. The sorting of work nobody planned, switched on for a new project, is said in plain words: sorted once into one of five kinds of card, with the name of the setting and its page.

@@ -1,0 +1,1 @@
+The design page for a later landing gains its third part, deep reading: who calls what, Scala's named gaps, and what a system's jobs read and write, decided by the same method (constraints in numbers, options with arithmetic, every tool named checked against its own pages or marked unverified). Nothing in it is built.

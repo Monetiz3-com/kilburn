@@ -1,0 +1,1 @@
+The contributing notes now say what the planning package does: it reports how a spec has aged (which commits touched a task's files, which cited paths were removed) and decides nothing, the core's runner and flow reopen a card from what it says; a test shows a report that cannot tell reopens nothing.

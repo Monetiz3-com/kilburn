@@ -1,0 +1,1 @@
+The deny list now reads a function handed its arguments only in the simplest shape and refuses the rest, refuses a command named by the shell's own arguments, judges loader files against the commit and the run's own writes, reads registries from the commit, and refuses a registry without TLS.

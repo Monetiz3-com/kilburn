@@ -1,0 +1,1 @@
+The roster also shows a halt that only the halt files know (a project with no page issue, or a halt not yet marked), believes an attempt line and an end line only from the runner's own account, and takes that account in any letter case.

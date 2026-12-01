@@ -1,0 +1,44 @@
+{
+  "about": "A shell script as the acceptance test: it runs the program from outside and says by its exit status.",
+  "reads": "shell",
+  "suffixes": [
+    ".sh",
+    ".bash"
+  ],
+  "settings": {
+    "acceptance_tests": [
+      "tests/acceptance/**/*.sh"
+    ],
+    "acceptance_test_cmd": "sh {path}",
+    "acceptance_norun_patterns": [
+      ": not found$",
+      "command not found",
+      "cannot open",
+      "No such file or directory",
+      "Syntax error"
+    ],
+    "acceptance_ran_patterns": [],
+    "acceptance_passed_patterns": [],
+    "acceptance_failed_patterns": [],
+    "runner_files": [
+      "**/.profile",
+      "**/.bashrc",
+      "**/.bash_profile",
+      "**/.shrc",
+      "**/.envrc"
+    ]
+  },
+  "fixtures": {
+    "passed": "fixtures/shell/passed.txt",
+    "failed": "fixtures/shell/failed.txt",
+    "broken": "fixtures/shell/broken.txt",
+    "empty": "fixtures/shell/empty.txt",
+    "broken-bash": "fixtures/shell/broken-bash.txt",
+    "empty-bash": "fixtures/shell/empty-bash.txt"
+  },
+  "all_cmd": "for t in tests/acceptance/*/*.sh; do sh \"$t\" || exit 1; done",
+  "passing_test": {
+    ".sh": "exit 0\n",
+    ".bash": "exit 0\n"
+  }
+}

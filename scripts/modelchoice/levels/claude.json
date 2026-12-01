@@ -1,0 +1,10 @@
+{
+  "tool": "claude",
+  "source": "`claude --help`, the --model aliases, read on this machine; the tool itself was run here",
+  "command": ["claude", "-p"],
+  "tiers": {
+    "quick": [{"name": "sonnet", "note": "starting guess, not measured"}],
+    "standard": [{"name": "opus", "note": "starting guess, not measured"}],
+    "strongest": [{"name": "fable", "note": "starting guess, not measured"}]
+  }
+}

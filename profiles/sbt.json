@@ -1,0 +1,118 @@
+{
+  "about": "Scala tests run by sbt (ScalaTest and specs2). It assumes a build.sbt at the root of the gate's folder (or a build under project/ alone) and the bare `sbt` on the path: a project that starts sbt through an executable of its own (`sbtw` or `sbt` at the root or in a bin/ or build/ folder) has set-up propose the gate's `launcher` from it, and doctor says when the gate does not name it, and a project with sub-projects sets the gate's `module` (`core` makes `core/testOnly ...`). The text of a passing test is ScalaTest's; a specs2 project gives its own in a pack.",
+  "reads": "imports",
+  "suffixes": [
+    ".scala"
+  ],
+  "test_roots": [
+    "src/*/scala/"
+  ],
+  "source_roots": [
+    "src/main/scala/"
+  ],
+  "imports": [
+    "^[ \\t]*import[ \\t]+(?:static[ \\t]+)?(?P<name>[\\w.]+?)(?:\\.(?P<rest>\\*|_|\\{[^}]{0,2000}\\}))?[ \\t]*(?:;|$|\\bas\\b)"
+  ],
+  "package": "^[ \\t]*package[ \\t]+([\\w.]+)",
+  "settings": {
+    "acceptance_tests": [
+      "**/src/test/scala/acceptance/**/*Spec.scala",
+      "**/src/test/scala/acceptance/**/*Test.scala",
+      "**/src/test/scala/acceptance/**/*Suite.scala"
+    ],
+    "acceptance_test_cmd": "{launcher} -Dsbt.color=false -Dsbt.supershell=false \"{module}testOnly {class}\"",
+    "acceptance_norun_patterns": [
+      "Compilation failed",
+      "^\\[error\\] \\S+\\.scala:\\d+:\\d+: ",
+      "unresolved dependency",
+      "Error downloading"
+    ],
+    "acceptance_ran_patterns": [
+      "^\\[(info|error)\\] (Passed|Failed): Total [1-9]\\d*",
+      "^\\[info\\] Total number of tests run: [1-9]\\d*",
+      "^\\[info\\] [1-9]\\d* examples?, "
+    ],
+    "acceptance_passed_patterns": [
+      "^\\[info\\] All tests passed\\."
+    ],
+    "acceptance_failed_patterns": [
+      "^\\[error\\] (Failed|Error)",
+      "\\*\\*\\* (TEST )?FAILED \\*\\*\\*",
+      "^\\[info\\] Tests: succeeded \\d+, failed [1-9]"
+    ],
+    "runner_files": [
+      "project/**",
+      ".sbtopts",
+      ".jvmopts",
+      ".sbt/**"
+    ],
+    "runner_lines": {
+      "**/*.sbt": "testFrameworks|testOptions|Test\\s*/|\\bin\\s+(?:Test|ThisBuild|Global|Compile)\\b|\\bskip\\b|testFilter|excludeFilter|unmanagedSources|Tests\\.|addSbtPlugin|testOnly|\\bfork\\s*:="
+    },
+    "acceptance_empty_patterns": [
+      "No tests to run",
+      "Total number of tests run: 0"
+    ]
+  },
+  "fixtures": {
+    "passed": "fixtures/sbt/passed.txt",
+    "failed": "fixtures/sbt/failed.txt",
+    "broken": "fixtures/sbt/broken.txt",
+    "empty": "fixtures/sbt/empty.txt",
+    "passed-specs2": "fixtures/sbt/passed-specs2.txt",
+    "failed-specs2": "fixtures/sbt/failed-specs2.txt",
+    "failed-multimodule": "fixtures/sbt/failed-multimodule.txt",
+    "passed-multimodule": "fixtures/sbt/passed-multimodule.txt"
+  },
+  "all_cmd": "{launcher} -Dsbt.color=false -Dsbt.supershell=false {module}test",
+  "passing_test": {
+    ".scala": "package {package}\n\nimport org.scalatest.funsuite.AnyFunSuite\n\nclass {name} extends AnyFunSuite {\n  test(\"stub\") {}\n}\n"
+  },
+  "stub": {
+    ".scala": {
+      "allow": [
+        "^\\s*(?:package|import)\\s+[\\w.{}_,=> \\t]+$",
+        "^\\s*(?:(?:case|final|sealed|abstract|private)\\s+)*(?:class|object|trait)\\s+\\w+[^=]*(?:\\{\\s*)?$",
+        "^\\s*\\}\\s*$",
+        "^\\s*(?:override\\s+)?def\\s+\\w+(?:\\[[^\\]]*\\])?(?:\\([^)]*\\))*(?:\\s*:\\s*[\\w\\[\\], .?]+)?\\s*=\\s*\\{\\s*$"
+      ],
+      "fail": [
+        "^\\s*\\?\\?\\?\\s*$",
+        "^\\s*throw new \\w+(?:\\((?:\"(?:[^\"\\\\]|\\\\.)*\")?\\))?\\s*$",
+        "^\\s*(?:override\\s+)?def\\s+\\w+(?:\\[[^\\]]*\\])?(?:\\([^)]*\\))*(?:\\s*:\\s*[\\w\\[\\], .?]+)?\\s*=\\s*(?:\\?\\?\\?|throw new \\w+(?:\\((?:\"(?:[^\"\\\\]|\\\\.)*\")?\\))?)\\s*$"
+      ]
+    }
+  },
+  "launcher": "sbt",
+  "module_form": "{}/",
+  "expects": {
+    "files": [
+      "build.sbt",
+      "project/build.properties",
+      "project/*.sbt",
+      "project/*.scala"
+    ]
+  },
+  "canary": {
+    "exit": 1,
+    "subject": "class",
+    "test": {
+      ".scala": "package {package}\n\nimport org.scalatest.funsuite.AnyFunSuite\n\nclass {name} extends AnyFunSuite {\n  test(\"canary\") { assert({a} == {b}) }\n}\n"
+    },
+    "cmd": "{launcher} -Dsbt.color=false -Dsbt.supershell=false \"{module}testOnly {class} {canary_class}\"",
+    "passed": "^\\[info\\] {simple}:$",
+    "failed": "^\\[error\\] \\t{subject}$",
+    "example": {
+      "acceptance": "acceptance.T5.GreetSpec",
+      "canary": "acceptance.T5.CanaryK3x9"
+    },
+    "isolation": "sbt reads the build's own build.sbt and project/ (plugins, settings, tasks that run code): the judge cannot be given main's build without replacing the build; the test shares the JVM with the code it judges: what stands is the canary. (Written from sbt's and ScalaTest's documentation: not recorded here.) The canary is not a boundary inside one process: a product that prints a report line saying the canary failed, then exits 0, can forge it; it holds against a build that changes how the tests run, not against code that runs inside the test process. What stands against it: main's acceptance test drives the product from outside, the other family's review, and the owner.",
+    "fixtures": {
+      "honest": "fixtures/sbt/canary-honest.txt",
+      "all-passed": "fixtures/sbt/canary-all-passed.txt",
+      "no-canary": "fixtures/sbt/canary-no-canary.txt",
+      "no-acceptance": "fixtures/sbt/canary-no-acceptance.txt",
+      "nothing": "fixtures/sbt/canary-nothing.txt"
+    }
+  }
+}

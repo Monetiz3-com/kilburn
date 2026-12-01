@@ -1,0 +1,2 @@
+### Added
+- The runner claims the project on a ref of its own repository (`refs/factory/runner`): created only where absent and renewed, freed or taken over only as a fast-forward, so of two runners that start together exactly one wins and a runner that was taken over is refused its renewal. Where GitHub refuses the ref, the runner says so once and the page mark holds, as before; the mark is still written.

@@ -1,0 +1,17 @@
+recorded from ts-vitest (vitest/5.1.2 linux-x64 node-v22.23.5) on 2026-11-27
+ RUN  v5.1.2 /work
+ ❯ tests/acceptance/T5/greet.test.ts (0 test)
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  00:59:54
+   Duration  188ms (worker 96%, environment 4%)
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/acceptance/T5/greet.test.ts [ tests/acceptance/T5/greet.test.ts ]
+Error: Cannot find module '../../../src/greet' imported from /work/tests/acceptance/T5/greet.test.ts
+ ❯ tests/acceptance/T5/greet.test.ts:2:1
+      1| import { describe, it, expect } from 'vitest'
+      2| import { hi } from '../../../src/greet'
+       | ^
+      3| describe('greet', () => { it('says hi', () => { expect(hi()).toBe('hi'…
+      4|
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯

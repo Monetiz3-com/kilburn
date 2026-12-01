@@ -1,0 +1,1 @@
+The deny list now judges every word of a package manager line that fetches (wherever its verb stands, and after a --), applies the address check to the other fetching tools, refuses nix, mise, devbox, devenv, flox and asdf lines that run a written file, and judges bare values of loader variables and variables filled by read or printf -v.

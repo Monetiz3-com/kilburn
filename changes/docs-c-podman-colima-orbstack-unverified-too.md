@@ -1,0 +1,1 @@
+The real-run list's Mac check says Podman, Colima and OrbStack also run containers in a virtual machine on a Mac and are not verified either, as doctor's note now says, instead of naming them as the way out.

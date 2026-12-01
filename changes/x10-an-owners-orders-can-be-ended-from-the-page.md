@@ -1,0 +1,1 @@
+The page now offers the owner one press for each order that stands (a pause, a card put first, a card handed over) to end it, and, while another runner holds the project, one press to take it over, so an owner with no terminal, or a project that signs its records, has the same controls as the commands. Nothing is offered where the project keeps no records or no order stands.

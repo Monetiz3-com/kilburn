@@ -1,0 +1,1 @@
+The deny list now judges a build folder (target, build/libs) by the ignore files the run began with, at any depth of a multi-module build with its nearest build file, and refuses a path that a link takes out of the work area; the page says that a jar under an ignored target folder is not proved to come from a build.

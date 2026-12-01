@@ -1,0 +1,1 @@
+Set-up now says it when an existing project's install step (`grade_setup_cmd`) is left empty: a fresh copy of the project, where its tests run, has no packages installed, so tests that need them fail there. The sentence joins the settings set-up leaves empty and goes away when the command is named.

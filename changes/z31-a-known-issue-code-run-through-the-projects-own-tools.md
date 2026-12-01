@@ -1,0 +1,1 @@
+A known issue is added, a limit by design of the family of the guard's other stated limit: the guard judges the programs and settings a command names, not code an agent writes and then runs through the project's own tools.

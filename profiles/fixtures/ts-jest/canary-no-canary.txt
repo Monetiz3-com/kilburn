@@ -1,0 +1,7 @@
+recorded from ts-jest (30.5.2) on 2026-11-26
+{"numFailedTestSuites":0,"numFailedTests":0,"numPassedTestSuites":1,"numPassedTests":1,"numPendingTestSuites":0,"numPendingTests":0,"numRuntimeErrorTestSuites":0,"numTodoTests":0,"numTotalTestSuites":1,"numTotalTests":1,"openHandles":[],"snapshot":{"added":0,"didUpdate":false,"failure":false,"filesAdded":0,"filesRemoved":0,"filesRemovedList":[],"filesUnmatched":0,"filesUpdated":0,"matched":0,"total":0,"unchecked":0,"uncheckedKeysByFile":[],"unmatched":0,"updated":0},"startTime":1795730443830,"success":true,"testResults":[{"assertionResults":[{"ancestorTitles":[],"duration":3,"failing":false,"failureDetails":[],"failureMessages":[],"fullName":"says hi","invocations":1,"location":null,"numPassingAsserts":1,"retryMessages":[],"retryReasons":[],"status":"passed","title":"says hi","startAt":1795730444925}],"endTime":1795730444929,"message":"","name":"/work/tests/acceptance/T5/greet.test.ts","startTime":1795730444035,"status":"passed","summary":""}],"wasInterrupted":false}
+Test Suites: 1 passed, 1 total
+Tests:       1 passed, 1 total
+Snapshots:   0 total
+Time:        1.103 s
+Ran all test suites matching tests/acceptance/T5/greet.test.ts|tests/acceptance/T5/canary_k3x9.test.ts.

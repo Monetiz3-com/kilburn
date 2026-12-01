@@ -1,0 +1,1 @@
+The test that keeps the size of the private project out of the published files now reads a paragraph, not a sentence, so a size given one sentence after the project is named is caught too; the design note no longer ties a size to the owner's repository.

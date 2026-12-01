@@ -1,0 +1,2 @@
+recorded from shell (/usr/bin/dash) on 2026-11-26
+sh: 0: cannot open tests/acceptance/T5/nosuch.sh: No such file

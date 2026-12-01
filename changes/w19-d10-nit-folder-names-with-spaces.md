@@ -1,0 +1,1 @@
+The plan check's look-alike test for a new folder now reads the names of the existing folders without splitting on spaces, so a new folder `my biling` is refused beside an existing `my billing` as `biling` is beside `billing`.

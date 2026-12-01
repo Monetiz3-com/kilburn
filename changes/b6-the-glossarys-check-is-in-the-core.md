@@ -1,0 +1,2 @@
+### Changed
+- The check that refuses a glossary in a pack change (a repeated term, a word the kit already uses, a line that is not a term and a sentence, too many lines, too long a line) moved from `teampack` into the core as `glossary_check`, and the pack reader's table of owners points at it. The refusals are the same words in the same order, recorded before the move and held by a test, and a second test holds that no part in that table names a module outside the core.

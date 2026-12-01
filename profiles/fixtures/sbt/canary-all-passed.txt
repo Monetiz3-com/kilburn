@@ -1,0 +1,19 @@
+recorded from sbt (sbt version in this project: 1.10.7) on 2026-11-27
+[info] welcome to sbt 1.10.7 (Ubuntu Java 21.0.13.0.3)
+[info] loading project definition from /work/project
+[info] loading settings for project tmp7_r22f03 from build.sbt...
+[info] set current project to tmp7_r22f03 (in build file:/work/)
+[info] compiling 1 Scala source to /work/target/scala-2.13/classes ...
+[info] done compiling
+[info] compiling 2 Scala sources to /work/target/scala-2.13/test-classes ...
+[info] done compiling
+[info] GreetSpec:
+[info] - says hi
+[info] CanaryK3x9:
+[info] - canary
+[info] Run completed in 446 milliseconds.
+[info] Total number of tests run: 2
+[info] Suites: completed 2, aborted 0
+[info] Tests: succeeded 2, failed 0, canceled 0, ignored 0, pending 0
+[info] All tests passed.
+[success] Total time: 8 s, completed Nov 27, 2026, 4:14:38 AM

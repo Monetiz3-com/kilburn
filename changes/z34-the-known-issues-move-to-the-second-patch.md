@@ -1,0 +1,1 @@
+The known issues planned for 0.9.1 move to 0.9.2, because 0.9.1 becomes the first public version and closes none of them: the roadmap names 0.9.1 as a small patch (the tests pass on a Mac with the newest git, the words about the Keychain, no red test in the public copy) and 0.9.2 as the first patch after it, with the same ids.

@@ -1,0 +1,2 @@
+The coverage record's fresh-start tasks (source 9, FS-01 to FS-51, the real-run items and the substitutes) are brought up to date from the repository: most rows that said not built have landed with tests, and rows now say which piece still waits for its review or what part is missing.
+Each row's state and evidence were re-read from the code, the tests, the plan's amendments and the verdict record; no code changed.

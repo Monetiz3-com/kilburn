@@ -1,0 +1,1 @@
+The publishing page gives the owner's finish rule: the last two go-ahead rounds clean in a row, where clean means nothing serious and nothing medium, with low-risk findings kept in the ledger and fixed later.

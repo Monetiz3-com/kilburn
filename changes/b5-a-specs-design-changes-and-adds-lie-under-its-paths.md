@@ -1,0 +1,1 @@
+A spec's design lists `Changes` and `Adds` must now name only files under the manifest's `paths`, so a file the build could never touch is said at the spec and not found when the build is refused. `Follows` still names anything. The refusal of a spec by the code map now says "does not fit the code map" because it covers more than code that is not on main.

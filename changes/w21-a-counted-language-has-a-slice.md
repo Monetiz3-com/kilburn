@@ -1,0 +1,1 @@
+The slice an agent is given for a task in a language the map only counts (Scala, for one) is no longer empty: each source file the task names is listed with its size and marked counted, not read, the tests that name it follow, and one line says the language is counted and gives no names or imports.

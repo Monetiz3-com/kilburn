@@ -1,0 +1,3 @@
+Set-up now asks which tool this chat is (claude or codex, kept as the owner or the chat says it, never measured) and writes it as `chat_family`, so the plan check, which needs it, is not refused for want of it; `tool` in an answers file is read the same way. Doctor says when the settings lack it, with a remedy that is true (`factory precheck --tool` records nothing a later set-up reads), and shows what a chat reported the owner agreed to under the words "reported by the chat, not checked by the kit".
+
+Set-up also asks whether the project's own commands can reach a cloud account. A typed "no" is recorded under the owner's mark only after the yes to writing; a "no" in an answers file is kept as "not sure" and said.

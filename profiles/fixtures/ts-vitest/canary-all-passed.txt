@@ -1,0 +1,8 @@
+recorded from ts-vitest (vitest/5.1.2 linux-x64 node-v22.23.5) on 2026-11-27
+ RUN  v5.1.2 /work
+ ✓ tests/acceptance/T5/canary_k3x9.test.ts > canary k3x9 2ms
+ ✓ tests/acceptance/T5/greet.test.ts > says hi 2ms
+ Test Files  2 passed (2)
+      Tests  2 passed (2)
+   Start at  01:00:31
+   Duration  149ms (transform 67%, import 19%, worker 7%, tests 7%)

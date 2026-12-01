@@ -1,0 +1,4 @@
+### Changed
+- The lines of the go-on record are returned only when they have the shape the kit writes, a time that has not come, and names of the files the kit itself lists; the file is not a proof of who wrote them, and a file name is printed without its control characters.
+- A clone whose own configuration holds a key that git or an installer writes on its own (a partial or sparse clone, a submodule, a line-ending setting) is refused with the cause and the way out; the value `false` for the line-ending setting is accepted, and the configuration is read as a file before any git command runs, so nothing is fetched over the network first.
+- One sentence, in the page, the skill, the FAQ, the command pages and the hand-over, for an owner with no terminal: practice mode is not left and real work does not begin.

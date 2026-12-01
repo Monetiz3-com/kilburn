@@ -1,0 +1,1 @@
+Cut-over step 2 ("the old queue's last run has finished") asked GitHub for runs on main's tip and on each open head only, so a run of the old queue still going on an earlier main, a just-merged head or a merge-queue ref was never seen and the step passed. It now also asks for every run that is queued or in progress, on whatever commit, and waits while one is the old queue's.

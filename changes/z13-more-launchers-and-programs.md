@@ -1,0 +1,1 @@
+The deny list now unwraps corepack, yarn workspaces, nested runners, node run on a node_modules path, more launchers (poetry, pdm, hatch, rye, mise, asdf, direnv, deno, bun), find -exec and xargs without a verb; judges an unknown runner option both ways; and adds amplify, sst and cdktf.

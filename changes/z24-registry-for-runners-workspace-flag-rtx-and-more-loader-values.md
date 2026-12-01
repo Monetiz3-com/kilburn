@@ -1,0 +1,1 @@
+The deny list now judges a package registry named on the runners (npx, pnpx, bunx), by `npm set registry` and by BUN_CONFIG_REGISTRY; takes -w as a flag with a workspace name for npm and npx; treats rtx like mise; and judges the values of BROWSER, SHELL, PROMPT_COMMAND and PS1 as it judges the other loaders.

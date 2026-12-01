@@ -1,0 +1,1 @@
+The last line of the fast set now ends with "change notes NOT checked" in capitals when there was no origin/main to check them against, so an "ok" without the remote is never read as a checked pass. The publishing steps also say that any page the change-note check names as edited only by a release gets its change at that step.

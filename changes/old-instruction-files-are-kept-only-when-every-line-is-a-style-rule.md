@@ -1,0 +1,2 @@
+### Fixed
+- An old instruction file is kept visible only when every line is a plain style rule from a short list (use, prefer, avoid, name, format, indent, write tests for, keep, wrap) with no acting word, address, path, tool, permission, setting, secret, check, review or other file; any other line, language, hidden character or long encoded token proposes it for hiding, and more tool names are found, in any letter case.

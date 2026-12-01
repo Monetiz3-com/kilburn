@@ -1,0 +1,1 @@
+The deny list now covers database tools: supabase, prisma and drizzle-kit only read (also through a runner), and psql, mysql, mongosh and redis-cli are refused when the command names a host that is not this computer.

@@ -1,0 +1,27 @@
+[
+  {
+    "note": "changes/docs-c-large-projects-ruling.md",
+    "old": "is\\s+only\\s+\"about\\s+[0-9.]+\\s+\\w+\\s+lines\\s+of\\s+code\"",
+    "new": "is only called \"a large private project\""
+  },
+  {
+    "note": "changes/w19-what-the-reader-did-on-a-large-project.md",
+    "old": "on\\s+a\\s+private\\s+project\\s+of\\s+[0-9.]+\\s+\\w+\\s+lines\\s+of\\s+code:",
+    "new": "on a large private project:"
+  },
+  {
+    "note": "changes/docs-c-large-projects-measured.md",
+    "old": "\\([0-9.]+\\s+seconds\\s+cold,\\s+[0-9.]+\\s+to\\s+rebuild,",
+    "new": "(a cold build and a rebuild,"
+  },
+  {
+    "note": "changes/w19-m7-the-page-never-builds-the-map.md",
+    "old": "takes\\s+about\\s+\\w+\\s+seconds\\s+and\\s+[0-9.]+\\s+MB",
+    "new": "is quick and light on memory"
+  },
+  {
+    "note": "changes/w21-publish-check-refuses-a-size.md",
+    "old": "a\\s+figure\\s+such\\s+as\\s+[0-9.]+M",
+    "new": "a figure that ends in a capital M"
+  }
+]

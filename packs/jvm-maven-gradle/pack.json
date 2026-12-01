@@ -1,0 +1,11 @@
+{
+  "name": "jvm-maven-gradle",
+  "summary": "A Java or Kotlin project built with Maven or Gradle: how to run its tests and read the result.",
+  "applies_to": [
+    "pom.xml",
+    "build.gradle*",
+    "settings.gradle*",
+    "**/*.java",
+    "**/*.kt"
+  ]
+}

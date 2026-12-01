@@ -1,0 +1,1 @@
+A fast test now checks that every row of the removal table in tests/test_end_to_end.py names a module, an attribute and a walk step that exist, and says which row when one does not (a row left behind by a rename used to be found only by the slow walk). It has its own proof: a row naming a module, an attribute or a step that is not there is found.

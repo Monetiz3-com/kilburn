@@ -1,0 +1,2 @@
+recorded from shell (GNU bash, version 5.2.21(1)-release (x86_64-pc-linux-gnu)) on 2026-11-26
+bash: tests/acceptance/T5/nosuch.sh: No such file or directory

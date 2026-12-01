@@ -1,0 +1,1 @@
+The deny list now judges every relative entry of a `PATH` list (an empty one is the current folder), lets a git-ignored dependency folder that was there at the start run from `PATH`, takes a registry host named under a scope for that scope only, and refuses an install from an address that is not a project registry.

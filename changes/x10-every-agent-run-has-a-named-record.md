@@ -1,0 +1,1 @@
+Every agent run now has a record on its card with a name: who ran it, on which side and tool, at what level, how many tokens and minutes it took, and how it ended. A run that died is closed with a failed end line, and a run already ended is never ended twice. The record lives in `scripts/management/runs.py`; the runner only starts and finishes it.

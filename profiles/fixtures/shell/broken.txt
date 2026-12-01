@@ -1,0 +1,2 @@
+recorded from shell (/usr/bin/dash) on 2026-11-26
+tests/acceptance/T5/check.sh: 1: greet-cli: not found

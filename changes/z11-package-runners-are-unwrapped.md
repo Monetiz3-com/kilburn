@@ -1,0 +1,1 @@
+A package runner (npx, npm exec, pnpm exec or dlx, yarn, bunx, uvx, uv run, pipx run, python -m for a few modules) is now unwrapped, so cdk deploy, terraform apply, aws s3 rm and the like are refused through it; reads through a runner still run.

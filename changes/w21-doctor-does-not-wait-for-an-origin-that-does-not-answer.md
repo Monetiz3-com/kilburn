@@ -1,0 +1,1 @@
+Doctor, and every refusal that says there are no settings yet, no longer wait for git's own network timeout when the project's origin does not answer: the question whether a settings pull request is open is given ten seconds, and an origin that does not answer in time is said as the case where it cannot be asked.

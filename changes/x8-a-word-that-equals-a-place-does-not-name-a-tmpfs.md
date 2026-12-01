@@ -1,0 +1,1 @@
+In the check the kit runs through the container wrapper before grading, a temporary file system counts as asked for only when the wrapper's own words ask for it (`--tmpfs`, or `--mount` with `type=tmpfs`); a word that merely equals the place, such as `-w /data`, no longer lets the computer's own file system through.

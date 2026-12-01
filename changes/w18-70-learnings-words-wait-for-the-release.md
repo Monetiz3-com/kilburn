@@ -1,0 +1,1 @@
+The two sentence changes to the learnings page (no private project's tooling named; "phase 6" said in words) are written into the publishing steps and applied at the release that makes the first public version, because only a release edits that page.

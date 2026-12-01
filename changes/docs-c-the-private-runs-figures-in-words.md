@@ -1,0 +1,1 @@
+The large-projects page gives the private run's build times, memory and map size in words (seconds, not minutes; well within a laptop's memory; a small fraction of the checkout) and keeps exact figures only for the public projects, which anyone can repeat, with a sentence saying why.

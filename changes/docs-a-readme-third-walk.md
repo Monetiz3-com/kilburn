@@ -1,0 +1,3 @@
+### Changed
+- `README.md`: "How to start" and the demo heading say "a few minutes", with no step count, since both change; "gate" and "observe mode" each get a plain clause at first use; "What you need" says the demo needs only Python and `git`, setting up a project needs a GitHub account signed in with `gh` (without it set-up only previews and writes nothing), and real work also needs the separate accounts the first hour lists.
+- `tests/test_documents.py`: the doctor example for agents on this computer in `docs/HOW-IT-WORKS.md` is held to what set-up's doctor and `reporting/placement.py` print for that project.

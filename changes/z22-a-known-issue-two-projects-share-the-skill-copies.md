@@ -1,0 +1,1 @@
+A known issue is added: two projects with different formatters that install into the same home folder rewrite the shared skill copies in turn, so doctor in the other project reports them as out of date until the install is run there.

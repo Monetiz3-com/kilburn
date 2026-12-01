@@ -1,0 +1,1 @@
+A comment in the infrastructure pass says why its own test for a container wrapper, which runs a change's plan, is stricter than the one rule asked by grading, the page and doctor: a change's plan always runs boxed, on this computer as well.

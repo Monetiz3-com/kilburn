@@ -1,0 +1,16 @@
+recorded from python-pytest (pytest 9.1.1) on 2026-11-26
+==================================== ERRORS ====================================
+______________ ERROR collecting tests/acceptance/T5/test_greet.py ______________
+ImportError while importing test module '/work/tests/acceptance/T5/test_greet.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/usr/local/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/acceptance/T5/test_greet.py:2: in <module>
+    from greet import hi
+E   ModuleNotFoundError: No module named 'greet'
+=========================== short test summary info ============================
+ERROR tests/acceptance/T5/test_greet.py
+!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+1 error in 0.08s

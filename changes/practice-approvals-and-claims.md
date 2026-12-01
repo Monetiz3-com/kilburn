@@ -1,0 +1,3 @@
+### Changed
+- `factory practice` no longer pretends to tell another project's owner records apart (the kit writes no project into a record): it prints on every run that the pause, resume and halt steps read the approvals folder and that it must be one only this practice project uses, and warns when the folder already holds owner records from before the walk's start. It counts every pull request on a card's branch, whoever opened it, and says it shows a pull request graded by the factory, approved and landed, not that the builder built it.
+- The practice guide opens with what completing the walk shows and does not show, and how to make sure a card is ready to start before the pause and halt steps.

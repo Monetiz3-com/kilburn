@@ -1,0 +1,1 @@
+The deny list now refuses a command line whose settings (a NAME=value, a --flag=value, an attached -Xvalue, a --flag value) point at a file or folder this task wrote or changed, whatever the setting is called, and judges the package indexes of pip and uv like a registry.

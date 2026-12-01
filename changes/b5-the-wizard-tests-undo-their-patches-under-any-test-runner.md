@@ -1,0 +1,1 @@
+The wizard's tests no longer leave the gate proof switched off for the test files that run after them: the file now undoes its own patches when it ends, under pytest as under unittest, so the order the files run in no longer changes a result.

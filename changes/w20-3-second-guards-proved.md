@@ -1,0 +1,1 @@
+Two fixes of the cut-over each had a second guard no test needed: going back opens no settings change once main already says the old process lands, and an unreadable branch protection after going back must not stop the page. Each now has a test that fails when that guard alone is removed, through the machine pass.

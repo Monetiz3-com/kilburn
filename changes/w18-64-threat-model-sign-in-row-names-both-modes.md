@@ -1,0 +1,1 @@
+The threat model's credential-probe row now says the model tool's own sign-in reaches the agent in practice mode as well as in real mode, and the line on other runtimes points to the page that lists what each is held to.

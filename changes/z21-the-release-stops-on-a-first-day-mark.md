@@ -1,0 +1,1 @@
+The release steps in the publishing guide run the first-day marks with the strict option and stop on a non-zero exit, saying how many first-day faults are still marked; a test holds the guide to the command and, once the walk's option has landed, to its sentence.

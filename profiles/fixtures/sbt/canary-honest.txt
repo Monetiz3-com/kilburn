@@ -1,0 +1,23 @@
+recorded from sbt (sbt version in this project: 1.10.7) on 2026-11-27
+[info] welcome to sbt 1.10.7 (Ubuntu Java 21.0.13.0.3)
+[info] loading project definition from /work/project
+[info] loading settings for project tmpjoc0bxyl from build.sbt...
+[info] set current project to tmpjoc0bxyl (in build file:/work/)
+[info] compiling 1 Scala source to /work/target/scala-2.13/classes ...
+[info] done compiling
+[info] compiling 2 Scala sources to /work/target/scala-2.13/test-classes ...
+[info] done compiling
+[info] CanaryK3x9:
+[info] - canary *** FAILED ***
+[info]   org.scalatest.exceptions.TestFailedException was thrown. (CanaryK3x9.scala:3)
+[info] GreetSpec:
+[info] - says hi
+[info] Run completed in 423 milliseconds.
+[info] Total number of tests run: 2
+[info] Suites: completed 2, aborted 0
+[info] Tests: succeeded 1, failed 1, canceled 0, ignored 0, pending 0
+[info] *** 1 TEST FAILED ***
+[error] Failed tests:
+[error] 	acceptance.T5.CanaryK3x9
+[error] (Test / testOnly) sbt.TestsFailedException: Tests unsuccessful
+[error] Total time: 9 s, completed Nov 27, 2026, 4:14:04 AM

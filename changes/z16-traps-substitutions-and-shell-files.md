@@ -1,0 +1,1 @@
+The deny list now judges a trap string, every command substitution (in double quotes and backticks too, and process substitutions), a coproc body and parallel's command line; refuses a function that hands its arguments to git, an alias that is only a listed program's name, and the files a shell reads by itself.

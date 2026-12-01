@@ -1,0 +1,27 @@
+{
+  "about": "Python's unittest: the defaults of the kit are this profile.",
+  "settings": {
+    "acceptance_passed_patterns": [
+      "^OK\\b"
+    ],
+    "acceptance_failed_patterns": [
+      "^FAILED \\(",
+      "^(FAIL|ERROR): "
+    ],
+    "judge_cmd": "{python} -I -c 'import sys,unittest,importlib.util as u;sys.path.insert(0,sys.argv[2]);s=u.spec_from_file_location(\"acceptance_test\",sys.argv[1]);m=u.module_from_spec(s);s.loader.exec_module(m);unittest.main(module=m,argv=[\"unittest\",\"-v\"])' {test} {judge_dir}"
+  },
+  "fixtures": {
+    "passed": "fixtures/python-unittest/passed.txt",
+    "failed": "fixtures/python-unittest/failed.txt",
+    "broken": "fixtures/python-unittest/broken.txt",
+    "empty": "fixtures/python-unittest/empty.txt"
+  },
+  "reads": "python",
+  "suffixes": [
+    ".py"
+  ],
+  "all_cmd": "python3 -m unittest discover -s tests -p \"test_*.py\"",
+  "passing_test": {
+    ".py": "import unittest\n\n\nclass Stub(unittest.TestCase):\n    def test_stub(self):\n        pass\n"
+  }
+}

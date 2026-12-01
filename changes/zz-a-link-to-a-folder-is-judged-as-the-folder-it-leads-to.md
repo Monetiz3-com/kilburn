@@ -1,0 +1,1 @@
+A broad read of a path (`grep -r x ln`, `rg --hidden x ln`, `cd ln && grep -r x .`) is judged as the folder the path really leads to: a link inside the project to a folder outside the git tree, or to another folder of the tree, that holds a credential file with a secret is refused as the folder itself is, and the refusal names the file as it was typed (`ln/.env`).

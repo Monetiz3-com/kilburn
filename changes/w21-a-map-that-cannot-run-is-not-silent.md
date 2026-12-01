@@ -1,0 +1,1 @@
+A code map that cannot be built is no longer silent on an adopted project with the default setting: plan check refuses the plan there as it does with the map on (on a new project auto still waits until the map can answer), and a mistyped map setting such as On, yes or true is refused as a wrong setting instead of acting as off.

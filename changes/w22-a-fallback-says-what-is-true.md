@@ -1,0 +1,1 @@
+When set-up's question about running agents on this computer is answered with anything but the words, three times, it counts as pressing Enter and now says what is true: nothing is recorded for this computer, real work then needs a container, and no agent starts until one is set up. The page for the `choose` command says so too.

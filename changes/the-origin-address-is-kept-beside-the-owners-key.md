@@ -1,0 +1,4 @@
+### Fixed
+- The address the owner confirmed for `origin` is kept in one small file beside the owner's key, outside the project, one sealed entry for each project folder; the settings stamp and the deploy scan read only that file, so repointing `origin` (and what main holds there) no longer makes them sure. Where the owner's key exists and no address was confirmed, or the entry is forged or differs, the answer is "not sure" with the way to confirm.
+- One repository in several spellings (https, ssh, the scp form, a trailing slash, `.git`, letter case) is one address; an address is said without its login, query string or fragment; set-up can name the remote and refuse a remote that is another repository than the one the owner named.
+- The port stays part of an address for a host that is not a well-known hosting service, so two services on one self-hosted host differ; the threat model says what the confirmed address holds against in practice mode.

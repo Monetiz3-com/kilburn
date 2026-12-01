@@ -1,0 +1,2 @@
+### Fixed
+- The fill step in `docs/PUBLISHING.md` and `publish-check` now have a test that runs them on a snapshot whose README, quick start, first-hour guide and a page nobody listed all hold the marked placeholder for the public address: every page is refused by name before the step, none holds it after, and the check then passes. A page left unfilled is refused by name even when the others were filled.

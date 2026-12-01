@@ -1,0 +1,1 @@
+The table of what the core takes from the packages beside it names two more, each with its class: `factory choose` (a command of the owner's own, a tool) and the plain sentences of where agents run (text the page, doctor and the runner's start show, which draws). A reviewer signs the classes.

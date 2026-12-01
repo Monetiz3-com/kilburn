@@ -1,0 +1,1 @@
+The deny list now joins a line continuation inside a word, refuses a brace expansion that makes the program or verb, a function handing its arguments to any listed program, more find forms, flock -c, package-manager settings that run a program and a PS4 that runs a command, and gives a long chain of options the too-long sentence.

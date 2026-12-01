@@ -1,0 +1,6 @@
+recorded from ts-vitest (vitest/5.1.2 linux-x64 node-v22.23.5) on 2026-11-27
+ RUN  v5.1.2 /work
+No test files found, exiting with code 1
+filter: tests/acceptance/T5/greet.test.ts, tests/acceptance/T5/canary_k3x9.test.ts
+include: **/*.{test,spec}.?(c|m)[jt]s?(x)
+exclude:  **/node_modules/**, **/.git/**

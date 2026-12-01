@@ -1,0 +1,2 @@
+### Added
+- The slice of the code map an agent is given now says what to read first: the task's files come in the order to read them (the most names first), and a file over the reader's size limit for one file is marked "too large for one sitting: read by section", with one line saying how to read such a file. The marker belongs to its file's line and is cut with it when the slice is cut, so a cut slice is still exactly the cap.

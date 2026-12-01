@@ -1,0 +1,3 @@
+Where the project's remote is a GitHub address, set-up now asks the owner to type a yes that it is the repository named, and stops with nothing written on a no or when the two differ; an answers file cannot give that yes. The words for two accounts instead of three now also say that a review given on GitHub from account two, when it is the owner's own login, does not count as the owner's approval.
+
+The new questions about the project's own checks and the repository's shape are kept in the `projectasks` package, and doctor says when the look at the project's scripts did not finish, so that nothing is run by name until the owner has looked.

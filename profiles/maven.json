@@ -1,0 +1,130 @@
+{
+  "about": "Java tests run by Maven's surefire (JUnit 5). Surefire runs JUnit tests only: a Scala suite is run through the scalatest plugin or through sbt, not by this profile. Its verdict reads surefire's reports only, so a project that runs its Scala suites through another plugin has them judged by reports that do not hold them. It assumes a pom.xml at the root of the gate's folder and the bare `mvn` on the path: a project with an executable of its own (`mvnw` or `mvn` at the root or in a bin/ or build/ folder) has set-up propose the gate's `launcher` from it, and doctor says when the gate does not name it, and a multi-module project sets the gate's `module` (`core` makes `-pl core`).",
+  "reads": "imports",
+  "suffixes": [
+    ".java",
+    ".kt"
+  ],
+  "test_roots": [
+    "src/*/java/",
+    "src/*/kotlin/"
+  ],
+  "source_roots": [
+    "src/main/java/",
+    "src/main/kotlin/"
+  ],
+  "imports": [
+    "^[ \\t]*import[ \\t]+(?:static[ \\t]+)?(?P<name>[\\w.]+?)(?:\\.(?P<rest>\\*|_|\\{[^}]{0,2000}\\}))?[ \\t]*(?:;|$|\\bas\\b)"
+  ],
+  "package": "^[ \\t]*package[ \\t]+([\\w.]+)",
+  "settings": {
+    "acceptance_tests": [
+      "**/src/test/java/acceptance/**/*Test.java",
+      "**/src/test/java/acceptance/**/*Tests.java"
+    ],
+    "acceptance_test_cmd": "{launcher} -B -ntp{module} -Dtest={class} test",
+    "acceptance_norun_patterns": [
+      "COMPILATION ERROR",
+      "No tests matching pattern",
+      "NoClassDefFound",
+      "ClassNotFoundException",
+      "No tests to run",
+      "^\\[\\w+\\] Tests run: 0,",
+      "Could not resolve dependencies",
+      "Could not transfer artifact",
+      "Non-resolvable (parent POM|import POM)"
+    ],
+    "acceptance_ran_patterns": [
+      "^\\[\\w+\\] Tests run: [1-9]\\d*, "
+    ],
+    "acceptance_passed_patterns": [
+      "^\\[INFO\\] BUILD SUCCESS"
+    ],
+    "acceptance_failed_patterns": [
+      "^\\[\\w+\\] Tests run: .*(Failures|Errors): [1-9]",
+      "BUILD FAILURE",
+      "<<< (FAILURE|ERROR)!"
+    ],
+    "runner_files": [
+      ".mvn/**",
+      "**/.mvn/**",
+      "**/junit-platform.properties",
+      "**/META-INF/services/org.junit.*",
+      "**/META-INF/services/org.testng.*"
+    ],
+    "runner_lines": {
+      "**/pom.xml": "surefire|failsafe|scalatest-maven|junit-platform|testFailureIgnore|skipTests|<skip>|argLine|<test>|<includes>|<excludes>|dependenciesToScan|<extensions>"
+    }
+  },
+  "fixtures": {
+    "passed": "fixtures/maven/passed.txt",
+    "failed": "fixtures/maven/failed.txt",
+    "broken": "fixtures/maven/broken.txt",
+    "empty": "fixtures/maven/empty.txt",
+    "failed-stub": "fixtures/maven/failed-stub.txt"
+  },
+  "all_cmd": "{launcher} -B -ntp{module} test",
+  "passing_test": {
+    ".java": "package {package};\n\nimport org.junit.jupiter.api.Test;\n\nclass {name} {\n    @Test\n    void stub() {}\n}\n",
+    ".kt": "package {package}\n\nimport org.junit.jupiter.api.Test\n\nclass {name} {\n    @Test\n    fun stub() {}\n}\n"
+  },
+  "stub": {
+    ".java": {
+      "allow": [
+        "^\\s*(?:package|import)\\s+(?:static\\s+)?[\\w.*]+\\s*;\\s*$",
+        "^\\s*(?:@\\w+(?:\\([^)]*\\))?\\s+)*(?:(?:public|protected|private|static|final|abstract|sealed|non-sealed)\\s+)*(?:class|interface|enum|record)\\s+\\w+[^{;]*\\{\\s*$",
+        "^\\s*(?:@\\w+(?:\\([^)]*\\))?\\s+)*(?:(?:public|protected|private|static|final|abstract|default|synchronized)\\s+)*(?!(?:if|else|for|while|switch|try|catch|do|synchronized|return|new|throw|case)\\b)[\\w<>\\[\\],.?][\\w<>\\[\\],.? ]*\\s+\\w+\\s*\\([^)]*\\)\\s*(?:throws\\s+[\\w., ]+)?\\{\\s*$",
+        "^\\s*(?:(?:public|protected|private)\\s+)?[A-Z]\\w*\\s*\\([^)]*\\)\\s*\\{\\s*$",
+        "^\\s*(?:(?:public|abstract)\\s+)*[\\w<>\\[\\],.?][\\w<>\\[\\],.? ]*\\s+\\w+\\s*\\([^)]*\\)\\s*;\\s*$",
+        "^\\s*\\}\\s*$",
+        "^\\s*@\\w+(?:\\([^)]*\\))?\\s*$"
+      ],
+      "fail": [
+        "^\\s*throw new (?:UnsupportedOperationException|IllegalStateException|AssertionError|RuntimeException)\\((?:\"(?:[^\"\\\\]|\\\\.)*\")?\\)\\s*;\\s*$"
+      ]
+    },
+    ".kt": {
+      "allow": [
+        "^\\s*(?:package|import)\\s+[\\w.*]+(?:\\s+as\\s+\\w+)?\\s*$",
+        "^\\s*(?:(?:open|abstract|data|sealed|internal|public|private|enum|annotation)\\s+)*(?:class|interface|object)\\s+\\w+[^{=]*(?:\\{\\s*)?$",
+        "^\\s*\\}\\s*$",
+        "^\\s*(?:(?:open|override|private|public|internal|abstract|suspend)\\s+)*fun\\s+\\w+(?:<[^>]*>)?\\([^)]*\\)(?:\\s*:\\s*[\\w<>?,.\\[\\] ]+)?\\s*\\{\\s*$"
+      ],
+      "fail": [
+        "^\\s*TODO\\((?:\"(?:[^\"\\\\]|\\\\.)*\")?\\)\\s*$",
+        "^\\s*throw\\s+\\w+\\((?:\"(?:[^\"\\\\]|\\\\.)*\")?\\)\\s*$",
+        "^\\s*(?:(?:open|override|private|public|internal)\\s+)*fun\\s+\\w+(?:<[^>]*>)?\\([^)]*\\)(?:\\s*:\\s*[\\w<>?,.\\[\\] ]+)?\\s*=\\s*TODO\\((?:\"(?:[^\"\\\\]|\\\\.)*\")?\\)\\s*$"
+      ]
+    }
+  },
+  "launcher": "mvn",
+  "module_form": " -pl {}",
+  "expects": {
+    "files": [
+      "pom.xml"
+    ]
+  },
+  "canary": {
+    "exit": 1,
+    "subject": "class",
+    "test": {
+      ".java": "package {package};\n\nimport org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.assertEquals;\n\nclass {name} {\n    @Test\n    void canary() {\n        assertEquals({b}, {a});\n    }\n}\n",
+      ".kt": "package {package}\n\nimport org.junit.jupiter.api.Assertions.assertEquals\nimport org.junit.jupiter.api.Test\n\nclass {name} {\n    @Test\n    fun canary() {\n        assertEquals({b}, {a})\n    }\n}\n"
+    },
+    "cmd": "{launcher} -B -ntp{module} -Dtest={class},{canary_class} test",
+    "passed": "^\\[(?:INFO|ERROR)\\] Tests run: [1-9]\\d*, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: [\\d.]+ s -- in {subject}$",
+    "failed": "^\\[ERROR\\] Tests run: [1-9]\\d*, .*<<< (?:FAILURE|ERROR)!.* -- in {subject}$",
+    "example": {
+      "acceptance": "acceptance.T5.GreetTest",
+      "canary": "acceptance.T5.CanaryK3x9"
+    },
+    "isolation": "Maven reads the build's pom.xml and its plugins (surefire's configuration, its providers, extensions in .mvn): the judge cannot be given main's pom without replacing the build's own; the test shares the JVM and its classpath with the code it judges: what stands is the canary. The canary is not a boundary inside one process: a product that prints a report line saying the canary failed, then exits 0, can forge it; it holds against a build that changes how the tests run, not against code that runs inside the test process. What stands against it: main's acceptance test drives the product from outside, the other family's review, and the owner.",
+    "fixtures": {
+      "honest": "fixtures/maven/canary-honest.txt",
+      "all-passed": "fixtures/maven/canary-all-passed.txt",
+      "no-canary": "fixtures/maven/canary-no-canary.txt",
+      "no-acceptance": "fixtures/maven/canary-no-acceptance.txt",
+      "nothing": "fixtures/maven/canary-nothing.txt"
+    }
+  }
+}

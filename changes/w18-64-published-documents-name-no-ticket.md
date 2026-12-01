@@ -1,0 +1,1 @@
+The threat model, the runtime-controls page and the design record no longer name build ticket ids; they say the thing in words. A test keeps every published document free of them. The threat model's credential-probe row now says what is true: in real mode on a subscription the container holds its own tool's sign-in by design, and `sandbox.model_access: relay` keeps it out.

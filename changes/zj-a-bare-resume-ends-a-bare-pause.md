@@ -1,0 +1,1 @@
+`factory resume` with no words now ends the whole team's pause when that pause is the only thing held; before, it said "not halted" and left the pause in force. Where more than one thing is held (a pause and a halt, a card put first, a role paused), it still lists each with the words that end it and ends none of them.

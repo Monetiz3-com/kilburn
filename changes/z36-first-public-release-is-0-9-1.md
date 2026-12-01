@@ -1,0 +1,1 @@
+The pages that name the first public release now say 0.9.1, not 0.9.0: the known issues, the roadmap and the publishing guide's version step, which sets 0.9.1. The roadmap keeps a short line saying 0.9.0 was made and reviewed but not published.

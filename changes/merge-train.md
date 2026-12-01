@@ -1,0 +1,2 @@
+### Added
+- Merge train (`init --train`, `train build|land`): a merge queue for GitHub Free and Team private repos. Queued PRs whose head is the graded SHA are merged onto a train branch from main, CI runs once on the batch, and main is fast-forwarded when it is green. A red train is bisected by halves using labels. It supports serial paths (one migration PR per train), squash marks and refused paths. The workflow template calls the project's own CI workflow.

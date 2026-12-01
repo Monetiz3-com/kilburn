@@ -1,0 +1,1 @@
+A test now pins, through the runner's tick with the real reader on a repository with a package.json test script and a Makefile, that the spec writer's and builder's prompts hold the code map slice and none of those scripts' text.

@@ -1,0 +1,7 @@
+recorded from ts-vitest (vitest/5.1.2 linux-x64 node-v22.23.5) on 2026-11-27
+ RUN  v5.1.2 /work
+ ✓ tests/acceptance/T5/greet.test.ts > says hi 1ms
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  01:00:38
+   Duration  136ms (transform 70%, import 18%, worker 6%, tests 5%)
