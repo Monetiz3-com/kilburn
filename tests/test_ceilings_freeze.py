@@ -267,6 +267,7 @@ class TheReleaseCommitOfTheRealKit(unittest.TestCase):
             self.assertEqual(_git(copy, 'commit', '-q', '-am', 'a main that does not state the folder yet')[0], 0)
             self.assertEqual(_git(copy, 'update-ref', 'refs/remotes/origin/main', 'HEAD')[0], 0)
             self.assertEqual(_git(copy, 'checkout', '-q', '--detach', head)[0], 0)
+            self.with_a_raise_in_its_history(copy, main_without, lines)
         for name in self.FILES:  # the tests as they stand here, committed or not
             shutil.copyfile(str(KIT / name), str(copy / name))
         if _git(copy, 'status', '--porcelain')[1]:
@@ -290,6 +291,36 @@ class TheReleaseCommitOfTheRealKit(unittest.TestCase):
         self.assertEqual(_git(copy, 'commit', '-q', '-m', 'the release commit')[0], 0)
         self.assertTrue(at_release(copy))
         return copy
+
+    def with_a_raise_in_its_history(self, copy, name, lines):
+        """Puts the copy's HEAD on a history in which `name` was decided a hundred lower and then raised, as a folder's
+        history is before its first release (the release states it once, in one line): one root commit, the kit's tree
+        with those two lines. The kit's own history may hold no such pair (a published copy is one commit), so the
+        test makes the history it needs instead of borrowing it."""
+        import test_ceilings
+
+        path = copy / 'CONTRIBUTING.md'
+        text = path.read_text()
+        n = test_ceilings.ceilings(text)[name]
+        found = re.search(lines, text, flags=re.S | re.M)
+        self.assertIsNotNone(found, name)
+        entry = found.group(0)
+        self.assertIn('Ceiling decided: {:,} lines'.format(n), entry)
+        lowered = entry.replace('Ceiling decided: {:,} lines'.format(n), 'Ceiling decided: {:,} lines'.format(n - 100))
+        indent = re.match(r'[ \t]*', entry).group(0)
+        raised = '%s\n%s- %s: Ceiling raised: {:,} lines, by the maintainers, in a test, because it grew.'.format(n) % (
+            lowered.rstrip(),
+            indent,
+            name,
+        )
+        path.write_text(text[: found.start()] + raised + text[found.end() :])
+        self.assertEqual(test_ceilings.sequence(path.read_text(), name), [n - 100, n])
+        self.assertEqual(_git(copy, 'add', 'CONTRIBUTING.md')[0], 0)
+        code, tree = _git(copy, 'write-tree')
+        self.assertEqual(code, 0, tree)
+        code, root = _git(copy, 'commit-tree', tree, '-m', 'a history in which %s was raised once' % name)
+        self.assertEqual(code, 0, root)
+        self.assertEqual(_git(copy, 'checkout', '-q', '--detach', root)[0], 0)
 
     def test_the_release_commit_the_tool_writes_and_the_commit_after_it_pass_both_files_of_ceiling_tests(self):
         copy = self.release()
