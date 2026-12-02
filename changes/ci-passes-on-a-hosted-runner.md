@@ -3,5 +3,8 @@
   not only /usr/local/bin (GitHub's Ubuntu images keep gcloud, gsutil, az and kubectl in /usr/bin). The release
   rehearsal makes the history it needs in its own copy, instead of needing the kit's own history, which a published
   copy does not have. The test of the agents line states the machine instead of measuring it, so a busy disk no longer
-  changes the reason it reads. The fast jobs have 60 minutes, and the full job runs every test on all the runner's
+  changes the reason it reads. A test process drops the variables a build server sets (CI, GITHUB_ACTIONS and the
+  rest of the kit's own list), which made the kit refuse inside the tests. The container test, run for the first time
+  on a machine with Docker, now expects the kit's scripts where the box mounts them read only, and checks that the box
+  cannot write there. The fast jobs have 60 minutes, and the full job runs every test on all the runner's
   cores within 180.
