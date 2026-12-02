@@ -16,7 +16,7 @@ concurrency:
 jobs:
   fast:
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60 # about 12 to 18 minutes on four cores (CONTRIBUTING.md); a hosted runner has two to four
+    timeout-minutes: 90 # 20 to 40 minutes on a hosted Linux runner (four cores); its macOS runner (three) is slower
     strategy:
       fail-fast: false
       matrix:
