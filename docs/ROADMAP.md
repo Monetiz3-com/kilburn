@@ -20,7 +20,7 @@ A beta here means the release is complete for what it set out to do: every step 
 
 ## 0.9.2: the checks pass on GitHub's own machines
 
-0.9.2 is a small patch: the kit's own checks pass on GitHub's hosted runners (Linux on Python 3.9 to 3.13, and macOS), where 0.9.1 had only been tested on the maintainers' computers. It also makes `factory run` say each line as it happens when its output goes to a chat or a log, and makes the page faster on a large project. It closes none of the known issues below.
+0.9.2 is a small patch: the kit's own checks pass on GitHub's hosted runners (Linux on Python 3.9 to 3.13, and macOS), where 0.9.1 had only been tested on the maintainers' computers. It also makes the runner say each line as it happens when its output goes to a chat or a log, and makes the page faster on a large project. It closes none of the known issues below.
 
 ## 0.9.3: the first patch of the known issues
 
