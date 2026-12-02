@@ -16,7 +16,9 @@ concurrency:
 jobs:
   fast:
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 90 # 20 to 40 minutes on a hosted Linux runner (four cores); its macOS runner (three) is slower
+    # 20 to 55 minutes on a hosted Linux runner (four cores); the macOS runner (three cores, and a process costs more to
+    # start) took past 90, so it has longer
+    timeout-minutes: ${{ matrix.os == 'macos-latest' && 300 || 90 }}
     strategy:
       fail-fast: false
       matrix:

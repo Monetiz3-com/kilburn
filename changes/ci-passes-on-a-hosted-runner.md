@@ -8,5 +8,7 @@
   on a machine with Docker, now expects the kit's scripts where the box mounts them read only, and checks that the box
   cannot write there. The tests state the machine's free memory instead of reading it (a busy macOS runner had less
   than one agent needs, so no agent started), and the template repositories they copy run no git maintenance in the
-  background, whose lock file broke a copy now and then. The fast jobs have 90 minutes, and the full job runs every test on all the runner's
-  cores within 180.
+  background, whose lock file broke a copy now and then. The fast jobs have 90 minutes (300 on macOS),
+  and the full job runs every test on all the runner's cores within 180.
+- `factory run` says each line as it happens when its output goes to a pipe (a chat, a log), as `factory machine`
+  already did: until now every line of a pass reached the reader only when the command ended.

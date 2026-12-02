@@ -513,6 +513,35 @@ class TheMachineCommandSaysEachLineAsItComes(unittest.TestCase):
 
 
 class ATypedAnswerIsNotAPressThatWasNotUsed(unittest.TestCase):
+    def test_the_runners_output_is_line_buffered_too(self):
+        """`run` said its first line only when it ended, when its output went to a pipe (a chat, a log): the walk saw
+        no line for over thirty seconds on a busy machine while the runner had said two."""
+        import io
+        import sys
+        from types import SimpleNamespace
+
+        from commandline import dispatch
+
+        from sfk import runner
+
+        class Out(io.StringIO):
+            asked = None
+
+            def reconfigure(self, **kw):
+                Out.asked = kw
+
+        args = SimpleNamespace(cmd='run', once=True, card=None)
+        cfg = {'runner_interval_seconds': 300}
+        for out, expect in ((Out(), {'line_buffering': True}), (io.StringIO(), None)):
+            Out.asked = None
+            with (
+                mock.patch.object(sys, 'stdout', out),
+                mock.patch.object(runner, 'ci_refused', return_value=''),
+                mock.patch.object(runner, 'loop', return_value=None),
+            ):
+                dispatch.run(args, Path('.'), cfg, lambda c: c, lambda c: None, lambda c, d: None)
+            self.assertEqual(Out.asked, expect)
+
     def test_a_names_yes_and_an_order_are_not_listed_as_unused_but_a_press_on_a_card_is(self):
         from sfk import approvals, decisions
 
