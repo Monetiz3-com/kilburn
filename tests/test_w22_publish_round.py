@@ -253,7 +253,7 @@ class TheBetaPages(unittest.TestCase):
         plan = (ROOT / 'docs' / 'program' / 'BUILD-PLAN-0.10.0.md').read_text()
         self.assertGreaterEqual(len(rows), 20)
         self.assertEqual(len({r[0] for r in rows}), len(rows))  # one id for each row
-        sections = {v: road.split('## ' + v)[1].split('\n## ')[0] for v in ('0.9.x', '0.9.1', '0.9.2', '0.10.0')}
+        sections = {v: road.split('## ' + v)[1].split('\n## ')[0] for v in ('0.9.x', '0.9.1', '0.9.3', '0.10.0')}
         sections['1.0'] = road.split('stated at 1.0')[1]
         for ident, severity, what, who, work, planned, link in rows:
             self.assertRegex(severity, r'^\*\*(High|Medium|Low)\*\*$|^Medium$|^Low$', ident)

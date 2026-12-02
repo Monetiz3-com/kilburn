@@ -83,7 +83,11 @@ class AskedOverTheSocket(unittest.TestCase):
         c.settimeout(10)
         c.connect(s.path)
         c.sendall(json.dumps({'op': 'model', 'provider': provider}).encode() + b'\n' + request)
-        c.shutdown(socket.SHUT_WR)
+        try:
+            c.shutdown(socket.SHUT_WR)
+        except OSError as e:  # the relay refused and closed first: a Mac then says not connected
+            if e.errno != errno.ENOTCONN:
+                raise
         buf = b''
         while chunk := c.recv(65536):
             buf += chunk

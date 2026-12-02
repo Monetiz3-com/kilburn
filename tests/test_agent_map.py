@@ -159,8 +159,8 @@ class TheAgentsGetTheMap(unittest.TestCase):
         start = time.monotonic()
         text = self.prompts(map='on', map_prompt_lines=40)['builder']
         self.assertLess(
-            time.monotonic() - start, 20
-        )  # a wide bound: the cut took tenths of a second, the quadratic loop minutes
+            time.monotonic() - start, 60
+        )  # a wide bound: the cut took tenths of a second, the quadratic loop minutes (a busy Mac: 22 s)
         self.assertNotIn('.md (', text)  # no row for a document
         lines = text.split('Code map (computed')[1].split('\n\n')[0].split('\n')
         self.assertEqual(len(lines), 40, lines[:3])

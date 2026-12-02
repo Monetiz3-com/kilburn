@@ -195,127 +195,127 @@ No build: the options of ordinary tools are not judged by design; the page lists
 
 ### KI-50
 
-Planned for 0.9.2: set-up does not open a settings pull request that equals `main`.
+Planned for 0.9.3: set-up does not open a settings pull request that equals `main`.
 
 ### KI-51
 
-Planned for 0.9.2: `plan open` goes on to the end on a large `main` in one run.
+Planned for 0.9.3: `plan open` goes on to the end on a large `main` in one run.
 
 ### KI-53
 
-Planned for 0.9.2: the cut-over does not list the factory's own spec pull request as held.
+Planned for 0.9.3: the cut-over does not list the factory's own spec pull request as held.
 
 ### KI-54
 
-Planned for 0.9.2: set-up's list of older settings is read whole and ends without blank lines.
+Planned for 0.9.3: set-up's list of older settings is read whole and ends without blank lines.
 
 ### KI-56
 
-Planned for 0.9.2: the release step sets the published version, as the guide says.
+Planned for 0.9.3: the release step sets the published version, as the guide says.
 
 ### KI-57
 
-Planned for 0.9.2: the search of names is split below git's limit.
+Planned for 0.9.3: the search of names is split below git's limit.
 
 
 ### KI-58
 
-Planned for 0.9.2: a name in a large file is asked on a large project as on a small one.
+Planned for 0.9.3: a name in a large file is asked on a large project as on a small one.
 
 
 ### KI-59
 
-Planned for 0.9.2: `plan check` says which requirements it did not reach and how to go on.
+Planned for 0.9.3: `plan check` says which requirements it did not reach and how to go on.
 
 
 ### KI-60
 
-Planned for 0.9.2: set-up, `doctor` and `status` say what they are doing while they read a large project.
+Planned for 0.9.3: set-up, `doctor` and `status` say what they are doing while they read a large project.
 
 
 ### KI-61
 
-Planned for 0.9.2: the list for whoever administers GitHub is grouped and names the few that look like secrets first.
+Planned for 0.9.3: the list for whoever administers GitHub is grouped and names the few that look like secrets first.
 
 
 ### KI-62
 
-Planned for 0.9.2: set-up runs the scan once.
+Planned for 0.9.3: set-up runs the scan once.
 
 
 ### KI-63
 
-Planned for 0.9.2: a refused set-up leaves nothing in `.git`.
+Planned for 0.9.3: a refused set-up leaves nothing in `.git`.
 
 
 ### KI-64
 
-Planned for 0.9.2: set-up and `doctor` give one figure for the disk.
+Planned for 0.9.3: set-up and `doctor` give one figure for the disk.
 
 
 ### KI-65
 
-Planned for 0.9.2: the question shows the names in groups.
+Planned for 0.9.3: the question shows the names in groups.
 
 
 ### KI-66
 
-Planned for 0.9.2: the list names only what the kit made.
+Planned for 0.9.3: the list names only what the kit made.
 
 
 ### KI-67
 
-Planned for 0.9.2: `oldplan take` leaves out closed tasks and fills a blank field from its heading.
+Planned for 0.9.3: `oldplan take` leaves out closed tasks and fills a blank field from its heading.
 
 
 ### KI-68
 
-Planned for 0.9.2: the retry line of a parked card is the page's choice.
+Planned for 0.9.3: the retry line of a parked card is the page's choice.
 
 ### KI-69
 
-Planned for 0.9.2: a blank mode is refused by `doctor`, with the sentence that says to set it to `practice` or `real`.
+Planned for 0.9.3: a blank mode is refused by `doctor`, with the sentence that says to set it to `practice` or `real`.
 
 ### KI-70
 
-Planned for 0.9.2: a section supplied in a reply reaches the review roles as well as the builder.
+Planned for 0.9.3: a section supplied in a reply reaches the review roles as well as the builder.
 
 
 ### KI-71
 
-Planned for 0.9.2: a change to any of those fields sends an approved card back.
+Planned for 0.9.3: a change to any of those fields sends an approved card back.
 
 
 ### KI-72
 
-Planned for 0.9.2: the settings page says the real most, and the count follows it.
+Planned for 0.9.3: the settings page says the real most, and the count follows it.
 
 
 ### KI-73
 
-Planned for 0.9.2: a card is done only when its change is on `main`.
+Planned for 0.9.3: a card is done only when its change is on `main`.
 
 
 ### KI-74
 
-Planned for 0.9.2: a hand-over published on `main` is accepted when it is started.
+Planned for 0.9.3: a hand-over published on `main` is accepted when it is started.
 
 
 ### KI-75
 
-Planned for 0.9.2: the report says that the measure was missed, and the wave is not called met.
+Planned for 0.9.3: the report says that the measure was missed, and the wave is not called met.
 
 
 ### KI-76
 
-Planned for 0.9.2: the card stays open until the pull request is known.
+Planned for 0.9.3: the card stays open until the pull request is known.
 
 
 ### KI-77
 
-Planned for 0.9.2: the cost line counts only the runs of the wave's own cards.
+Planned for 0.9.3: the cost line counts only the runs of the wave's own cards.
 
 
 ### KI-78
 
-Planned for 0.9.2: a review sends the work back only when it names a blocker.
+Planned for 0.9.3: a review sends the work back only when it names a blocker.

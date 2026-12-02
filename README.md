@@ -14,7 +14,7 @@ the team that works on them.
 - **What it does.** It takes your goal to a plan, a spec for every task, a build and a review, and goes on a wave at a time, with your yes for each wave, until every requirement has landed or is on the Later list with a reason; it also takes over a project you already have, without stopping its team.
 - **Where to read more.** [What Kilburn does](#what-kilburn-does), capability by capability, with the proof; the [known issues](docs/KNOWN-ISSUES.md); the [roadmap](docs/ROADMAP.md); and [a demo on a copy of your project](docs/DEMO.md).
 
-**Beta release.** Version 0.9.1. Every step has code and tests; no real project has run on it yet, so start on a practice project. Read the [known issues](docs/KNOWN-ISSUES.md) and the [roadmap](docs/ROADMAP.md); testers are wanted, as said below.
+**Beta release.** Version 0.9.2. Every step has code and tests; no real project has run on it yet, so start on a practice project. Read the [known issues](docs/KNOWN-ISSUES.md) and the [roadmap](docs/ROADMAP.md); testers are wanted, as said below.
 
 **Not proven yet, said plainly.** Kilburn has not yet run on a real project; start on a practice one. Move to a real one once a practice one has worked. Its guard is tested against stand-ins of the AI tools, not yet against everything each real tool does. In practice mode the agents act under your own sign-in and are not protected from each other ([the sentence on practice mode](#practice-mode-and-real-mode)). It is not for a repository where strangers can open issues or pull requests, a computer that other people share, or a laptop that holds production keys. What it stops and what it does not is said once, under [project status](#project-status); what is known to be wrong, with its severity and the version planned to fix it, is in [the known issues](docs/KNOWN-ISSUES.md), and what each version is for is in [the roadmap](docs/ROADMAP.md).
 
@@ -363,7 +363,7 @@ still holds. Use it on code and people you trust.
 
 ## Project status
 
-Version 0.9.1. A beta, with no real run yet; testers are wanted (the first screen says how to report).
+Version 0.9.2. A beta, with no real run yet; testers are wanted (the first screen says how to report).
 
 - **Built:** every step above (the [flow table](docs/FLOW.md) names what is only partly built), adoption of a
   half-built project and the cut-over, release and rollback, the status page, learning.
