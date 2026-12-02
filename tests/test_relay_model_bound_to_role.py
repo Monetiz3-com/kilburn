@@ -151,14 +151,18 @@ class AskedOverTheSocket(unittest.TestCase):
 
 
 TOOL = (  # a model tool that asks the relay for each provider and writes down what it was answered
-    '#!%s\nimport json, os, socket\n'
+    '#!%s\nimport errno, json, os, socket\n'
     'out = {}\n'
     'for name in ("openai", "anthropic"):\n'
     '    c = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)\n'
     '    c.connect(os.environ["FACTORY_RELAY"])\n'
     '    ask = json.dumps({"op": "model", "provider": name}) + "\\nGET /v1/models HTTP/1.1\\r\\n\\r\\n"\n'
     '    c.sendall(ask.encode())\n'
-    '    c.shutdown(socket.SHUT_WR)\n'
+    '    try:\n'
+    '        c.shutdown(socket.SHUT_WR)\n'
+    '    except OSError as e:  # the relay refused and closed first: a Mac then says not connected\n'
+    '        if e.errno != errno.ENOTCONN:\n'
+    '            raise\n'
     '    buf = b""\n'
     '    while True:\n'
     '        chunk = c.recv(65536)\n'
