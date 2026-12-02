@@ -2,7 +2,7 @@
 
 > **Kilburn**: A gated delivery pipeline for agent-written code.
 
-This is a record of 28 November 2026: Kilburn's product requirements. Version 0.9.1. It holds the
+This is a record of 28 November 2026: Kilburn's product requirements. Version 0.9.2. It holds the
 problem, the process the owner agreed step by step from 22 to 25 November 2026 ([decisions](#decisions)), the rules,
 and whether each requirement is built. The kit's writers keep it in line with the code, and where the two disagree the
 code is right; the "Built today" column of [the flow](#the-flow) is written by `factory flow-table --write` from the
