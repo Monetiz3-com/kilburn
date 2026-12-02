@@ -434,7 +434,9 @@ class AStepThatTakesLongSaysWhereItIs(unittest.TestCase):
         said = []
         self.t.HERE.update(say=said.append, n=7)
         with self.t.ticking('copying the project to grade {change}', every=0.05):
-            time.sleep(0.22)
+            end = time.time() + 10  # until it has said two lines: a busy machine (a hosted Mac) runs the ticker late
+            while len(said) < 2 and time.time() < end:
+                time.sleep(0.02)
         self.assertGreaterEqual(len(said), 2, said)
         self.assertRegex(said[0], r'^copying the project to grade change #7 \(\d+ s\)$')
 
