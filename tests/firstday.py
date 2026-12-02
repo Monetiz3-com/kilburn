@@ -369,6 +369,7 @@ class Day:
             'NO_COLOR': '1',
             'PYTHONPATH': str(HERE / 'firstday_net'),  # the kit's own process refuses a host but this computer
             'FIRSTDAY_NET_LOG': str(self.net_log),
+            'FIRSTDAY_MEMORY_MB': str(64 * 1024),  # the machine's free memory as stated (firstday_net)
             'FIRSTDAY_SOCKET': str(self.socket_path()),
             'FIRSTDAY_REACH_PORT': str(listener(reach=True).port) if socket_ok() else '',
         }

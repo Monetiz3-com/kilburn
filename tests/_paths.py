@@ -335,6 +335,24 @@ def _no_cloud_tools_here():
 _no_cloud_tools_here()
 
 
+STATED_MEMORY_MB = 64 * 1024  # what every test's machine has free, unless a test states otherwise
+
+
+def _memory_as_stated():
+    """The free memory a run reads is stated, not measured: a busy machine (GitHub's macOS runner has 7 GB, and the
+    fast set fills it) left less than one agent's 2 GB and its reserve, so no agent started and a hundred tests failed
+    for want of memory they never meant to test. The tests of the reading itself use the real one, `real_memory_mb`;
+    a test of a small machine states it in `agent_budget`, which comes first."""
+    from sfk import budget
+
+    real = budget._memory_mb
+    budget._memory_mb = lambda: STATED_MEMORY_MB
+    return real
+
+
+real_memory_mb = _memory_as_stated()
+
+
 def _real_names_check():
     """The question about the words that look like names is the real one in every test: it was once replaced by a
     function that asked nothing, and neither a 772-second check nor the thousand names of a real plan showed in a
