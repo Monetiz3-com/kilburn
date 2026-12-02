@@ -13,7 +13,15 @@ from sfk.common import SettingsRefused, fmt, halt_file, now
 
 
 class Quiet(unittest.TestCase):
-    setUp, failing_card, launch = base.Circling.setUp, base.Circling.failing_card, base.Circling.launch
+    failing_card, launch = base.Circling.failing_card, base.Circling.launch
+
+    def setUp(self):
+        base.Circling.setUp(self)
+        # the machine as stated, not as measured: the line under test names what holds the agents back, and a busy
+        # machine (the fast set itself filling the disk) would name the disk instead of the reason each test sets up
+        self.cfg['agent_budget'] = dict(
+            self.cfg.get('agent_budget') or {}, host_memory_mb=64 * 1024, host_cpus=16, host_disk_mb=500 * 1024
+        )
 
     def pass_(self, **kw):
         runner.loop(self.gh, self.cfg, self.root, once=True, out=lambda *_: None, launch=self.launch, **kw)

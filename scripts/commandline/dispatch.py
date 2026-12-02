@@ -134,6 +134,8 @@ def run(a, root, cfg, ready, runner_gh, merge_gh):
     if a.cmd in ('run', 'machine') and (said := runner.ci_refused()):
         raise FactoryError(said)
     if a.cmd == 'run':
+        if hasattr(sys.stdout, 'reconfigure'):  # as the machine's: each line reaches a pipe when the runner says it
+            sys.stdout.reconfigure(line_buffering=True)
         runner.loop(runner_gh(ready(cfg)), cfg, root, interval=cfg['runner_interval_seconds'], once=a.once, card=a.card)
         return 0
     rec = records.Records(records.records_dir(cfg, root))

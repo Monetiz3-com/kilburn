@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import _paths  # noqa: F401  (puts scripts/ on the import path)
+import _paths  # (puts scripts/ on the import path; `real_memory_mb` is the reading itself)
 
 from onboarding import setup
 
@@ -19,6 +19,12 @@ from sfk import budget, leftovers
 
 
 class StandIns(unittest.TestCase):
+    def measured(self):
+        """This test is of the reading itself: the real one, not the memory every other test states."""
+        p = mock.patch.object(budget, '_memory_mb', _paths.real_memory_mb)
+        p.start()
+        self.addCleanup(p.stop)
+
     def setUp(self):
         self.bin = Path(tempfile.mkdtemp())
         self.addCleanup(lambda: shutil.rmtree(str(self.bin), True))
@@ -75,6 +81,7 @@ class StandIns(unittest.TestCase):
     def test_a_macs_vm_stat_and_ps_are_read_from_the_programs_themselves(self):
         """The free memory comes from `vm_stat` and a process's start from `ps`, run for real here as stand-ins that
         print what a Mac prints (16 KB pages on Apple silicon), with no /proc to read."""
+        self.measured()
         self.program(
             'vm_stat',
             "printf 'Mach Virtual Memory Statistics: (page size of 16384 bytes)\\n"
@@ -88,6 +95,7 @@ class StandIns(unittest.TestCase):
             self.assertEqual(leftovers.start_mark(os.getpid()), 'Tue Nov 14 22:13:20 2023')
 
     def test_a_mac_whose_tools_say_nothing_reads_as_unknown_and_not_as_a_crash(self):
+        self.measured()
         self.program('vm_stat', 'exit 1\n')
         self.program('ps', 'exit 1\n')
         a, b = self.no_proc()

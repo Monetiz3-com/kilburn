@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import _paths  # noqa: F401  (puts scripts/ on the import path)
+import _paths  # (puts scripts/ on the import path; `real_memory_mb` is the reading itself)
 
 from reporting import slotlines
 
@@ -31,6 +31,12 @@ def no_gate(gh, cfg, root, f):
 
 
 class CapacityTest(unittest.TestCase):
+    def measured(self):
+        """This test is of the reading itself: the real one, not the memory every other test states."""
+        p = mock.patch.object(budget, '_memory_mb', _paths.real_memory_mb)
+        p.start()
+        self.addCleanup(p.stop)
+
     def test_memory_binds_and_says_so(self):
         n, caps, why = budget.capacity(dict(CFG, parallel=5), HOST3)
         self.assertEqual(n, 3)
@@ -61,6 +67,7 @@ class CapacityTest(unittest.TestCase):
     def test_a_mac_names_its_free_memory_in_vm_stat_and_an_unreadable_one_is_the_least(self):
         """macOS has no /proc/meminfo: the free memory comes from `vm_stat` (free, inactive and speculative pages), and
         a machine that cannot say how much is free is given the least number of agents, not zero and not all."""
+        self.measured()
         vm = (
             'Mach Virtual Memory Statistics: (page size of 4096 bytes)\n'
             'Pages free:                               %d.\nPages active:                              99.\n'
@@ -89,11 +96,13 @@ class CapacityTest(unittest.TestCase):
             self.assertIn('memory not readable, so the least', why)
 
     def test_free_memory_is_what_is_available_not_what_is_installed(self):
+        self.measured()
         meminfo = 'MemTotal:       16000000 kB\nMemFree:          100000 kB\nMemAvailable:    5120000 kB\n'
         with mock.patch.object(budget.Path, 'read_text', return_value=meminfo):
             self.assertEqual(budget.host(CFG, tempfile.mkdtemp())['memory_mb'], 5000)
 
     def test_host_overrides_and_machine_readings(self):
+        self.measured()
         root = tempfile.mkdtemp()
         h = budget.host(dict(CFG, agent_budget={'host_memory_mb': 9999, 'host_cpus': 3}), root)
         self.assertEqual((h['memory_mb'], h['cpus']), (9999, 3))

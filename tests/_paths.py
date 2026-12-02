@@ -16,6 +16,10 @@ for _name in ('GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_INDEX_FILE'):  
     os.environ.pop(_name, None)  # a test's git works in the folder the test made, never in the one it was run from
 SCRIPTS = Path(__file__).resolve().parent.parent / 'scripts'
 sys.path.insert(0, str(SCRIPTS))
+from chatstart.family import CI_MARKERS  # noqa: E402  (the kit's own list, after the path that finds it)
+
+for _name in CI_MARKERS:  # a hosted runner (GitHub's sets CI and GITHUB_ACTIONS) is a build server the kit refuses;
+    os.environ.pop(_name, None)  # a test that means one sets the marker itself, as test_w22_fs_30_core does
 # the folders of the kit's code: the core (`sfk`) and every package beside it, found, so a new package is read by every
 # test that reads the code (the lints) without being listed again
 CODE_FOLDERS = tuple(sorted(p.name for p in SCRIPTS.iterdir() if (p / '__init__.py').is_file()))
@@ -329,6 +333,24 @@ def _no_cloud_tools_here():
 
 
 _no_cloud_tools_here()
+
+
+STATED_MEMORY_MB = 64 * 1024  # what every test's machine has free, unless a test states otherwise
+
+
+def _memory_as_stated():
+    """The free memory a run reads is stated, not measured: a busy machine (GitHub's macOS runner has 7 GB, and the
+    fast set fills it) left less than one agent's 2 GB and its reserve, so no agent started and a hundred tests failed
+    for want of memory they never meant to test. The tests of the reading itself use the real one, `real_memory_mb`;
+    a test of a small machine states it in `agent_budget`, which comes first."""
+    from sfk import budget
+
+    real = budget._memory_mb
+    budget._memory_mb = lambda: STATED_MEMORY_MB
+    return real
+
+
+real_memory_mb = _memory_as_stated()
 
 
 def _real_names_check():

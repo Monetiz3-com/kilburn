@@ -321,6 +321,11 @@ else:
     g = subprocess.run('git add probe.txt && git commit -qm probe && git status --porcelain', shell=True,
                        capture_output=True, text=True)
     out['git'] = 'ok' if g.returncode == 0 else 'error ' + g.stderr
+try:  # the kit's scripts are mounted for the guard's hook, read only: the box may read them, never change them
+    open('/kit/scripts/probe.txt', 'w').close()
+    out['kit_write'] = 'written'
+except OSError:
+    out['kit_write'] = 'refused'
 print('PROBE ' + json.dumps(out))
 """
 
@@ -371,7 +376,12 @@ class ContainerTest(unittest.TestCase):
         self.assertTrue(line, text)
         out = json.loads(line[0][6:])
         self.assertNotEqual(out['uid'], 0)
-        self.assertEqual(out['seen'], [])  # store, sibling worktree, kit, project root, origin: none reachable
+        # store, sibling worktree, project root, origin: none reachable. The kit's own path is rewritten to its place
+        # in the box, where its scripts are mounted read only for the guard's hook (the mount test above): seen, and
+        # never writable
+        inside = sandbox.KIT_IN + '/scripts/' + kit.name
+        self.assertEqual(out['seen'], [inside, inside + '/relay.py'])
+        self.assertEqual(out['kit_write'], 'refused')
         self.assertEqual(out['direct'], 'blocked')
         self.assertTrue(out['proxy'].startswith('http://127.0.0.1:'), out)
         self.assertTrue(out['connect'].startswith('HTTP/1.1 403'), out)  # example.com is not allowlisted

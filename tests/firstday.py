@@ -279,22 +279,43 @@ class Day:
         """This machine's /usr/local/bin without the cloud tools the kit looks for (whether the project may reach a
         cloud depends on them being on the path: a walk is the same on every machine). A walk with `cloud='aws'` has a
         stand-in of that name, that does nothing."""
+        where = self.without_cloud_tools(Path('/usr/local/bin'), 'localbin')
+        if self.cloud and not (where / self.cloud).exists():
+            (where / self.cloud).write_text('#!/bin/sh\nexit 0\n')
+            (where / self.cloud).chmod(0o755)
+        return where
+
+    @staticmethod
+    def cloud_tools():
+        """The kit's own list of cloud tools, read from its file (the tests' `_paths` empties it in this process)."""
         import re
 
-        # the kit's own list, read from its file (the tests' `_paths` empties it in this process)
         text = (HERE.parent / 'scripts' / 'freshstart' / 'hookless.py').read_text()
-        tools = re.search(r"^TOOLS = '([^']*)'", text, re.M).group(1).split()
-        where = self.base / 'localbin'
+        return set(re.search(r"^TOOLS = '([^']*)'", text, re.M).group(1).split()) | {'bq'}
+
+    def without_cloud_tools(self, folder, name):
+        """`folder` as a folder of links to everything in it but the cloud tools. On a hosted runner (GitHub's Ubuntu
+        images) gcloud, gsutil, az and kubectl are in /usr/bin, not /usr/local/bin, so each folder of the path is
+        filtered, not only /usr/local/bin."""
+        where = self.base / name
         if not where.exists():
             where.mkdir()
-            gone = set(tools) | {'bq'}
-            for f in Path('/usr/local/bin').iterdir():
+            gone = self.cloud_tools()
+            try:
+                entries = list(Path(folder).iterdir())
+            except OSError:
+                entries = []
+            for f in entries:
                 if f.name not in gone:
                     (where / f.name).symlink_to(f)
-            if self.cloud:
-                (where / self.cloud).write_text('#!/bin/sh\nexit 0\n')
-                (where / self.cloud).chmod(0o755)
         return where
+
+    def system_folder(self, folder, name):
+        """`folder` as it is when no cloud tool is in it (most machines); otherwise a filtered copy of it."""
+        folder = Path(folder)
+        if not any((folder / t).exists() for t in self.cloud_tools()):
+            return str(folder)
+        return str(self.without_cloud_tools(folder, name))
 
     def socket_path(self):
         """Where the double's socket is: a short folder of its own (a unix socket's path may not pass about 100
@@ -334,8 +355,9 @@ class Day:
         env = {
             'PATH': os.pathsep.join(
                 [str(self.bin), str(self.local_bin())]
-                + [str(Path(sys.executable).parent)] * (Path(sys.executable).parent != Path('/usr/local/bin'))
-                + ['/usr/bin', '/bin']
+                + [self.system_folder(Path(sys.executable).parent, 'pythonbin')]
+                * (Path(sys.executable).parent != Path('/usr/local/bin'))
+                + [self.system_folder('/usr/bin', 'usrbin'), self.system_folder('/bin', 'bin_')]
             ),
             'HOME': str(self.home),
             'TMPDIR': str(self.tmp),
@@ -347,6 +369,7 @@ class Day:
             'NO_COLOR': '1',
             'PYTHONPATH': str(HERE / 'firstday_net'),  # the kit's own process refuses a host but this computer
             'FIRSTDAY_NET_LOG': str(self.net_log),
+            'FIRSTDAY_MEMORY_MB': str(64 * 1024),  # the machine's free memory as stated (firstday_net)
             'FIRSTDAY_SOCKET': str(self.socket_path()),
             'FIRSTDAY_REACH_PORT': str(listener(reach=True).port) if socket_ok() else '',
         }

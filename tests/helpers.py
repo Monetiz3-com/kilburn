@@ -119,6 +119,9 @@ def _template():
         sh('git', 'init', '-q', '--bare', '-b', 'main', str(origin))
         sh('git', 'init', '-q', '-b', 'main', str(root))
         sh('git', '-C', str(root), 'remote', 'add', 'origin', str(origin))
+        for repo in (origin, root):  # no maintenance in the background: a newer git starts it detached after a push,
+            sh('git', '-C', str(repo), 'config', 'maintenance.auto', 'false')  # and its lock file, made and removed
+            sh('git', '-C', str(repo), 'config', 'gc.auto', '0')  # while the template is copied, failed the copy
         (root / 'app.py').write_text('x = 1\n')
         sh('git', '-C', str(root), 'add', '-A')
         sh('git', '-C', str(root), 'commit', '-q', '-m', 'start')

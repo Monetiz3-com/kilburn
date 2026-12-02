@@ -47,3 +47,33 @@ def getaddrinfo(host, *args, **kwargs):
 
 
 socket.socket.connect, socket.socket.connect_ex, socket.getaddrinfo = connect, connect_ex, getaddrinfo
+
+
+def _memory_as_stated(mb):
+    """The free memory the kit reads is the walk's stated number (FIRSTDAY_MEMORY_MB), not this machine's: a busy one
+    (GitHub's macOS runner) had less than one agent needs, and no agent started. Set when `sfk.budget` is loaded."""
+    import importlib.abc
+    import importlib.machinery
+    import sys
+
+    class Stated(importlib.abc.MetaPathFinder):
+        def find_spec(self, name, path, target=None):
+            if name != 'sfk.budget':
+                return None
+            spec = importlib.machinery.PathFinder.find_spec(name, path)
+            if spec is None or spec.loader is None:
+                return spec
+            run = spec.loader.exec_module
+
+            def exec_module(module):
+                run(module)
+                module._memory_mb = lambda: mb
+
+            spec.loader.exec_module = exec_module
+            return spec
+
+    sys.meta_path.insert(0, Stated())
+
+
+if os.environ.get('FIRSTDAY_MEMORY_MB', '').isdigit():
+    _memory_as_stated(int(os.environ['FIRSTDAY_MEMORY_MB']))

@@ -434,7 +434,9 @@ class AStepThatTakesLongSaysWhereItIs(unittest.TestCase):
         said = []
         self.t.HERE.update(say=said.append, n=7)
         with self.t.ticking('copying the project to grade {change}', every=0.05):
-            time.sleep(0.22)
+            end = time.time() + 10  # until it has said two lines: a busy machine (a hosted Mac) runs the ticker late
+            while len(said) < 2 and time.time() < end:
+                time.sleep(0.02)
         self.assertGreaterEqual(len(said), 2, said)
         self.assertRegex(said[0], r'^copying the project to grade change #7 \(\d+ s\)$')
 
@@ -513,6 +515,35 @@ class TheMachineCommandSaysEachLineAsItComes(unittest.TestCase):
 
 
 class ATypedAnswerIsNotAPressThatWasNotUsed(unittest.TestCase):
+    def test_the_runners_output_is_line_buffered_too(self):
+        """`run` said its first line only when it ended, when its output went to a pipe (a chat, a log): the walk saw
+        no line for over thirty seconds on a busy machine while the runner had said two."""
+        import io
+        import sys
+        from types import SimpleNamespace
+
+        from commandline import dispatch
+
+        from sfk import runner
+
+        class Out(io.StringIO):
+            asked = None
+
+            def reconfigure(self, **kw):
+                Out.asked = kw
+
+        args = SimpleNamespace(cmd='run', once=True, card=None)
+        cfg = {'runner_interval_seconds': 300}
+        for out, expect in ((Out(), {'line_buffering': True}), (io.StringIO(), None)):
+            Out.asked = None
+            with (
+                mock.patch.object(sys, 'stdout', out),
+                mock.patch.object(runner, 'ci_refused', return_value=''),
+                mock.patch.object(runner, 'loop', return_value=None),
+            ):
+                dispatch.run(args, Path('.'), cfg, lambda c: c, lambda c: None, lambda c, d: None)
+            self.assertEqual(Out.asked, expect)
+
     def test_a_names_yes_and_an_order_are_not_listed_as_unused_but_a_press_on_a_card_is(self):
         from sfk import approvals, decisions
 
