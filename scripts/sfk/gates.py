@@ -233,12 +233,17 @@ def uncovered_note(root, cfg):
 
 
 def source_files(root):
-    out = []
-    for p in sorted(Path(root).rglob('*')):
-        rel = p.relative_to(root)
-        if p.is_file() and p.suffix in CODE and not SKIP_DIRS & set(rel.parts) and not is_test_file(rel):
-            out.append(p)
-    return out
+    """The project's source files, sorted: a folder in SKIP_DIRS is never entered (walking .git and the kit's own
+    folder first and dropping them after took most of a page's time on a large project), and a linked folder is
+    not followed, as `rglob` does not follow one."""
+    root, out = Path(root), []
+    for folder, dirs, files in os.walk(str(root)):
+        dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+        for name in files:
+            p = Path(folder) / name
+            if p.suffix in CODE and name not in SKIP_DIRS and p.is_file() and not is_test_file(p.relative_to(root)):
+                out.append(p)
+    return sorted(out)
 
 
 def _repository(root, dest):

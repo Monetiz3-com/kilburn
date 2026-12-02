@@ -12,3 +12,5 @@
   and the full job runs every test on all the runner's cores within 180.
 - `factory run` says each line as it happens when its output goes to a pipe (a chat, a log), as `factory machine`
   already did: until now every line of a pass reached the reader only when the command ended.
+- The page's count of source files no gate guards no longer walks .git, the kit's own folder or the dependency
+  folders before dropping them: on a large project it took most of the time of each pass.
