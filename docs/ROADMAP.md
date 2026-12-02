@@ -1,26 +1,26 @@
 # Roadmap
 
-This is a plan, as of 30 November 2026, for the versions of Kilburn after 0.9.1 (beta): what each version is for, which known issues it is planned to close, and what 1.0 needs. The maintainers keep it, and its status is planned. A version here is a target, not a promise, and no date is given: a version is released when its checks pass.
+This is a plan, as of 30 November 2026, for the versions of Kilburn after 0.9.2 (beta): what each version is for, which known issues it is planned to close, and what 1.0 needs. The maintainers keep it, and its status is planned. A version here is a target, not a promise, and no date is given: a version is released when its checks pass.
 
 For the owner and the engineer who want to know when a known issue will be fixed: each row of [KNOWN-ISSUES.md](KNOWN-ISSUES.md) names one of the versions below, and each version lists its rows. The line-by-line plan is [the build plan](program/BUILD-PLAN-0.10.0.md).
 
 ## 0.9.0: made, not published
 
-0.9.0 was made and reviewed but never published. 0.9.1 replaced it as the first public version.
+0.9.0 was made and reviewed but never published. 0.9.1 replaced it, and 0.9.2 replaced 0.9.1 as the first public version.
 
 ## 0.9.x: patch releases
 
 Fixes from further simulated first days on large projects shaped like real ones, from the reports of testers, and from the first validations on real projects. Test runs on macOS join the regular checks. Planned to close: KI-3, KI-4, KI-5, KI-8, KI-9, KI-16, KI-17, KI-18, KI-19, KI-22, KI-23, KI-26, KI-21, KI-27, KI-28, KI-31, KI-37, KI-38, KI-42, KI-43, KI-45. The interim step for the two issues about a forged pass (refuse a judge command in a path a change can edit, and read the runner's result from a file the judge cannot write) is planned here too.
 
-## 0.9.1 (beta): the first public version
+## 0.9.1 (beta): made, then replaced by 0.9.2
 
-0.9.1 is a small patch that becomes the first public version: the tests pass on a Mac with the newest git, the words about the Keychain are right, and the public copy has no red test. It closes none of the known issues below.
+0.9.1 is a small patch, published for a day and then withdrawn when its checks did not pass on GitHub's own machines: the tests pass on a Mac with the newest git, the words about the Keychain are right, and the public copy has no red test. It closes none of the known issues below.
 
 A beta here means the release is complete for what it set out to do: every step of the pipeline has code and tests, and the testing goes on. What is not yet proven is on [the known issues](KNOWN-ISSUES.md), above all that no real project has run on it for long and that the guard is tested against stand-ins of the AI tools, not yet against everything each real tool does. The advice is to start on a practice project.
 
-## 0.9.2: the checks pass on GitHub's own machines
+## 0.9.2 (beta): the first public version
 
-0.9.2 is a small patch: the kit's own checks pass on GitHub's hosted runners (Linux on Python 3.9 to 3.13, and macOS), where 0.9.1 had only been tested on the maintainers' computers. It also makes the runner say each line as it happens when its output goes to a chat or a log, and makes the page faster on a large project. It closes none of the known issues below.
+0.9.2 is a small patch that becomes the first public version: the kit's own checks pass on GitHub's hosted runners (Linux on Python 3.9 to 3.13, and macOS), where 0.9.1 had only been tested on the maintainers' computers. It also makes the runner say each line as it happens when its output goes to a chat or a log, and makes the page faster on a large project. It closes none of the known issues below.
 
 ## 0.9.3: the first patch of the known issues
 
