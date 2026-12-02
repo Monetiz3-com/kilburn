@@ -6,23 +6,6 @@ and the project uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## [0.9.2] - 2026-12-02
-
-0.9.2 (beta). Proven: the kit's own checks pass on GitHub's hosted runners, the fast set on Python 3.9, 3.10, 3.11,
-3.12 and 3.13 on Linux and on Python 3.12 on macOS, and the full set of 8,809 tests on Linux. Not proven, as for 0.9.1:
-the kit has not yet met a real run, with a real model tool and a real GitHub. It closes none of the known issues; the
-fixes planned for them are now planned for 0.9.3 ([docs/ROADMAP.md](docs/ROADMAP.md)).
-
-### Fixed
-- `factory run` says each line as it happens when its output goes to a pipe (a chat, a log), as `factory machine`
-  already did: until now every line of a pass reached the reader only when the command ended.
-- The page's count of source files that no gate guards no longer walks `.git`, the kit's own folder or the dependency
-  folders before dropping them: on a large project it took most of the time of each pass.
-- The checks pass on GitHub's hosted runners: tests no longer depend on where the machine keeps its cloud tools, on a
-  build server's variables, on its free memory and disk, on git's background maintenance, on how fast a thread runs,
-  or on the kit's own git history; the container test runs where Docker is; and the workflow gives each job the time
-  it needs.
-
 ## [0.9.1] - 2026-12-01
 
 First public version, 0.9.1 (beta). Proven: the tests pass (8,154 in the fast set, on Python 3.13 and on Python 3.9),
