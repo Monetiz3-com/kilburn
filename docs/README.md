@@ -41,7 +41,7 @@ who approves work and holds the accounts), an **engineer** (who sets the kit up 
 | [REAL-RUN.md](REAL-RUN.md) | What only a real run can show: what is tested against stand-ins and what is not. | owner, engineer |
 | [KNOWN-ISSUES.md](KNOWN-ISSUES.md) | What is known to be wrong in this release, how serious it is, what to do meanwhile and the version planned to fix it. | owner, engineer |
 | **The project** | | |
-| [ROADMAP.md](ROADMAP.md) | The versions after 0.9.1 (beta), the known issues each is planned to close, and what 1.0 needs. | owner, engineer |
+| [ROADMAP.md](ROADMAP.md) | The versions after 0.9.2 (beta), the known issues each is planned to close, and what 1.0 needs. | owner, engineer |
 | [COMPARISON.md](COMPARISON.md) | How the kit compares with other tools for running coding agents. | owner, engineer |
 | [WHY_IT_WORKS.md](WHY_IT_WORKS.md) | The published practices each rule comes from, with their sources. | engineer, maintainer |
 | [DESIGN.md](DESIGN.md) | The design record of the v0.4 target: what was planned, built and dropped. | maintainer |
