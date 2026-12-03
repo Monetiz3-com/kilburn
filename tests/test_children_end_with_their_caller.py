@@ -93,10 +93,13 @@ elif mode == 'exception':
     def boom(*a):
         raise RuntimeError('the caller failed while its child ran')
     signal.signal(signal.SIGUSR1, boom)
+    main = threading.main_thread().ident
     def poke():  # when the command is registered (a failure before that leaves nothing to end: not what is held here)
         while not (pidfile.exists() and pidfile.read_text().strip() and adapters.COMMANDS):
             __import__('time').sleep(0.02)
-        os.kill(os.getpid(), signal.SIGUSR1)
+        # to the main thread itself: a signal sent to the process may land on this thread, and the main thread, waiting
+        # for the command, would not run the handler until the command ended (a run hung for the sleeper's 300 s)
+        signal.pthread_kill(main, signal.SIGUSR1)
     threading.Thread(target=poke, daemon=True).start()
     try:
         run()
