@@ -1,6 +1,6 @@
 # Your first real run: one practice card and a recovery exercise
 
-> **Kilburn**: A gated delivery pipeline for agent-written code.
+> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
 
 This page takes you through one practice card, from an idea to landed, and then through nine deliberate breaks, on a throwaway private repository, with your own chat. It is for the owner, before Kilburn is used on any project that matters; a command of the kit reads what the run left behind and writes down which steps it has shown.
 

@@ -1,6 +1,6 @@
 # Documentation
 
-> **Kilburn**: A gated delivery pipeline for agent-written code.
+> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
 
 This is the index of Kilburn's documents. Each row says what a page is for and who reads it: the **owner** (the person
 who approves work and holds the accounts), an **engineer** (who sets the kit up and works with it) or a **maintainer**

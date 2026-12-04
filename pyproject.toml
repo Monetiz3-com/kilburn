@@ -1,7 +1,7 @@
 [project]
 name = "kilburn"
 version = "0.9.2"
-description = "A runner that takes GitHub issues to merged pull requests with AI agents, using GitHub as the only evidence and a person for the merge."
+description = "From functional spec to finished software, built and checked by two AI models."
 readme = "README.md"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.9"

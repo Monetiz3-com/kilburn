@@ -1,6 +1,6 @@
 # How it works
 
-> **Kilburn**: A gated delivery pipeline for agent-written code.
+> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
 
 This page is the long form of the pipeline the [README](../README.md) shows in one picture, for an owner or an engineer
 who wants every step. It follows a project from set-up to production, then the paths that are not the planned one: a

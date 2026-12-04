@@ -1,6 +1,6 @@
 # Commands
 
-> **Kilburn**: A gated delivery pipeline for agent-written code.
+> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
 
 **What this page is.** The reference for every command of `factory` (`python3 scripts/factory.py`), the command line of Kilburn, grouped by the step of the process that uses it.
 

@@ -1,6 +1,6 @@
 # The checks machine in your cloud account
 
-> **Kilburn**: A gated delivery pipeline for agent-written code.
+> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
 
 This page takes you through setting up Kilburn's checks machine in your own cloud account. **This document and
 `cloud/machine.json` have not been run in a real account.**

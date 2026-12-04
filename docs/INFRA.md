@@ -1,6 +1,6 @@
 # Infrastructure: what the factory does with AWS and Cloudflare, and what you approve
 
-> **Kilburn**: A gated delivery pipeline for agent-written code.
+> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
 
 This page is for the owner. It says, in plain words, what the factory does with the cloud resources your project runs
 on (servers, databases, buckets, DNS records), what only you can approve, what is refused outright, and the one-time

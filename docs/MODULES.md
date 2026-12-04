@@ -1,6 +1,6 @@
 # What each file of the core is for
 
-> **Kilburn**: A gated delivery pipeline for agent-written code.
+> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
 
 **What this page is.** One line for each file of Kilburn's code, by the step of the process that needs it.
 

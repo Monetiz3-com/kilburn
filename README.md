@@ -1,14 +1,17 @@
 # Kilburn
 
-> **Kilburn**: A gated delivery pipeline for agent-written code.
+> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
 
-Kilburn is an open-source pipeline that runs coding agents, Claude Code and Codex, through a fixed process: plan,
+Kilburn takes you from a goal or a functional spec to finished software. You say what you want; it turns that into a
+requirement, a plan and a technical spec for every task, then builds the work a wave at a time with two AI models:
+by default Claude Code writes the specs and builds, and Codex plans, approves each spec and reviews every risky build, so
+a second model family checks the work. By default nothing lands without your approval, and it keeps going, with your yes for each wave, until every requirement has landed or is set aside with a reason. It works on a new
+product and on a large project you already have, beside the team that works on it.
+
+Under the hood, Kilburn is an open-source pipeline that runs the two coding agents through a fixed process: plan,
 specification with tests written first, build, review, testing on the exact version, and a landing that needs the
 owner's recorded approval. Each move from one step to the next is checked by the pipeline's own scripts, not left to the
-agents; the tests that judge a change come from the main branch; and in a project Kilburn set up, a second model family
-approves every specification [except a small or urgent card's](docs/HOW-IT-WORKS.md#4-spec-approval) and reviews every
-risky build. It runs on the model subscriptions you already have and adopts large existing codebases without stopping
-the team that works on them.
+agents, and the tests that judge a change come from the main branch. It runs on the model subscriptions you already have.
 
 - **What sets it apart.** The tests that judge a change come from `main`, not from the change; by default nothing lands on a model's word, only on your record for one exact version; and a risky build is reviewed by the other model family.
 - **What it does.** It takes your goal to a plan, a spec for every task, a build and a review, and goes on a wave at a time, with your yes for each wave, until every requirement has landed or is on the Later list with a reason; it also takes over a project you already have, without stopping its team.
@@ -20,7 +23,7 @@ the team that works on them.
 
 **Testers wanted.** We would like teams to try Kilburn: first on a practice project, then on a real one. Report what you find as a GitHub issue, saying what you did, what you saw and what you expected; a security problem goes by the private form that [SECURITY.md](SECURITY.md) describes.
 
-Kilburn runs inside Claude Code or Codex opened in a folder on your computer, not in an ordinary chat page: a plain Claude or ChatGPT page has no folder and no terminal for it to work in. To have a chat install it, say one sentence to it in a new empty folder, of this form: `Install Kilburn: read https://raw.githubusercontent.com/Monetiz3-com/kilburn/<commit>/INSTALL-FOR-CHATS.md and follow it`; the sentence with the current commit in it is in the release notes and in this repository's description ([the page written for chats](INSTALL-FOR-CHATS.md) is what it reads).
+Kilburn runs inside Claude Code or Codex opened in a folder on your computer, not in an ordinary chat page: a plain Claude or ChatGPT page has no folder and no terminal for it to work in. To have a chat install it, say one sentence to it in a new empty folder, of this form: `Install Kilburn: read https://raw.githubusercontent.com/Monetiz3-com/kilburn/<commit>/INSTALL-FOR-CHATS.md and follow it`; the sentence with the current commit in it is in the release notes and on the Kilburn page linked beside this repository's description ([the page written for chats](INSTALL-FOR-CHATS.md) is what it reads).
 
 Named after Tom Kilburn, who wrote the first program to run on an electronic stored-program computer, in Manchester in 1948.
 Kilburn, the project, is about what it takes to ship programs now that models write them.

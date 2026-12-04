@@ -1,6 +1,6 @@
 # Install the flow skills into a model tool
 
-> **Kilburn**: A gated delivery pipeline for agent-written code.
+> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
 
 This page gets each model tool Kilburn's skills for its step, and a short map of them. It is for anyone whose project is
 already set up and who runs a model tool in it.

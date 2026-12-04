@@ -1,6 +1,6 @@
 # Why it works
 
-> **Kilburn**: A gated delivery pipeline for agent-written code.
+> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
 
 Kilburn invents very little, and this page, for an engineer or a maintainer who asks why a rule is there, shows where
 each rule comes from. Each rule it enforces is a practice that teams running coding agents, or landing code at scale,

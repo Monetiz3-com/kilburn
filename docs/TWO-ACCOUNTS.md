@@ -1,6 +1,6 @@
 # Two GitHub accounts
 
-> **Kilburn**: A gated delivery pipeline for agent-written code.
+> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
 
 This page is for an owner who has two GitHub accounts and wants the kit to work with them. Three accounts is the
 stronger arrangement; two is the fewest the kit accepts. With two accounts, account two may be your own login in
