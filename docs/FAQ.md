@@ -1,6 +1,6 @@
 # Questions people ask
 
-> **Kilburn**: A gated delivery pipeline for agent-written code.
+> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
 
 In this page `factory COMMAND` is short for `python3 $KIT/scripts/factory.py COMMAND`, run in your project's folder; `$KIT` is the folder the kit was cloned into.
 

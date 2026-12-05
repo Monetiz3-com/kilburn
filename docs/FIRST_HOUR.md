@@ -1,6 +1,6 @@
 # Your first hour: one practice card, from nothing to landed
 
-> **Kilburn**: A gated delivery pipeline for agent-written code.
+> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
 
 This page gets you one practice card taken from nothing to landed on `main`, in about an hour (we have not measured this on a real first day; expect about an hour, and more if a step needs a fix), with Kilburn set up on a practice repository. It is for anyone who wants to watch Kilburn run on a repository with nothing real in it before using it on a project: a chat does the typing and you approve.
 

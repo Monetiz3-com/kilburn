@@ -1,6 +1,6 @@
 # Master PRD: Kilburn
 
-> **Kilburn**: A gated delivery pipeline for agent-written code.
+> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
 
 This is a record of 28 November 2026: Kilburn's product requirements. Version 0.9.2. It holds the
 problem, the process the owner agreed step by step from 22 to 25 November 2026 ([decisions](#decisions)), the rules,

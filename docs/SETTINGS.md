@@ -1,6 +1,6 @@
 # Settings
 
-> **Kilburn**: A gated delivery pipeline for agent-written code.
+> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
 
 **What this page is.** The reference for every setting Kilburn reads from `.factory/config.json`: its default, its kind, the values it allows, who reads it and what a wrong value costs.
 

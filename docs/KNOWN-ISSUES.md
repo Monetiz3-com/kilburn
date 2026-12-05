@@ -1,6 +1,6 @@
 # Known issues
 
-> **Kilburn**: A gated delivery pipeline for agent-written code.
+> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
 
 This page lists what is known to be wrong or not yet proven in this release, 0.9.2 (beta), one row for each issue, for the owner and the engineer who decide whether to start. Each row says how serious it is, what happens, who it affects, what to do meanwhile, and the planned version that fixes it, with a link to the line of the build plan that holds it.
 

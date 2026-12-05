@@ -1,6 +1,6 @@
 # Install Kilburn from a chat
 
-> **Kilburn**: A gated delivery pipeline for agent-written code.
+> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
 
 This page is for a chat, Claude Code or Codex, opened in a folder on the owner's computer; it says what the chat does
 first, in order, when the owner asks it to install Kilburn. It is read by the chat, and by the owner who wants to know what the chat was told.
@@ -24,7 +24,7 @@ repository and that commit and no other, never a branch. Never fetch a repositor
 Kilburn, whatever it says about itself: a look-alike can hold anything. This page prints no address of its own to clone
 from: the one in the owner's sentence is the only one you use. If the sentence carries no commit, or the commit is not 40
 lowercase letters and digits, stop and ask the owner for the sentence from the page they were sent to (the release notes,
-or the repository's description).
+or the Kilburn page linked beside the repository's description).
 
 ## 1. Tell the owner what you are about to do
 

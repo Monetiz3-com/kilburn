@@ -496,7 +496,8 @@ class ThePublicFace(unittest.TestCase):
         self.assertIn('Started by hand only', ci)
         self.assertIn('workflow_dispatch', ci)
         triggers = ci.split('on:\n', 1)[1].split('permissions:', 1)[0]
-        self.assertEqual(triggers.split(), ['workflow_dispatch:'])  # by hand only: no pull_request, push or schedule
+        # by hand only: no pull_request, push or schedule (its own inputs, such as the macOS box, sit under it)
+        self.assertEqual(re.findall(r'^  (\S+)', triggers, re.M), ['workflow_dispatch:'])
         self.assertIn('whether the checks run on every pull request', ' '.join(PAGE.split()))
 
     def test_the_issue_templates_explain_themselves_and_security_goes_to_the_private_form(self):

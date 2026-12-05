@@ -1,6 +1,6 @@
 # When the project is too large to read
 
-> **Kilburn**: A gated delivery pipeline for agent-written code.
+> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
 
 An agent reads what fits in its context, and on a project too large to read whole it guesses about the code it cannot
 see: it breaks a caller it never saw, or writes a second copy of something that already exists. Kilburn answers with a

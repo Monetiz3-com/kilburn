@@ -1,6 +1,6 @@
 # Quick start
 
-> **Kilburn**: A gated delivery pipeline for agent-written code.
+> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
 
 This page gets you the whole flow watched on your computer, then Kilburn set up on a project of your own. It is for
 anyone about to try Kilburn for the first time.

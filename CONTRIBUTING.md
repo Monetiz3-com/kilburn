@@ -1,6 +1,6 @@
 # Contributing
 
-> **Kilburn**: A gated delivery pipeline for agent-written code.
+> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
 
 This page is for someone changing the kit itself. It gives the rules a change keeps, the checks to run before you
 push, how to push and how to describe the change. Thank you for helping; the kit is small on purpose, so please keep it

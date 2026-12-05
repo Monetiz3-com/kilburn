@@ -1,6 +1,6 @@
 # Kilburn: what it is, in the words every document uses
 
-> **Kilburn**: A gated delivery pipeline for agent-written code.
+> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
 
 This page is the one source of the name, the tagline, the short description, the problems Kilburn answers and what it
 does about each. The line above is quoted, word for word, under the title of each reader-facing document that carries
@@ -11,7 +11,7 @@ the `factory` command, the package names and the copyright line keep theirs.
 
 **Kilburn**
 
-**A gated delivery pipeline for agent-written code.**
+**From functional spec to finished software, built and checked by two AI models.**
 
 Named after Tom Kilburn, who wrote the first program to run on an electronic stored-program computer, in Manchester in 1948.
 

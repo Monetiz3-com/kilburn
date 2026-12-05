@@ -1,6 +1,6 @@
 # How it compares
 
-> **Kilburn**: A gated delivery pipeline for agent-written code.
+> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
 
 This page helps an owner or an engineer weigh Kilburn against other projects, fairly. Kilburn has not yet had a real run
 and has no users, and every claim below about it is tested only against an in-memory GitHub, real `git` and scripted

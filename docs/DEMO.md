@@ -1,6 +1,6 @@
 # Showing Kilburn on a copy of your project (about 45 minutes of your own work)
 
-> **Kilburn**: A gated delivery pipeline for agent-written code.
+> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
 
 This page is for an owner who wants to show a design partner Kilburn taking over a half-built project: on a throwaway
 private copy, from set-up to a change landing after the cut-over. Every step below is one the tests walk through the

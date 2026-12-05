@@ -1,6 +1,6 @@
 # Formats
 
-> **Kilburn**: A gated delivery pipeline for agent-written code.
+> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
 
 **What this page is.** The reference for every file and mark Kilburn reads or writes: the files on `main`, the marks on cards and the page issue, the statuses, the owner's records and the page's data.
 

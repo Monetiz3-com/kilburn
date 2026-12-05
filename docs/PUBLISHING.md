@@ -1,6 +1,6 @@
 # Publishing the kit without publishing its past
 
-> **Kilburn**: A gated delivery pipeline for agent-written code.
+> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
 
 This guide makes the kit public as a new repository with one commit, and leaves the working repository and its history
 private. It is for the owner of the kit, on the day of a public release; do the steps in order. Nothing here is done
@@ -293,7 +293,7 @@ git rev-parse HEAD
 
    The sentence reads `Install Kilburn: read ` then the raw base, `/`, the commit's full name that line printed,
    `/INSTALL-FOR-CHATS.md`, and ` and follow it`. Open "Releases", then "Create a new release", and paste it into the
-   notes; paste it into the repository's description too. The owner is given this sentence, never the form.
+   notes; put it on the Kilburn page that the repository's website link points to too. The owner is given this sentence, never the form.
 6. Keep the working repository private, or archive it (its Settings, then "Archive this repository"). Do not switch
    it to public.
 
