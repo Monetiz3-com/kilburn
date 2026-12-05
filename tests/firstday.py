@@ -221,7 +221,7 @@ class Day:
             git(self.project, 'fetch', '-q', 'origin')
 
     def stand_ins(self):
-        """The model tools, `gh` and `npm` on the path of every command: the tests' own stand-ins."""
+        """The model tools, `gh`, `docker` (compose only) and `npm` on every command's path: the tests' stand-ins."""
         py = sys.executable
         tool = HERE / 'standin_model_tool.py'
         for name in ('claude', 'codex'):
@@ -243,6 +243,14 @@ class Day:
         double = self.socket_path()  # said here: an agent's environment is its own
         self.script(
             'gh', '#!/bin/sh\nFIRSTDAY_DOUBLE="%s" exec "%s" "%s" "$@"\n' % (double, py, HERE / 'firstday_gh.py')
+        )
+        # `docker`: a project's compose file names the servers its tests need, and set-up starts them before it proves
+        # the tests; a walk is not about a container tool, so it answers `compose up` and `compose down` and nothing
+        # else (a real one pulled an image on Linux and was not there on a Mac, and the walk's result followed it)
+        self.script(
+            'docker',
+            '#!/bin/sh\ncase "$1 $2" in\n  "compose up"|"compose down") exit 0;;\nesac\n'
+            'echo "docker: no daemon in a walk" >&2\nexit 1\n',
         )
         self.script(
             'npm',
