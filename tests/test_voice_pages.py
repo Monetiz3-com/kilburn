@@ -277,7 +277,7 @@ class TheReadmeSaysWhatWasRunAndWhatComesBeforeTheNextRelease(unittest.TestCase)
             text,
         )
         self.assertIn("for 0.9.3 the fast set also passed on a Mac with Apple's own Python 3.9", text)
-        self.assertNotIn('comes before 0.9.3 is published', text)  # the Mac check and the first real run: one is done, one is next
+        self.assertNotIn('comes before 0.9.3 is published', text)  # the Mac check is done; the first real run is next
         self.assertIn("and, for 0.9.2, the fast set on GitHub's own hosted Linux and macOS machines", text)
         self.assertNotIn('a full run on a Mac for 0.9.1', text)
         self.assertNotIn('full run on a Mac', text)
