@@ -10,7 +10,7 @@ For the owner and the engineer who want to know when a known issue will be fixed
 
 ## 0.9.x: patch releases
 
-Fixes from further simulated first days on large projects shaped like real ones, from the reports of testers, and from the first validations on real projects. Test runs on macOS join the regular checks. Planned to close: KI-3, KI-4, KI-5, KI-8, KI-9, KI-16, KI-17, KI-18, KI-19, KI-22, KI-23, KI-26, KI-21, KI-27, KI-28, KI-31, KI-37, KI-38, KI-42, KI-43, KI-45. The interim step for the two issues about a forged pass (refuse a judge command in a path a change can edit, and read the runner's result from a file the judge cannot write) is planned here too.
+Fixes from further simulated first days on large projects shaped like real ones, from the reports of testers, and from the first validations on real projects. Test runs on macOS join the regular checks. Planned to close: KI-3, KI-4, KI-5, KI-8, KI-9, KI-16, KI-17, KI-18, KI-19, KI-22, KI-23, KI-26, KI-21, KI-27, KI-28, KI-31, KI-37, KI-38, KI-42, KI-43, KI-45, KI-82. The interim step for the two issues about a forged pass (refuse a judge command in a path a change can edit, and read the runner's result from a file the judge cannot write) is planned here too.
 
 ## 0.9.1 (beta): made, then replaced by 0.9.2
 
@@ -24,7 +24,7 @@ A beta here means the release is complete for what it set out to do: every step 
 
 ## 0.9.3: the first patch of the known issues, and the goal checked independently
 
-Fixes of what the fourth walk of the first day left: lines of the status page and of the status command, a few set-up and cut-over lists, and one version line. Planned to close: KI-50, KI-51, KI-53, KI-54, KI-56, KI-57, KI-58, KI-59, KI-60, KI-61, KI-62, KI-63, KI-64, KI-65, KI-66, KI-67, KI-68, KI-69, KI-70, KI-71, KI-72, KI-73, KI-74, KI-75, KI-76, KI-77, KI-78, KI-79, KI-81, KI-82.
+Fixes of what the fourth walk of the first day left: lines of the status page and of the status command, a few set-up and cut-over lists, and one version line. Planned to close: KI-50, KI-51, KI-53, KI-54, KI-56, KI-57, KI-58, KI-59, KI-60, KI-61, KI-62, KI-63, KI-64, KI-65, KI-66, KI-67, KI-68, KI-69, KI-70, KI-71, KI-72, KI-73, KI-74, KI-75, KI-76, KI-77, KI-78, KI-79, KI-81.
 
 An independent final check, on the delivered version, of the goal the plan states: built in 0.9.3 for a wave whose file names a `goal_check`, run by the checks machine's own pass and shown beside the closing and beside the measure's verdict. A wave that names none is still not checked, which is what [KI-75](KNOWN-ISSUES.md) says.
 
