@@ -312,3 +312,14 @@ def folds_case():
 
 
 FOLDS_CASE = 'this disk keeps one of two names that differ only by letter case, and the test must write both'
+
+
+def posix_only(reason):
+    """Skip a test on Windows, saying why (a skip for a Windows reason is never by name: it carries this mark, so the
+    Windows run counts it and shows it)."""
+    return unittest.skipIf(sys.platform == 'win32', 'posix only: ' + reason)
+
+
+def windows_only(reason):
+    """Skip a test anywhere but Windows (it runs a real Windows call), saying why."""
+    return unittest.skipIf(sys.platform != 'win32', 'windows only: ' + reason)

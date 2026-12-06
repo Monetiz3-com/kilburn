@@ -88,7 +88,7 @@ def hook_blocks_seen(root):
     n = 0
     for f in Path(root).glob('.factory/runs/*/*/events.jsonl'):
         try:
-            for line in f.read_text(errors='replace').splitlines():
+            for line in f.read_text(errors='replace', encoding='utf-8').splitlines():
                 try:
                     d = (json.loads(line).get('decision') or {}).get('decision')
                 except ValueError:

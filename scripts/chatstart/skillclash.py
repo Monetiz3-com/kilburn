@@ -23,7 +23,7 @@ def read_text(text):
 
 def read(path):
     try:
-        name, desc = read_text(path.read_text(errors='replace'))
+        name, desc = read_text(path.read_text(errors='replace', encoding='utf-8'))
     except OSError:
         return '', ''
     return name or path.parent.name, desc
@@ -48,7 +48,7 @@ def report(user_dir, kit_skills, shapes=None, tool='', writes=None, strict=False
         name, desc = read(path)
         folder = path.parent
         src = kit_skills.get(folder.name)
-        text = path.read_text(errors='replace')
+        text = path.read_text(errors='replace', encoding='utf-8')
         made = install.state_of(text, src, (shapes or {}).get(folder.name)) if src else ''
 
         def fix(flag='', folder=folder):  # the command that mends it, if it is in the folder install writes to

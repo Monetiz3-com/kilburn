@@ -11,6 +11,7 @@ from datetime import date
 from pathlib import Path
 
 from freshstart import account
+from hostos import refusal, textio
 
 from sfk import adapters, agents
 from sfk.common import LEVELS, clean_env
@@ -32,7 +33,7 @@ FILE = '.factory/state/model-probe.json'
 
 def _spec(tool):
     """The levels data of a tool: beside this package, read nowhere else."""
-    return json.loads((Path(__file__).parent / 'levels' / (tool + '.json')).read_text())
+    return json.loads((Path(__file__).parent / 'levels' / (tool + '.json')).read_text(encoding='utf-8'))
 
 
 def cost_sentence(tool, spec=None):
@@ -69,6 +70,8 @@ def _env(cfg, tool, tmp):
 
 def probe(cfg, root, tool, tiers=None, spec=None, today=None):
     """Ask once per candidate of `tiers` (default: all) and write the answers; the first `works` settles a tier."""
+    if refusal.agents_refused():  # a Windows host starts no agent: nothing is asked and nothing is written
+        return {}
     spec, today = spec or _spec(tool), (today or date.today()).isoformat()
     if not any(spec['tiers'].values()):
         return {}  # no selectors: the tool's default is used, nothing is asked and nothing is written
@@ -94,13 +97,13 @@ def probe(cfg, root, tool, tiers=None, spec=None, today=None):
                     break  # a tool that is not there answers the same for every name
             gone = gone or got[tier]['answer'] == NO_TOOL
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(saved, indent=2, sort_keys=True) + '\n')
+    textio.write_text(path, json.dumps(saved, indent=2, sort_keys=True) + '\n')
     return got
 
 
 def _load(path):
     try:
-        data = json.loads(Path(path).read_text())
+        data = json.loads(Path(path).read_text(encoding='utf-8'))
     except (OSError, ValueError):
         return {}
     return data if isinstance(data, dict) else {}

@@ -22,6 +22,7 @@ Step 3. You are a fresh agent on the secondary side, not the one who wrote the s
    deleting or weakening tests.
 6a. If the task changes a file on main, confirm contract.md has the design part: the five lists (Changes, Adds, Follows, Data, Tests),
    one name per line, nothing else, short, each name under Changes and Follows on main.
+6b. A risky task that runs old and new versions together names both, and one that changes stored data sets `"data_change": true` in task.json; send the spec back if either is missing.
 7. On a second or third round, check only the changes since the version last sent back and whether each earlier reason is answered; raise nothing new on unchanged text.
 8. Submit one GitHub review of that exact version, as the reviewer account. Its first line is the one the prompt gives you. Approve for a pass. Request changes for a send back, with a
    numbered list of reasons, each naming the line of the spec. Stop.
@@ -49,5 +50,5 @@ spec is too large to read once, send it back and say so.
 
 - Specs read well to the one who wrote them. A cold read by someone who does not know the code finds the gaps.
 - A test that fails only on a load error passes for the wrong reason later. So run it, do not read it.
-- Style notes sent to the agent that wrote it cost a round and fix nothing. Send blockers only.
+- Style notes sent to the agent that wrote it cost a round and fix nothing. Send blockers only, each as the one `Blocker:` line the prompt shows: a request for changes without it is not sent back.
 - A verdict on an older version is void when the version changes. So name what you read. The chat never runs the owner's commands: it prints the exact line for the owner and waits.

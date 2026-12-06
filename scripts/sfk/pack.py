@@ -47,6 +47,7 @@ PROFILE_KEYS = {
     'module_form',
     'expects',
     'canary',
+    'rerun',  # the runner the kit's own second run uses for this profile: pytest or unittest
 }
 SETTINGS_KEYS = (
     'acceptance_passed_patterns',

@@ -2,6 +2,7 @@
 names a file) and never as free text: the page and every printed line say them in the words of `callwords.DUTIES`, a
 name cleaned for the terminal, and an entry the table does not hold is "an entry Kilburn does not know"."""
 
+import re
 from pathlib import Path
 
 from . import callwords, older, timed
@@ -57,3 +58,10 @@ def page_lines(root, cfg):
     ]  # no project folder: nothing to read, all are said
     shown = ' '.join('(%d) %s' % (i, words(x)) for i, x in enumerate(todo, 1))
     return ['Duties of staying in place, still open: ' + shown] * bool(todo)
+
+
+def own_spec(pr, logins):
+    """True when the pull request is the factory's own spec change: a head `task/<id>.s` opened by one of the factory's
+    accounts (`logins`, lower case). A person's branch of that shape is not."""
+    ref = (pr.get('head') or {}).get('ref') or ''
+    return bool(re.fullmatch(r'task/[^/]+\.s', ref)) and ((pr.get('user') or {}).get('login') or '').lower() in logins

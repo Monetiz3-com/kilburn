@@ -164,7 +164,7 @@ class Kinds(going.Going):
         for words in (
             'the page issue',
             'the labels',
-            'branches and refs',
+            'lessons branches',
             'protection of the main branch',
             'CODEOWNERS',
         ):

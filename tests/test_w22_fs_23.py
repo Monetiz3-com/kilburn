@@ -508,7 +508,8 @@ class WhatTheChatIsToldFirst(unittest.TestCase):
         self.assertIn('use that full path in every command', self.page)
 
     def test_it_names_both_tools_and_the_refusal_rule(self):
-        for word in ('Claude Code', 'Codex', 'never choose "always allow"', 'Not yet shown on a real run'):
+        sandbox = "A real run will show what each tool's default sandbox allows"
+        for word in ('Claude Code', 'Codex', 'never choose "always allow"', sandbox):
             self.assertIn(word, self.page)
 
     def test_the_front_page_says_where_it_runs(self):

@@ -70,20 +70,20 @@ def format_file(root, cmd, path, text=None, keep=True, out=None):
     formatter is given only the kinds of file it is for, and a JSON file that no longer reads after it is put back."""
     path = Path(path)
     filesafe.check(root, path)  # a link, or a file with a second name, is not written nor given to the formatter
-    old = path.read_text() if path.is_file() else None
+    old = path.read_text(encoding='utf-8') if path.is_file() else None
     text is None or filesafe.put(root, path, text)
     before = text if text is not None else old
     try:
         if not formatter_is_for(cmd, path):
-            return path.read_text()
+            return path.read_text(encoding='utf-8')
         if format_files(root, cmd, [path]):
             say_once(out, 'the formatter did not handle %s; it was written as it is', path)
         if path.suffix == '.json' and before:
             try:
-                json.loads(path.read_text())
+                json.loads(path.read_text(encoding='utf-8'))
             except ValueError:  # a formatter that leaves JSON unreadable is not used on it: it is put back as written
                 filesafe.put(root, path, before)
                 say_once(out, 'the formatter was not used on %s: it left the file unreadable', path)
-        return path.read_text()
+        return path.read_text(encoding='utf-8')
     finally:
         keep or (path.unlink(missing_ok=True) if old is None else filesafe.put(root, path, old))

@@ -16,6 +16,7 @@ import re
 import subprocess
 
 import freshstart.reads
+from hostos import refusal
 
 from .common import TOKEN_VAR
 
@@ -216,6 +217,8 @@ def classify(call, conf=None):
         return rules(call)
     if not isinstance(cmd, list) or not cmd or not all(isinstance(x, str) for x in cmd):
         return 'block', ERROR + 'classifier_cmd must be a JSON list of strings'
+    if why := refusal.agents_refused():  # the command may be a model tool, and none starts on a Windows host
+        return 'block', ERROR + why
     try:
         r = subprocess.run(
             cmd,

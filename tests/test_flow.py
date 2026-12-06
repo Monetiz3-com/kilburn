@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from fake import CFG, FakeGitHub
+from fake import BLOCKER, CFG, FakeGitHub
 from sfk import flow, mergejob
 from sfk.common import apply_profile, load_config
 from sfk.common import config_problems as problems_at
@@ -102,6 +102,22 @@ class Evidence(unittest.TestCase):
         self.assertIn('cites ~/run/proof.txt: evidence must be a repo file at a commit or a GitHub check', d['note'])
         self.pr['body'] = 'Task: 1\n'
         self.assertEqual(flow.decide(facts(self.gh), CFG)['stage'], 'review')
+
+
+class TheCardsWritersAreReadOnceAFacts(unittest.TestCase):
+    """Who wrote a card is asked of GitHub (the writers and what each may do): once for each reading of the card, not
+    once for the accounts that cannot be believed and again for the files it names."""
+
+    def test_untrusted_writers_is_asked_once_for_one_reading_of_a_card(self):
+        from unittest import mock
+
+        from sfk import selfreport
+
+        gh = FakeGitHub()
+        gh.add_issue(1, CARD, labels=('factory', 'stage/build'))
+        with mock.patch.object(selfreport, 'untrusted_writers', wraps=selfreport.untrusted_writers) as asked:
+            facts(gh)
+        self.assertEqual(asked.call_count, 1)
 
 
 class JoinReview(unittest.TestCase):
@@ -987,7 +1003,7 @@ class ChecksAndReviews(unittest.TestCase):
 
     def test_a_check_that_asks_for_changes_sends_the_card_back_and_counts(self):
         self.card()
-        self.gh.review(self.pr, 'bot-review', 'CHANGES_REQUESTED', self.CHECK)
+        self.gh.review(self.pr, 'bot-review', 'CHANGES_REQUESTED', self.CHECK + '\n' + BLOCKER)
         d = self.decide()
         self.assertEqual((d['stage'], d['run'], d['bump']), ('build', 'builder', ('fails', 'rounds')))
 

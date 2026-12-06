@@ -29,10 +29,10 @@ NEW = {
     'about': 'A tiny counting library.',
 }
 TYPED = [
-    (r'same repository', 'y'),
+    (r'the repository you mean', 'y'),
     TWO,
     (r'practice or real', 'practice'),
-    (r'does anything build or go live', ''),
+    (r'does anything build or go live', 'no'),
     (r'May I make its first commit', 'y'),
     (r'type its name \(first commit\)', 'first commit'),
 ]

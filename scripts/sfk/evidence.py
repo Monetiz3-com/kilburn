@@ -33,7 +33,13 @@ def test_kind(path, cfg=None, names=()):
     return 'maybe' if TEST_FOLDER.search(path) else ''
 
 
-SPEC_SECTIONS = ('goal', 'acceptance', 'reach')  # the card's reach claim is read as the task's own words
+SPEC_SECTIONS = (
+    'goal',
+    'acceptance',
+    'reach',
+    'must not change',
+    'how it is undone',
+)  # the card's reach claim is read as the task's own words
 
 
 def _diff(root, main, head):
@@ -88,8 +94,14 @@ def gather(gh, cfg, root, issue, f, role):
     head = pr.get('head') or ''
     main = cfg['main']
     tid = flow.task_id(issue['number'])
-    sec = flow.sections(issue.get('body'))
+    sec = flow.sections((issue.get('body') or '') + '\n' + (f.get('replies') or ''))  # what the builder is shown
     spec = ['## %s\n%s' % (k.title(), sec[k]) for k in SPEC_SECTIONS if sec.get(k)]
+    if f.get('replied_by'):  # whose words the reviewer judges: a person with write access supplied these in a reply
+        spec.insert(
+            0,
+            "(From replies: %s. The rest is the card's own.)"
+            % ', '.join('%s by %s' % (k.title(), w) for k, w in sorted(f['replied_by'].items())),
+        )
     if not role.startswith('spec_'):
         for name in ('contract.md', 'task.json'):
             text = tasks.show(root, 'refs/remotes/origin/' + main, '%s/%s/%s' % (tasks.TASKS_DIR, tid, name))

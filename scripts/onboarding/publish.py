@@ -103,8 +103,11 @@ def open_settings_pr(builder, main, files, out, own=None):
             'command again' % (n, '; updated %d file(s)' % updated if updated else '')
         )
         return n
-    made = builder.branch_sha(branch)  # a branch with no pull request is a publish that stopped half way
     base = builder.branch_sha(main)
+    if files and base and all(builder.file_on(main, p)[0] == t for p, t in files):  # a second set-up, same answers
+        out('main already holds these settings: no settings pull request was opened, and there is nothing to merge')
+        return 0
+    made = builder.branch_sha(branch)  # a branch with no pull request is a publish that stopped half way
     if not base:
         raise FactoryError(
             'I could not find the branch %s on GitHub. The settings pull request cannot be opened without it. '
@@ -176,5 +179,10 @@ def closing_steps(body, kept, env, org, pr, tokens):
         )
     if pr:
         steps.append('Read the settings pull request #%d on GitHub and merge it yourself when it looks right.' % pr)
-    steps.append('When it is merged, run `factory doctor` and tell me if it reports anything.')
+    steps.append(
+        'When it is merged, run `factory doctor` and tell me if it reports anything.'
+        if pr != 0
+        else 'Main already holds these settings, so there is nothing to merge: run `factory doctor` and tell me if it '
+        'reports anything.'
+    )
     return steps

@@ -1,0 +1,1 @@
+The known issues say which fixes landed in 0.9.3 (the reply sections and approvals, a hand merge into another branch, the hand-over on main, a lost reply to a plan pull request, the wave cost line, negative hours), keep what the wave report still lacks, add the doctor line for old done cards as planned for 0.9.4, and the publishing guide's example version is 0.9.3.

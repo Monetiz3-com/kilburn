@@ -1,12 +1,13 @@
 """The cache: one record per file content (git's content id plus the language), so a file that did not change is never
 read again. A small database file in the factory's own ignored folder; throw it away and the next build is slower."""
 
-import fcntl
 import os
 import shutil
 import sqlite3
 import subprocess
 import sys
+
+from hostos import locks
 
 from . import MapError, gitio
 
@@ -114,7 +115,7 @@ def hold(tmp):
     """Mark a build folder as live: a lock on a file beside it that the operating system drops when the build ends, by
     any means (a kill included). Returns what to keep open until then."""
     f = open(tmp + '.lock', 'w')
-    fcntl.flock(f, fcntl.LOCK_EX)
+    locks.lock(f)
     return f
 
 
@@ -126,7 +127,7 @@ def prune_stale(where):
             continue
         try:
             with open(path + '.lock', 'w') as f:
-                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)  # held by a live build: this fails
+                locks.lock(f, wait=False)  # held by a live build: this fails
                 shutil.rmtree(path, ignore_errors=True)
                 os.remove(path + '.lock')
         except OSError:

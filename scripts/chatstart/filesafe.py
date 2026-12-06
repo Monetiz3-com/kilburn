@@ -7,6 +7,8 @@ import errno
 import os
 from pathlib import Path
 
+from hostos import safeopen
+
 from sfk import common
 
 
@@ -50,7 +52,7 @@ def write(root, rel, data, expect=None, readonly_ok=False):
                 '%s is a folder: the kit needs that name to write %s; nothing written.' % (tmp.name, rel)
             )
         tmp.unlink(missing_ok=True)
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        fd = safeopen.open_file(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(fd, 'wb') as f:
             f.write(data if isinstance(data, bytes) else data.encode())
         os.chmod(tmp, mode)

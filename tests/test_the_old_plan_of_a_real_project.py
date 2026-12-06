@@ -597,7 +597,9 @@ class TheNamesAreReadFromMainWithABound(cp.Repo):
         from sfk.common import FactoryError
 
         self.opened()
-        (self.root / 'docs' / 'known.md').write_text('Acme Widgets pays. Hooli Group pays.\n')
+        (self.root / 'docs' / 'known.md').write_text(
+            'Acme Widgets pays. Hooli Group pays. Globex sells. Corp tax. Initech cuts. Systems run.\n'
+        )  # words main holds: the prefilter keeps them
         self.land()
         text = 'Acme Widgets pays. Hooli Group. Globex Corp bills. Initech Systems ships.'
         now, real, runs = [0.0], common.run, []
@@ -649,7 +651,9 @@ class TheNamesAreReadFromMainWithABound(cp.Repo):
         from sfk.common import FactoryError
 
         self.opened()
-        (self.root / 'docs' / 'known.md').write_text('Acme Widgets pays.\n')
+        (self.root / 'docs' / 'known.md').write_text(
+            'Acme Widgets pays. Globex sells. Corp tax.\n'
+        )  # words main holds: no prefilter rules them out
         self.land()
         text = 'Acme Widgets pays. Globex Corp bills.'
         real = common.run
@@ -672,14 +676,16 @@ class TheNamesAreReadFromMainWithABound(cp.Repo):
         from sfk import common
 
         self.opened()
-        (self.root / 'docs' / 'known.md').write_text('Acme Widgets pays.\n')
+        (self.root / 'docs' / 'known.md').write_text(
+            'Acme Widgets pays. Globex sells. Corp tax.\n'
+        )  # words main holds: no prefilter rules them out
         self.land()
         real, calls = common.run, []
 
         def killed(cmd, *a, **k):
             if cmd[:2] == ['git', 'grep']:
                 calls.append(cmd)
-                if len(calls) == 2:
+                if len(calls) == 3:  # the first search is the prefilter, then the first group, then this one
                     raise KeyboardInterrupt  # the owner's terminal, or the machine, ends the run
             return real(cmd, *a, **k)
 
@@ -698,7 +704,9 @@ class TheNamesAreReadFromMainWithABound(cp.Repo):
         from chatstart import names
 
         self.opened()
-        (self.root / 'docs' / 'known.md').write_text(('Python, ' * 30_000 + '\n') * 20 + 'Acme Widgets pays.\n')
+        (self.root / 'docs' / 'known.md').write_text(
+            ('Python, ' * 30_000 + '\n') * 3 + 'Acme Widgets pays.\n'
+        )  # long lines, in a file under the bound
         self.land()
         words = ['Python', 'Acme Widgets', 'Globex Corp'] + ['Zorbex%03d' % i for i in range(775)]
         text = '\n'.join(w + ' pays.' for w in words)
@@ -723,7 +731,9 @@ class TheNamesAreReadFromMainWithABound(cp.Repo):
         from sfk import common
 
         self.opened()
-        (self.root / 'docs' / 'known.md').write_text('Acme Widgets pays.\n')
+        (self.root / 'docs' / 'known.md').write_text(
+            'Acme Widgets pays. Globex sells. Corp tax.\n'
+        )  # words main holds: no prefilter rules them out
         self.land()
         text = 'Acme Widgets pays. Globex Corp bills.'
         real, greps = common.run, []

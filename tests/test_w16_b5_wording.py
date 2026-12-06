@@ -141,8 +141,8 @@ class TheOwnerNeverEditsAFile(unittest.TestCase):
 
 PRACTICE = (
     'Practice mode does not stop an agent that sets out to read a sign-in on this machine or to approve its own work; '
-    "real mode's container is built to stop that, and it has not yet been shown on a real container "
-    'tool. Use practice mode on a practice repository only.'
+    "real mode's container is built to stop that; it is tested with scripted tools, not yet run on a real "
+    'container tool. Use practice mode on a practice repository only.'
 )
 
 

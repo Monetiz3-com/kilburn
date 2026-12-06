@@ -1,0 +1,1 @@
+The how-it-works and runner pages say that a review sends a card back only when it names a blocker, what happens to one that names none, the read-back run before a normal build, the other family's check of a plain build and the goal replans limit, each pinned by a test.

@@ -3,7 +3,8 @@
 The kit cannot see what a subscription costs, so the limit is in what it can see: the tokens a model tool reports and
 the minutes an agent ran. The owner sets `day_limit_tokens` and `day_limit_minutes` per family (the family a model
 entry names, like `claude`); a tool that reports no tokens is held by minutes. Each finished run leaves one record on
-its card, a comment by the runner's account (`Factory use: <family> <tokens> tokens <minutes> min`); the last day's use
+its card, a comment by the runner's account (`Factory use: <family> <tokens> tokens <minutes> min`; the tokens are
+`unknown` when the tool reported none, which is not zero); the last day's use
 is the sum of those comments, read from GitHub, so no file on one machine decides it, and a card cost reads the same
 records. A family that has reached a limit has no new run started until enough of its use is a day old; runs that
 already started finish. The page says so in plain words."""
@@ -14,13 +15,15 @@ from datetime import timedelta
 from . import flow
 from .common import fmt, now
 
-LINE = re.compile(r'^Factory use: (\S+) (\d+) tokens (\d+(?:\.\d+)?) min$')
+LINE = re.compile(r'^Factory use: (\S+) (\d+|unknown) tokens (\d+(?:\.\d+)?) min$')
 DAY = timedelta(days=1)
 
 
 def record(gh, n, family, tokens, minutes):
-    """Leave the run's use on its card (tokens 0 when the tool reported none)."""
-    gh.comment(n, 'Factory use: %s %d tokens %.1f min' % (family, tokens or 0, minutes))
+    """Leave the run's use on its card (`unknown` tokens when the tool reported none: not the same as none used)."""
+    gh.comment(
+        n, 'Factory use: %s %s tokens %.1f min' % (family, 'unknown' if tokens is None else int(tokens), minutes)
+    )
 
 
 KEYS = {'tokens': 'day_limit_tokens', 'minutes': 'day_limit_minutes'}
@@ -49,7 +52,8 @@ def problems(cfg):
 
 
 def used(gh, cfg, me):
-    """[(time, family, tokens, minutes)] of the last day, from the runner's own comments on the cards."""
+    """[(time, family, tokens, minutes, unknown)] of the last day, from the runner's own comments on the cards;
+    `unknown` is True for a run whose tool reported no tokens (its tokens are then 0 here)."""
     cutoff = now() - DAY
     cards = [i['number'] for i in gh.issues_all(cfg['label'])]
     out = []
@@ -61,8 +65,16 @@ def used(gh, cfg, me):
                     when = flow._time(c.get('created_at') or '')
                 except ValueError:
                     continue
-                if when > cutoff:
-                    out.append((when, m.group(1), int(m.group(2)), float(m.group(3))))
+                if when > cutoff:  # tokens the tool did not report count nothing to a token limit: its minutes hold it
+                    out.append(
+                        (
+                            when,
+                            m.group(1),
+                            int(m.group(2)) if m.group(2).isdigit() else 0,
+                            float(m.group(3)),
+                            m.group(2) == 'unknown',
+                        )
+                    )
     return sorted(out)
 
 
@@ -96,3 +108,20 @@ def holds(gh, cfg, me):
             if side not in out or held['until'] > out[side]['until']:
                 out[side] = held
     return out
+
+
+def blind(gh, cfg, me):
+    """[sentence] for each family with a day limit in tokens only whose tools reported no tokens in the last day: such a
+    limit counts nothing for it, so only a limit in minutes can hold it."""
+    tokens, minutes = limits(cfg, 'tokens'), limits(cfg, 'minutes')
+    if not tokens:
+        return []
+    unknown = {}
+    for _, family, _, _, none in used(gh, cfg, me):
+        unknown[family] = unknown.get(family, 0) + none
+    return [
+        "%s's tool reported no tokens in %d run%s: a limit in tokens (day_limit_tokens) cannot hold it; a limit in "
+        'minutes (day_limit_minutes) can' % (family, n, '' if n == 1 else 's')
+        for family, n in sorted(unknown.items())
+        if n and family in tokens and family not in minutes
+    ]

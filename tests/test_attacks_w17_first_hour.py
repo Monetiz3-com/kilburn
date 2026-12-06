@@ -12,7 +12,7 @@ import test_plan_card
 import test_wizard
 from onboarding import install, setup, wizard
 
-from fake import FakeGitHub
+from fake import REQ_MIN, FakeGitHub
 from repo_helpers import write
 from sfk import plan
 from sfk.common import FactoryError
@@ -26,24 +26,25 @@ class InstallThenPlanOpen(test_plan_card.PlanOpen):
         with mock.patch.dict(os.environ, {'HOME': str(home)}):
             for tool in ('claude-code', 'codex'):
                 install.install(self.root, {'project': 'new'}, tool, out=lambda x: None)
-        write(self.root, {'docs/plan/requirement.md': '# Requirement\n'})
+        write(self.root, {'docs/plan/requirement.md': REQ_MIN})
         n, number = plan.open_change(self.root, self.cfg, self.gh, 'plan', out=lambda x: None)
         self.assertEqual(n, 1)
         self.assertEqual(self.gh.created_prs[0]['head'], 'task/1.p')
 
     def test_w17_16_an_interrupted_plan_open_leaves_the_plan_and_the_rerun_opens_it(self):
         self.project()
-        write(self.root, {'docs/plan/requirement.md': '# Requirement\n'})
+        write(self.root, {'docs/plan/requirement.md': REQ_MIN})
         real = self.gh.create_pr
         self.gh.create_pr = mock.Mock(side_effect=FactoryError('github: connection reset'))
         with self.assertRaises(FactoryError) as why:
             plan.open_change(self.root, self.cfg, self.gh, 'plan', out=lambda x: None)
-        self.assertIn('could not be opened', str(why.exception))
-        self.assertEqual((self.root / 'docs/plan/requirement.md').read_text(), '# Requirement\n')
+        self.assertIn('may or may not have been opened', str(why.exception))
+        self.assertEqual((self.root / 'docs/plan/requirement.md').read_text(), REQ_MIN)
         first = [n for n, i in self.gh.issues_.items() if i['title'].startswith('Plan')][0]
-        self.assertEqual(self.gh.issues_[first].get('state'), 'closed')  # the orphan card is closed
+        self.assertNotEqual(self.gh.issues_[first].get('state'), 'closed')  # the card is kept: none found may be behind
         self.gh.create_pr = real
         n, number = plan.open_change(self.root, self.cfg, self.gh, 'plan', out=lambda x: None)
+        self.assertEqual(n, first)  # the rerun takes the kept card on
         self.assertEqual(self.gh.created_prs[-1]['head'], 'task/%d.p' % n)
 
 

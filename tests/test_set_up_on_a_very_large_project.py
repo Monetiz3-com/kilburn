@@ -75,7 +75,7 @@ class TheLookForSecretsInTrackedFiles(unittest.TestCase):
             for pre in ('', 'é', '\n  '):
                 data = (pre + text).encode()
                 self.assertEqual(
-                    lookscan.holds(data), bool(leaving.value_secret(data.decode('utf-8', 'replace'))), repr(text)
+                    bool(lookscan.holds(data)), bool(leaving.value_secret(data.decode('utf-8', 'replace'))), repr(text)
                 )
         # what the one rule does not call a secret (a value of one digit, a word, a token written encoded) is not found
         missed = [s[:12] for s in shapes if not lookscan.holds(s.encode())]
@@ -684,7 +684,7 @@ class AFoldedLetterIsReadAsTheOldPassReadIt(unittest.TestCase):
         ):
             data = text.encode()
             old = bool(leaving.value_secret(text))
-            self.assertEqual(lookscan.holds(data), old, text)
+            self.assertEqual(bool(lookscan.holds(data)), old, text)
         self.assertTrue(
             lookscan.holds(('pa\u017f' + 'sword = "abcd' + '1234efgh"').encode())
         )  # found, as the old pass found it

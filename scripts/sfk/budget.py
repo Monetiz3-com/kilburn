@@ -15,11 +15,11 @@ runs and why the rest wait, and a slot whose process died is taken back."""
 import json
 import os
 import re
-import shutil
 import threading
 import time
 from pathlib import Path
 
+from hostos import textio
 from management import copyroom
 from reporting import agentwords
 
@@ -52,7 +52,7 @@ def _memory_mb():
     """Memory this machine has free now, in MB: what is available to a new program, not what is installed (0 when it
     cannot be read)."""
     try:
-        for line in Path('/proc/meminfo').read_text().splitlines():
+        for line in Path('/proc/meminfo').read_text(encoding='utf-8').splitlines():
             if line.startswith('MemAvailable:'):
                 return int(line.split()[1]) // 1024
     except (OSError, ValueError, IndexError):
@@ -67,7 +67,7 @@ def host(cfg, root):
     """What this machine has: free memory (MB), CPUs and free disk (MB) under the project root."""
     b = limits(cfg)
     try:
-        disk = shutil.disk_usage(str(root)).free // (1024 * 1024)
+        disk = copyroom.free_mb(copyroom.where_copies(root))  # the disk the kit's copies are on
     except OSError:
         disk = 0
     return {
@@ -119,7 +119,7 @@ STALE_SECONDS = 60  # a slot file that cannot be read for this long was left by 
 
 def _read(p):
     try:
-        d = json.loads(Path(p).read_text())
+        d = json.loads(Path(p).read_text(encoding='utf-8'))
         return d if isinstance(d, dict) else {}
     except (OSError, ValueError):
         return {}
@@ -188,7 +188,7 @@ class Budget:
         fails when the slot is taken)."""
         rec = {'pid': os.getpid(), 'pgid': os.getpgrp(), 'card': card, 'role': role, 'side': side, 'since': fmt(now())}
         tmp = self.dir / ('.slot.%d.%d' % (os.getpid(), threading.get_ident()))
-        tmp.write_text(json.dumps(rec))
+        textio.write_text(tmp, json.dumps(rec))
         try:
             os.link(str(tmp), str(p))
             return True
@@ -273,7 +273,7 @@ class Budget:
 
 def _write_json(p, obj):
     tmp = p.parent / ('.%s.%d.%d' % (p.name, os.getpid(), threading.get_ident()))
-    tmp.write_text(json.dumps(obj, sort_keys=True))
+    textio.write_text(tmp, json.dumps(obj, sort_keys=True))
     os.replace(str(tmp), str(p))
 
 

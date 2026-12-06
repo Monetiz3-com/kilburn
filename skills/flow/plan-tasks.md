@@ -18,10 +18,13 @@ the wave and each task has one card.
 2. Keep all later work as one-line items, each naming the requirement it serves; a requirement no wave serves yet goes on the PRD's Later list with a reason. Detail only the next wave.
 3. Cut each task by what the user gets: one outcome that ends in one mergeable pull request, under 400 changed lines. Never cut by internal piece (database, then interface, then screen).
 4. Fill every task field in `docs/plan/wave-<n>.json`: id; title; goal (what the user gets); `must_not` (what stays untouched); `undo` (how it is undone); `size` (predicted lines); acceptance (one
-   to seven pass-or-fail lines, numbers where possible); the paths it may change (files from `factory map show`; new ones also in `creates`); `reach` if `factory map reach` shows other areas import
+   to seven pass-or-fail lines, numbers where possible; each names what decides it: a test, a command in backticks or `check: <name>`; the plan check notes one that does not);
+   the paths it may change (files from `factory map show`; new ones also in `creates`); `reach` if `factory map reach` shows other areas import
    them (areas covered elsewhere, or why not); depends on; risk labels from `.factory/config.json` (a task touching a risky path takes it, even when unsure); `requirements` it serves.
    For a functional spec run `factory plan brief`; trace each requirement in `docs/plan/trace.json`: `touches` (copied lines), `nothing_exists`, or `touches` + `missing` (partly); or `outside_trace`.
    A task that changes a generated, lock or large data file says in `regenerates` the command that makes it again; the check refuses it otherwise.
+   When the plan rests on a reuse claim (one piece serves several tasks), write a second use and a boundary case, one where the piece would not fit, as acceptance lines.
+   A task that changes an API, an event or a stored schema that another task in the wave uses lists that other task in `depends`, so the one that uses it waits for it.
 5. Write done as merged with tests passing. If the task also needs a paid or outside run to prove it live, write that as a second, separate state with what it needs and who provides it.
 6. Draw the dependency chain: name the longest chain and how many tasks run side by side (re-cut if under two can start now). Check each task against the principles; drop one that breaks them.
 7. Run `factory plan check`. It refuses an unknown requirement, a requirement of this wave that no task serves, a missing goal, a task with no acceptance line or more than seven, and a wave

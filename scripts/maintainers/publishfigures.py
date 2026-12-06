@@ -20,8 +20,7 @@ FIGURE = re.compile(
 
 
 def paragraphs(text):
-    """[(the line a paragraph or item starts on, its words with white space folded)]: a phrase wrapped at the margin is
-    still one. A paragraph carries the words of the headings above it until one of the same or a higher level."""
+    """[(the line a paragraph or item starts on, its words folded)]; it carries the words of the headings above it."""
     out, line, heads = [], 1, []
     for chunk in re.split(r'(\n\s*\n|\n(?=\s*(?:[-*]|\d+\.|#{1,6})\s))', text):  # a blank line, an item, a heading
         folded = ' '.join(chunk.split())
@@ -37,12 +36,13 @@ def paragraphs(text):
 
 def findings(root, files):
     """The sentences for the tracked `files` of `root`: a listed note with its figure, a paragraph with a figure."""
-    out, notes, extra = [], json.loads(LIST.read_text()), []
+    out, notes, extra = [], json.loads(LIST.read_text(encoding='utf-8')), []
+    held = {x['note'] for x in notes}
     for f in files:
         rel, text = f.relative_to(root).as_posix(), read_text(f) or ''
         extra += releasewords.refusals(rel, text)  # the change log and the learnings page, once released
         for item in notes:
-            if item['note'] == rel and re.search(item['old'], text):
+            if re.search(item['old'], text) and (item['note'] == rel or f.suffix == '.md' and rel not in held):
                 out.append('The note %s still holds a figure from a run on a private project' % rel)
         for n, paragraph in paragraphs(text) if f.suffix in ('.md', '.txt', '.json') else ():
             if 'private project' in paragraph.lower() and FIGURE.search(paragraph):

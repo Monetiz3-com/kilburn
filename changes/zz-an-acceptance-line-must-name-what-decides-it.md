@@ -1,0 +1,5 @@
+# An acceptance line must name what decides it, where the tests exist
+
+- A spec's acceptance lines (the bullets under `## Acceptance` in its contract) are refused when a line names no test, no command in backticks and no `check: <name>`, and when a line names a test that is neither a file of the project nor listed under the design part's `Tests`. A test file no line names is never refused, and a contract with no `## Acceptance` section is read as before. Each refusal says the line and that editing it reopens an open card once.
+- A plan's acceptance lines get the same reading as a note, because a plan is written before its tests exist: the new setting `plan_acceptance` is `note` by default; with `refuse`, a line that is new (not already on main) is refused. A line that is already on main is never refused, so a landed plan is not stopped by this.
+- `skills/flow/spec.md` and `skills/flow/plan-tasks.md` say so. The known-issues row for KI-12 is narrowed, not lifted: what a named test or command proves is not judged.

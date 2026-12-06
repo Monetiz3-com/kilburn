@@ -38,6 +38,14 @@ class Loop(unittest.TestCase):
         if hook:
             hook()
 
+    def seen(self, n, minutes_ago):
+        """Card `n` last had activity this many minutes ago (GitHub's own `updated_at`)."""
+        from datetime import timedelta
+
+        from sfk.common import fmt, now
+
+        self.p.gh.issues_[n]['updated_at'] = fmt(now() - timedelta(minutes=minutes_ago))
+
     def new_change(self):
         (self.p.root / '.factory' / 'page.json').unlink(missing_ok=True)  # the page file is not part of the change
         for own in ('runner-id', 'runner-id.lock'):
@@ -67,6 +75,101 @@ class Loop(unittest.TestCase):
         self.assertEqual(self.run_(idle=3), 'idle')
         self.assertEqual(self.waits, [60, 60, 60])  # passes at 0, 60, 120 and 180 seconds: three quiet minutes
         self.assertTrue(any('idle' in x for x in self.out), self.out)
+
+    def test_an_open_card_keeps_it_running_past_the_quiet_time_and_it_exits_once_none_is_open(self):
+        """A build or a review that takes longer than the quiet time is work in progress, not an idle machine."""
+        self.p.gh.add_issue(1, 'a card', labels=('factory', 'stage/build'))
+        self.seen(1, 5)
+        self.hooks = {12: lambda: self.p.gh.close_issue(1)}  # the card is done, twelve passes in
+        self.assertEqual(self.run_(idle=2), 'idle')
+        self.assertGreaterEqual(len(self.waits), 12)  # well past the two quiet minutes (two passes)
+
+    def test_every_stage_but_the_owners_and_done_is_work_in_progress(self):
+        """The rule, stage by stage: a card being built, specified, taken in, gated or reviewed keeps the machine on."""
+        from sfk import flow
+
+        self.p.gh.add_issue(1, 'a card', labels=('factory', 'stage/build'))
+        self.seen(1, 5)
+        for stage, work in (
+            ('intake', True),
+            ('spec', True),
+            ('build', True),
+            ('gate', True),
+            ('review', True),
+            ('human', False),
+            ('done', False),
+        ):
+            with self.subTest(stage), mock.patch.object(flow, 'decide', return_value={'stage': stage, 'run': None}):
+                self.assertEqual(machine.open_work(self.p.gh, self.p.cfg()), work)
+
+    def test_a_card_with_its_pull_request_at_the_gate_is_work_in_progress(self):
+        from test_flow import CARD
+
+        self.p.gh.add_issue(1, CARD, labels=('factory', 'stage/review'))
+        self.p.gh.land_spec(1)
+        self.p.gh.open_pr(1)  # no checks yet: the gate
+        self.seen(1, 5)
+        self.assertTrue(machine.open_work(self.p.gh, self.p.cfg()))
+
+    def test_a_card_that_waits_only_for_the_owner_is_not_work(self):
+        self.p.gh.add_issue(1, 'a card', labels=('factory', 'stage/build', 'needs-human'))
+        from unittest import mock as m
+
+        from sfk import flow
+
+        with m.patch.object(flow, 'decide', return_value={'stage': 'human', 'run': None, 'note': 'a question'}):
+            self.assertFalse(machine.open_work(self.p.gh, self.p.cfg()))
+
+    def test_a_card_with_activity_inside_the_limit_is_a_live_build_and_keeps_the_machine_up(self):
+        self.p.gh.add_issue(1, 'a card', labels=('factory', 'stage/build'))
+        self.seen(1, 119)  # twice the longest agent run is 120 minutes: a build is never silent that long
+        self.assertTrue(machine.open_work(self.p.gh, self.p.cfg()))
+
+    def test_a_card_with_no_activity_past_the_limit_is_left_and_the_exit_line_names_it(self):
+        self.p.gh.add_issue(1, 'a card', labels=('factory', 'stage/build'))
+        self.seen(1, 121)  # the runner is dead or stopped
+        self.assertFalse(machine.open_work(self.p.gh, self.p.cfg()))
+        self.assertEqual(self.run_(idle=2), 'idle')
+        self.assertTrue(
+            any('cards left without activity for 120 minutes: #1' in x for x in self.out), self.out
+        )  # the owner sees why it stopped
+
+    def test_the_limit_follows_the_settings_it_is_made_of(self):
+        self.p.gh.add_issue(1, 'a card', labels=('factory', 'stage/build'))
+        self.seen(1, 200)
+        cfg = dict(self.p.cfg(), agent_timeout_minutes=120)  # twice 120 is 240: still a live build at 200
+        self.assertTrue(machine.open_work(self.p.gh, cfg))
+        self.assertEqual(machine.silent_limit(dict(cfg, gate_deadline_minutes=180)), 360)
+
+    def test_a_named_wait_the_factory_times_keeps_its_card_until_the_wait_ends_and_the_limit_after(self):
+        from datetime import timedelta
+
+        from sfk import flow
+        from sfk.common import fmt, now
+
+        self.p.gh.add_issue(1, 'a card', labels=('factory', 'stage/build'))
+        self.seen(1, 300)  # silent five hours: by design, it is waiting out a usage limit
+        for ends, work in (
+            (timedelta(minutes=30), True),
+            (-timedelta(minutes=90), True),
+            (-timedelta(minutes=130), False),
+        ):
+            with self.subTest(ends=ends):
+                real = flow.facts(self.p.gh, self.p.cfg(), self.p.gh.issue(1), self.p.gh.me)
+                held = dict(real, state=dict(real['state'], wait_until=fmt(now() + ends), wait_why='usage limit'))
+                with mock.patch.object(flow, 'facts', return_value=held):
+                    self.assertEqual(machine.open_work(self.p.gh, self.p.cfg()), work)
+
+    def test_a_time_that_cannot_be_read_keeps_the_card_at_work(self):
+        self.p.gh.add_issue(1, 'a card', labels=('factory', 'stage/build'))
+        for bad in ('yesterday', None, 5):
+            with self.subTest(bad):
+                self.p.gh.issues_[1]['updated_at'] = bad
+                self.assertTrue(machine.open_work(self.p.gh, self.p.cfg()))
+
+    def test_a_read_of_the_cards_that_fails_is_not_an_empty_project(self):
+        with mock.patch.object(self.p.gh, 'issues', side_effect=FactoryError('GitHub is down')):
+            self.assertTrue(machine.open_work(self.p.gh, self.p.cfg()))
 
     def test_work_waiting_keeps_it_running_and_new_work_restarts_the_count(self):
         self.p.pr('T1', {'src/feature.txt': 'done\n'})

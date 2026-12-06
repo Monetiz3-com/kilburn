@@ -1,8 +1,8 @@
 # Formats
 
-> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
+> **Kilburn**: From functional spec to finished software.
 
-**What this page is.** The reference for every file and mark Kilburn reads or writes: the files on `main`, the marks on cards and the page issue, the statuses, the owner's records and the page's data.
+**What this page is.** It gets you every file and mark Kilburn reads or writes: the files on `main`, the marks on cards and the page issue, the statuses, the owner's records and the page's data.
 
 **Who it is for.** The engineer or tool that reads or writes them.
 
@@ -128,8 +128,8 @@ wrong`.
   `(retired)`.
 - `docs/plan/wave-<n>.json`: one file per wave, below.
 - `docs/plan/functional/<name>.md`: a functional specification in the language of the business, kept as it was given.
-  `factory plan ids <file>` splits it into units (one list item, one paragraph, or one table, under a heading; a
-  fenced block belongs to the unit before it) and gives each a
+  `factory plan ids <file>` splits it into units (one list item, one paragraph, or one row of a table with a header and a
+  rule line, under a heading; a fenced block belongs to the unit before it) and gives each a
   requirement id and a line in the Master PRD, `- R-7: <the unit's words> (spec: <file> > <heading path> #<place>)`,
   and keeps what it made in `<name>.ids.json` beside it: the id, the place and a short hash of the words. A second run
   gives the same ids. A unit whose words changed keeps its id (its Master PRD line changes, which is what marks the
@@ -153,6 +153,7 @@ A wave file is a JSON object:
 | `limits` | object | after the first wave | `new_files` and `new_packages`, whole numbers: what the wave may add. |
 | `measure` | object | after the first wave | `name`, the `command` that prints it and the `target`: the number the wave should move. |
 | `carried` | list of text | no | Tasks of the previous wave left open on purpose; they close that wave. |
+| `goal_check` | object | no | The independent check of the wave's goal on the delivered version: `journey` (a command that prints one `label: ok` or `label: FAIL` line for each observation of the goal's journey), `control` (a command that runs the same observer against a version made deliberately wrong, so that it prints at least one `FAIL`), `expects` (how many distinct observations the journey must print) and, optionally, `environment` (`checkout`, the default, or an environment the project has a step or a service for). The commands are main's. The result is `verified`, `failed` or `awaiting evidence`, shown beside the wave's closing and beside the measure's own verdict, never in place of either, and said plainly when the two disagree. The check is as independent as its journey and control files: a plan check refuses a `goal_check` that is written and not valid (a missing `journey` or `control`, or an `expects` that is not a whole number above zero), because the reader would otherwise treat it as no check; it refuses a task that lists a file the journey or control names (paths are compared after tidying `./`, `..` and case), and it cannot see a file the command runs by another name (`cd`, `make`, `npm run`, `python -m`, a folder, a variable), which it says in a note; it does not stop delivered code that prints the passing lines itself and ends the process (the control puts a fault into the observed code, which that code does not see, so it is not seen wrong and the goal fails; hostile code that detects the control is not stopped, the same limit as the second run of the tests). |
 
 A task in `tasks`:
 
@@ -170,6 +171,7 @@ A task in `tasks`:
 | `creates` | list of text | no | Paths in `paths` that do not exist yet and that the task will create, wherever they are: a task may make a folder. With the code map in use, a path that matches no file is refused unless it is listed here; the note names the folder that exists and each new folder the path makes, and a new folder whose name looks like one beside it (a typo) is refused unless the folder itself, `src/new/`, is listed too. The map is in use on an adopted project, and on a new one once `main` holds source code the reader reads (a README, a Dockerfile or shell scripts alone do not count), so once code has landed, a later wave lists every file it adds here; until then a path that names no file is accepted. |
 | `risk` | list of text | no | Risk labels from `risk_labels`. |
 | `depends` | list of text | no | Ids of tasks that must land first. No cycle, no unknown id. |
+| `replaces` | text | no | The key (`wave-name/id`, as `wave-1/a`) of the task this one replaces or continues, so a goal that is tried again can be told from tasks that are only alike. It may name a task that is no longer in the plan if a card for it was opened. No cycle, no chain of more than ten; the plan check notes a link whose two tasks serve no requirement in common. It does not change what the queue opens today. |
 | `reach` | object | no | `{"areas": [...], "unchanged_because": "..."}`: asked for when files in other areas import the files the task changes (the plan check's note names those areas, beside the task's own claim); the reviewer checks it against the list the factory computes. |
 
 ```json
@@ -212,10 +214,10 @@ A card is a GitHub issue. Card `#n` is task `n`. It is opened by the queue (from
 | `dropped` | the runner | The card was dropped by a person's choice; cards that need it say so. |
 | `factory-page` | set-up | The page issue. |
 
-**The body.** Two sections are required, `## Goal` and `## Acceptance`; at intake the card is held with a plain
-message when one is missing or empty. The queue writes, after them, `Paths it may change: <paths>` and the line `Wave task: <key>`.
+**The body.** Two sections are required (only a `## Goal` or `## Acceptance` heading counts, capitals aside), `## Goal` and `## Acceptance`; at intake the card is held with a plain
+message when one is missing or empty. The queue writes, after them, `Paths it may change: <paths>` and the line `Wave task: <key>`; a card of a task with `replaces` also has `Goal root: <key>`, the first task of its goal, so a goal is still one after tasks are taken out of the plan.
 Text from a wave file is made safe before it goes in: a line that would act as one of the factory's own marks gets a
-leading quote mark.
+leading quote mark. A section that a person with write access supplies in a reply to a held card reaches the builder but not yet the review roles, so put the Goal and the Acceptance in the card body itself ([KI-70](KNOWN-ISSUES.md)).
 
 **The state comment.** One comment by the runner, edited in place:
 
@@ -251,7 +253,7 @@ comment that was edited by someone else, or lost a part, holds the card until a 
 | `<!-- factory-choice <value> <hash> -->` | a card comment | the checks machine | the owner's choice on a parked card |
 | `<!-- factory-refused <value> <hash> -->` | a card comment | the runner | a choice the card could not take, with the reason |
 | `<!-- factory-machine-card <key> -->` | a card comment (the body says `Opened by the machine: <key>`) | the checks machine | the checks machine's own card for a red `main` or a rolled-back release |
-| `FACTORY TRUST` | first line of a comment | a person with write access | clears a card's outside or agent writers, so that agents may read it (which cards count on an adopted project is `trusted_cards`) |
+| `FACTORY TRUST` | first line of a comment | a person with write access | clears a card's outside or agent writers, so that agents may read it (which cards count on an adopted project is `trusted_cards`). On a linked defect card it does not count from the account the runner works under: in a project with one account the card can only be accepted as a risk or dropped, and to trust it a second account with write access comments |
 | `RECUT: right as written - <why>` | a comment | the re-cutting agent | the re-cut's answer after the build attempts ran out; read only from the builder account |
 
 An agent's own words about its work are never evidence. Only GitHub's state, the checks and `main` are.
@@ -317,7 +319,7 @@ version.
 
 | Field | Kind | Meaning |
 |---|---|---|
-| `item` | text | What is decided, as `<kind>/<id>`: `card/12`, `card/12.s`, `plan/<pull request>`, `lessons/<pull request>`, `settings/<pull request>`, `inbox/<issue>/<proposal hash>`, `infra/<pull request>/<plan hash>`, `infra/<pull request>/<plan hash>/data`, `release/<version>/<count>`, `halt/team`, `halt/lander`, `control/<scope>`, `hold/<card>`, `finding/...`, `merged/...`, `main/...`, `batch/plain`. |
+| `item` | text | What is decided, as `<kind>/<id>`: `card/12`, `card/12.s`, `plan/<pull request>`, `lessons/<pull request>`, `settings/<pull request>`, `inbox/<issue>/<proposal hash>`, `infra/<pull request>/<plan hash>`, `infra/<pull request>/<plan hash>/data`, `release/<version>/<count>`, `halt/team`, `halt/lander`, `control/<scope>`, `hold/<card>`, `goal/<card>` (the newest card of a goal whose replans are used up), `finding/...`, `merged/...`, `main/...`, `batch/plain`. |
 | `version` | text | The exact version it is for: the head of the pull request, or the version the page names. A record for any other version is ignored. |
 | `value` | text | The answer: `approve`, `hold`, `drop`, `simpler`, `more`, `retry`, `accept`, `restore`, `promote`, `reopen`, `handled` or `retest`; for a `control/<scope>` item (the owner's standing orders) `pause`, `resume`, `first`, `other`, `auto`, `takeover`, `halt` or, to set how many agents run at once, `max-1`, `max-2`, `max-3`, `max-4`, `max-5`, `max-6`, `max-7`, `max-8`, `max-9`, `max-10`, `max-11`, `max-12`, `max-13`, `max-14`, `max-15`, `max-16`, `max-17`, `max-18`, `max-19`, `max-20`, `max-21`, `max-22`, `max-23`, `max-24`, `max-25`, `max-26`, `max-27`, `max-28`, `max-29`, `max-30`, `max-31`, `max-32`. |
 | `who` | text | The name the owner approves under. Must be in `owners` or `approval_accounts`; never an agent's account. |
@@ -474,8 +476,8 @@ The timings of the gate runs are not stored (they change on every run); only whe
 
 `factory handover write NAME` keeps what a new chat needs to go on where a long one stopped, in two files and with no message
 of the old chat in either. **Who writes them.** The factory's program, never a model, from what GitHub and the repository
-hold. **Who is believed.** Only the file on `main`, and only while its `main commit:` line is the commit `main` is at now:
-a file written when `main` was somewhere else is said to be stale and `factory handover start NAME` refuses it.
+hold. **Who is believed.** Only the file on `main`, and only while nothing but the hand-over folder has changed on `main` since its `main commit:` line:
+a file written when something else changed on `main` is said to be stale and `factory handover start NAME` refuses it (publishing a hand-over is itself a change inside the folder, so a published file stays current).
 
 | File | Where | What it holds |
 |---|---|---|

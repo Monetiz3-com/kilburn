@@ -215,20 +215,6 @@ def nearest(word, options):
     return hit[0] if hit else ''
 
 
-def in_text(root, ref, path, sym, notes, part):
-    """True when every word of `sym` (`name` or `Class.name`) is in the text of `path` on main: the file's record holds
-    only top-level public names and is cut at a limit, so a name missing from it may still be in the file (a method, a
-    private helper, a name in a copy's original). A file too large to read says "cannot tell" in `notes` and counts as
-    found: nothing is refused on what could not be looked at."""
-    text = tasks.show(root, ref, path)
-    if text is None or len(text) > 2_000_000:
-        notes.append(
-            '%s: cannot tell whether "%s" is in %s: the file could not be read' % (part, plain(sym), plain(path, None))
-        )
-        return True
-    return all(re.search(r'(?<!\w)%s(?!\w)' % re.escape(w), text) for w in sym.split('.') if w)
-
-
 def design_problems(root, ref, cfg, text, notes, keys=None):
     """What a contract's design part says about code that is not there, for main's map: each name under `Changes` and
     `Follows` (`path` or `path::symbol`; `Adds` is never looked at, it names what does not exist yet) must be a file on
@@ -282,14 +268,31 @@ def design_problems(root, ref, cfg, text, notes, keys=None):
                         '%s: cannot tell whether "%s" is in %s: its language is counted, not read'
                         % (part, plain(sym), plain(path, None))
                     )
-                elif sym and sym not in names and not in_text(root, ref, rec.get('copy_of') or path, sym, notes, part):
-                    like = nearest(sym, names)
-                    bad(
-                        part,
-                        raw,
-                        '%s: "%s" has no "%s"%s'
-                        % (part, plain(path, None), plain(sym), '; the nearest is "%s"' % plain(like) if like else ''),
-                    )
+                elif sym:
+                    from plandecide import namelookup
+
+                    answer, how = namelookup.resolve(rec, lambda p: tasks.show(root, ref, p), sym, path)
+                    if answer == 'unread':
+                        notes.append(
+                            '%s: cannot tell whether "%s" is in %s: the file could not be read'
+                            % (part, plain(sym), plain(path, None))
+                        )
+                    elif answer == 'absent':
+                        like = nearest(sym, names)
+                        bad(
+                            part,
+                            raw,
+                            '%s: "%s" has no "%s"%s%s'
+                            % (
+                                part,
+                                plain(path, None),
+                                plain(sym),
+                                '; the nearest is "%s"' % plain(like) if like else '',
+                                '' if how == 'words' else '; it is named only in a comment or a string, or not at all',
+                            ),
+                        )
+                    elif how != 'map':
+                        notes.append('%s: "%s" in %s %s' % (part, plain(sym), plain(path, None), namelookup.SAID[how]))
     if failed and required(cfg):
         out.append('the code map could not be built, so the names the contract cites were not held against the code')
     return out

@@ -4,6 +4,7 @@ file holds no secret-shaped text of its own."""
 
 import subprocess
 import unittest
+from pathlib import Path
 from unittest import mock
 
 import _paths  # noqa: F401  (puts scripts/ on the import path)
@@ -318,15 +319,15 @@ class Through(Via):
 
 class Marker(Via):
     def test_a_full_disk_at_the_first_write_leaves_no_marker_and_a_marker_that_cannot_be_read_is_named(self):
-        real = newhome.Path.write_text
+        real = newhome.textio.write_text
 
-        def full(self, *a, **k):
-            if self.name.endswith('.takeover-unfinished.json'):
+        def full(path, *a, **k):
+            if Path(path).name.endswith('.takeover-unfinished.json'):
                 raise OSError(28, 'No space left on device')
-            return real(self, *a, **k)
+            return real(path, *a, **k)
 
         marker = newhome.marker_path(self.home)
-        with mock.patch.object(newhome.Path, 'write_text', full), self.assertRaises(OSError):
+        with mock.patch.object(newhome.textio, 'write_text', full), self.assertRaises(OSError):
             newhome.make(self.root, 'HEAD', self.home, (), (), lambda *_: None)
         self.assertFalse(marker.exists())  # no empty file to jam the next run
         marker.write_text('')  # what a full disk used to leave behind

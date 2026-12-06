@@ -177,7 +177,8 @@ class TheNameIsOneName(unittest.TestCase):
         )
         lock = (ROOT / 'uv.lock').read_text()
         self.assertIn('name = "%s"' % title.lower(), lock)  # the lock names the package the version script edits
-        self.assertIn('name = "%s"' % title.lower(), PAGE)  # and so does the page's version command
+        tool = (ROOT / 'scripts' / 'releasing' / 'setversion.py').read_text()
+        self.assertIn('name = "%s"' % title.lower(), tool)  # and so does the tool the page's version command runs
         self.assertTrue((ROOT / 'NOTICE').read_text().startswith(title + '\n'))
 
     def test_the_places_a_reader_meets_the_name_say_kilburn_and_not_the_software_factory(self):
@@ -253,7 +254,9 @@ class TheBetaPages(unittest.TestCase):
         plan = (ROOT / 'docs' / 'program' / 'BUILD-PLAN-0.10.0.md').read_text()
         self.assertGreaterEqual(len(rows), 20)
         self.assertEqual(len({r[0] for r in rows}), len(rows))  # one id for each row
-        sections = {v: road.split('## ' + v)[1].split('\n## ')[0] for v in ('0.9.x', '0.9.1', '0.9.3', '0.10.0')}
+        sections = {
+            v: road.split('## ' + v)[1].split('\n## ')[0] for v in ('0.9.x', '0.9.1', '0.9.3', '0.9.4', '0.10.0')
+        }
         sections['1.0'] = road.split('stated at 1.0')[1]
         for ident, severity, what, who, work, planned, link in rows:
             self.assertRegex(severity, r'^\*\*(High|Medium|Low)\*\*$|^Medium$|^Low$', ident)
@@ -268,9 +271,9 @@ class TheBetaPages(unittest.TestCase):
 
     def test_the_first_screen_links_both_pages_and_says_testers_are_wanted(self):
         top = ' '.join(' '.join((ROOT / 'README.md').read_text().splitlines()[:40]).split())
-        for needle in ('(docs/KNOWN-ISSUES.md)', '(docs/ROADMAP.md)', 'Testers wanted', 'Beta release'):
+        for needle in ('(docs/KNOWN-ISSUES.md)', '(docs/ROADMAP.md)', 'Testers wanted', 'Status: beta'):
             self.assertIn(needle, top)
-        self.assertIn('0.9.1 (beta)', ' '.join(PAGE.split()))  # the release entry the guide gives says what it is
+        self.assertIn('<version> (beta)', ' '.join(PAGE.split()))  # the release entry the guide gives says what it is
         self.assertIn('docs/KNOWN-ISSUES.md', ' '.join(PAGE.split()))
 
     def test_the_roadmap_dates_nothing_and_says_what_one_point_zero_needs(self):
@@ -489,6 +492,13 @@ class ThePublicFace(unittest.TestCase):
         top = (ROOT / 'docs' / 'program' / 'BUILD-LEDGER.md').read_text().split('\n\n')[2]
         self.assertIn('refer to the private working history and do not resolve', top)
 
+    def test_no_workflow_names_a_job_twice(self):
+        # GitHub refuses a workflow file whose `jobs:` names a job twice, and then runs none of its jobs
+        for flow in sorted((ROOT / '.github' / 'workflows').glob('*.yml')):
+            text = flow.read_text()
+            jobs = re.findall(r'^  ([\w-]+):\s*$', text.split('\njobs:\n', 1)[1], re.M) if '\njobs:\n' in text else []
+            self.assertEqual(sorted(set(j for j in jobs if jobs.count(j) > 1)), [], flow.name)
+
     def test_the_workflow_names_no_decision_of_the_owner_and_has_no_pull_request_trigger(self):
         ci = (ROOT / '.github' / 'workflows' / 'ci.yml').read_text()
         self.assertNotIn('owner', ci.lower())
@@ -512,7 +522,7 @@ class ThePublicFace(unittest.TestCase):
     def test_the_code_of_conduct_says_how_a_report_reaches_a_maintainer(self):
         text = ' '.join((ROOT / 'CODE_OF_CONDUCT.md').read_text().split())
         for said in (
-            'At version 0.9.0 there is no separate address for conduct reports',
+            'For now there is no separate address for conduct reports',
             '"Report a vulnerability" button',
             'start the report with the words "Conduct report"',
         ):

@@ -1,10 +1,10 @@
 # The runner: the facts it reads and the stages of a card
 
-> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
+> **Kilburn**: From functional spec to finished software.
+
+This page gets you what Kilburn's runner reads on each pass and how it moves a card through its stages.
 
 In this page `factory COMMAND` is short for `python3 $KIT/scripts/factory.py COMMAND`, run in your project's folder; `$KIT` is the folder the kit was cloned into.
-
-This page helps you see what Kilburn's runner reads on each pass and how it moves a card through its stages.
 
 Each pass (`tick`), the runner lists open issues labelled `factory`. For each one it reads the facts from GitHub,
 decides the next stage, runs at most one agent, reads GitHub again to see what changed, and moves the `stage/<x>`
@@ -15,7 +15,7 @@ label. Stages that need no agent are passed through in the same tick.
 | Fact | Where it comes from |
 |---|---|
 | Stage | The single `stage/<x>` label (none = intake; two = a problem for a person). |
-| Card | The issue body: `## Goal` and `## Acceptance`, both required. HTML comments are ignored. Card #n is task `n`. |
+| Card | The issue body: `## Goal` and `## Acceptance`, both required. HTML comments are ignored. Card #n is task `n`. Only a heading `## Goal` or `## Acceptance` counts (capitals do not matter), in the body or in a reply by a person with write access; text under another heading does not. A card keeps its counters (fails and rounds) because they are kept on the card itself; a task cut anew gets a new card and starts with none. |
 | Risky | Any label in `risk_labels`. |
 | Spec landed | `docs/tasks/<n>/task.json` is on main (read with git after a fetch). |
 | Spec pull request | The newest pull request on `task/<n>.s`, body with exactly one line `Task: <n>.s`. Opened by the builder account. |
@@ -32,9 +32,9 @@ label. Stages that need no agent are passed through in the same tick.
 |---|---|---|
 | intake | Goal and Acceptance are filled in (otherwise a person is asked) | – |
 | spec | The spec task landed: its manifest is on main. Until then its pull request goes through the gates, a GitHub review and a merge like any pull request | spec writer (secondary model, builder account) in a worktree of `task/<n>.s`, or spec reviewer (primary model, reviewer account) |
-| build | An open, non-draft pull request from the builder account exists on `task/<n>` with a new head | builder (secondary model) in a worktree of `task/<n>` |
+| build | An open, non-draft pull request from the builder account exists on `task/<n>` with a new head | for a normal build of a task with paths (`readback` on), first a read-only read-back run (the building side's model, as the reviewer account) whose lines are checked against `main` and the code map; then the builder (secondary model) in a worktree of `task/<n>` |
 | gate | Every required check passed on the head; a failure sends it back to build | – (the runner posts `factory/scan`, and `factory/test`: in person mode the merge job's own grade of the head, run by the runner; in job mode it defers to `factory/grader`) |
-| review | Every needed reviewer approved the head; a change request sends it back to build | reviewer, then `reviewer2` for risky cards (primary model) |
+| review | Every needed reviewer approved the head; a change request that names a blocker sends it back to build (one that names none is asked once more, then goes to the owner to accept or drop) | reviewer, then `reviewer2` for risky cards (primary model) |
 | human | `merge_mode: person`: a person merges (the spec pull request, then the build pull request), or in either mode an owner approves when the risk table asks one. If the head or its checks change after approval it goes back to gate. In `merge_mode: job` the card waits in its stage and the merge job lands it. | – |
 | done | The runner closes the issue. | – |
 
@@ -48,12 +48,15 @@ job refuses it otherwise. The build pull request may change only the manifest's 
 
 - The card is missing its Goal or Acceptance, or has two stage labels.
 - A side (spec or build) used its three attempts, or its three review rounds. The planning side then cuts the task
-  narrower once, the other model family tries once, and the card is parked with one comment that names three choices
+  narrower once (a landed re-cut gives fresh attempts and keeps the review rounds already used, so a card is judged
+  four times at most with the default three rounds), the other model family tries once, and the card is parked with one comment that names three choices
   in words: drop it for now, accept a simpler version or allow more effort (once per card). A choice that is no longer
   allowed is not offered. The owner answers by pressing the button on the status page; `factory release-card 12 --choice drop` (the card's number) is for a project with no page.
 - A failure that is not the task's fault (a usage limit, a lost sign-in, a lost network) is a wait: it uses no attempt,
   is shown with its reason and a retry time, and parks the card with the choices retry and drop only after the wait
   deadline in the settings.
+- A review asked twice names no blocker: the owner accepts it or drops the card, and the review's remarks go on one follow-up card.
+- With `goal_replans_max` set, the cards of one goal (a task and the tasks that `replace` it) have failed more often than it allows: no new card opens for the goal, and the page asks you to allow one more try or drop the goal for good.
 - The pull request on the card branch was opened by an account other than the builder, or closed without merging.
 - The pull request was merged by an agent account.
 - Approval: with `owner_approval: every` (the default) nothing lands without the owner's approval of the exact version,

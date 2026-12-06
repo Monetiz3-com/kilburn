@@ -1,0 +1,1 @@
+The known issues about the home folder, scripts from outside and the git link say what was narrowed in 0.9.3 and what the guard still misses, and the security model lists the test and build tool options judged when the loader kind is on, read from the guard's own table.

@@ -6,10 +6,11 @@ from sfk import decisions
 from sfk.flow import KINDS, SIDES, allowed_choices
 
 
-def ran_words(state, cfg):
-    """What was actually tried before a card was parked, in words."""
+def ran_words(state, cfg, tries=0):
+    """What was actually tried before a card was parked, in words. `tries`: the builds made before its re-cut, when it
+    had one (the counters were reset by it)."""
     side = state.get('parked') if state.get('parked') in SIDES else 'build'
-    tries = min(state.get(SIDES[side][0], 0), cfg['max_failures']) or cfg['max_failures']
+    tries = tries or min(state.get(SIDES[side][0], 0), cfg['max_failures']) or cfg['max_failures']
     out = ['%d %s by one AI model' % (tries, 'try' if tries == 1 else 'tries')]
     if side == 'build' and state.get('recut_used'):
         out.append('a re-cut of the task by the planning side')
@@ -18,10 +19,24 @@ def ran_words(state, cfg):
     return ', '.join(out[:-1]) + (' and ' if len(out) > 1 else '') + out[-1]
 
 
-def choices_text(n, state, cfg):
+def how(n, state, cfg, word):
+    """One choice's parenthesis: the page, or (a page with no buttons) the page's own command for this choice."""
+    from sfk import page
+
+    from . import pagewords
+
+    buttons = page.approve_url(cfg) or cfg.get('approval_public_key') or cfg.get('checks_on') == 'machine'
+    if not cfg.get('page_issue') or buttons:
+        return 'choose it on the page'
+    return 'the page has no buttons here: type `%s` in a terminal on the computer that runs the factory' % (
+        pagewords.approve_command('card/%d' % n, decisions.version_of(n, state), word)
+    )
+
+
+def choices_text(n, state, cfg, tries=0):
     """The plain choice put to a person when a card is parked: for attempts used up, three choices (a choice that is
     no longer allowed is not offered); for a wait that ran past its deadline, two."""
-    line = lambda word, text: '- %s (choose it on the page)' % text  # noqa: E731
+    line = lambda word, text: '- %s (%s)' % (text, how(n, state, cfg, word))  # noqa: E731
     drop = line(
         'drop',
         'Drop it for now. The card is closed as dropped and nothing more is spent on it. Cards that need it wait.',
@@ -37,8 +52,39 @@ def choices_text(n, state, cfg):
                 ),
             ]
         )
+    if state.get('parked_why') == 'readback':
+        return (
+            "The builder's read-back named callers that the code on main does not show, even when it was asked twice; "
+            'no attempt was used. You choose:\n'
+            + drop
+            + '\n'
+            + line(
+                'accept',
+                'Accept it as it stands. The build goes on; nothing was checked that the read-back did not show.',
+            )
+        )
+    if state.get('parked_why') in ('advisory', 'inherited'):
+        said = (
+            'A defect found while reviewing this card belongs to work it builds on, not to this card'
+            if state.get('parked_why') == 'inherited'
+            else 'A review of this card asked for changes but named no blocker'
+        )
+        return (
+            said
+            + '; no attempt was used. You choose:\n'
+            + '\n'.join(
+                [
+                    drop,
+                    line(
+                        'accept',
+                        "Accept this version as it stands. The agent's request is dismissed (a person's never is), "
+                        'this version is not asked again, and the card goes on to the merge.',
+                    ),
+                ]
+            )
+        )
     if state.get('parked_why') == 'closed':
-        return 'A pull request of this card was closed by hand. You choose:\n' + '\n'.join(
+        return 'A pull request of this card was %s. You choose:\n' % (state.get('closed_why') or 'closed') + '\n'.join(
             [drop, line('retry', 'Try again. The card builds again on a new pull request; no attempt was used.')]
         )
     if state.get('parked_why') == 'blocked':
@@ -56,7 +102,14 @@ def choices_text(n, state, cfg):
             )
         )
     if state.get('parked_why') == 'arrangement':
-        return arrangement_text(cfg) + '\n' + drop
+        return arrangement_text(cfg, n, state) + '\n' + drop
+    if state.get('parked_why') == 'planless':
+        return (
+            "This card's task is not found in the plan on main (%s), so nothing is built from it. Put the task back or "
+            'fix the plan, then you choose:\n' % (state.get('wait_why') or 'moved or gone')
+        ) + '\n'.join(
+            [drop, line('retry', 'Try again. The card is checked against the plan again; no attempt was used.')]
+        )
     if state.get('parked_why') == 'wait':
         return 'This card has not run: it waited for %s for more than %d minutes. Fix that, then you choose:\n' % (
             state.get('wait_why') or 'something outside the task',
@@ -96,7 +149,7 @@ def choices_text(n, state, cfg):
     head = (
         'This card did not get done on its one try. You choose:\n'
         if one
-        else 'This card did not get done after %s. You choose:\n' % ran_words(state, cfg)
+        else 'This card did not get done after %s. You choose:\n' % ran_words(state, cfg, tries)
     )
     return head + '\n'.join(rows)
 
@@ -122,7 +175,7 @@ def repair_words(card):
     return 'Try again runs it once more.'
 
 
-def arrangement_text(cfg):
+def arrangement_text(cfg, n=0, state=None):
     """A card whose job no tool may run here is not the card's fault: what stops it, each way out that would let every
     job run (asked of the core again), then `retry` and `drop`. Simpler and more are not offered: neither would help."""
     from chatstart import arrangement
@@ -133,7 +186,11 @@ def arrangement_text(cfg):
     head, out = arrangement.says(cfg, project_root())
     return (
         'This card did not run, and it is not at fault: the tools set for this project do not let its job run here, '
-        'and it has used no try of its own. %s\n%s\nWhen that is changed you choose:\n- Retry (choose it on the page). '
+        'and it has used no try of its own. %s\n%s\nWhen that is changed you choose:\n- Retry (%s). '
         'The card runs again.'
-        % (head or 'Nothing stops its job now, so retry will run it.', '\n'.join(numbered(out)) or '')
+        % (
+            head or 'Nothing stops its job now, so retry will run it.',
+            '\n'.join(numbered(out)) or '',
+            how(n, state or {}, cfg, 'retry'),
+        )
     )

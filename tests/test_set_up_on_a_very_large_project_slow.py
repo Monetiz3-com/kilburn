@@ -47,7 +47,7 @@ class TheLookOnAManyFilesProject(unittest.TestCase):
             old = [bool(leaving.value_secret(s.decode())) for s in sample]
             before = time.perf_counter() - t
             t = time.perf_counter()
-            new = [lookscan.holds(s) for s in sample]
+            new = [bool(lookscan.holds(s)) for s in sample]
             after = time.perf_counter() - t
             self.assertEqual(old, new)
             # faster, not five times: since the look uses the core's one rule (04ce3cf16) it measures 2.0 to 2.3 times

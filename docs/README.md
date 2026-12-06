@@ -1,10 +1,11 @@
 # Documentation
 
-> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
+> **Kilburn**: From functional spec to finished software.
 
-This is the index of Kilburn's documents. Each row says what a page is for and who reads it: the **owner** (the person
-who approves work and holds the accounts), an **engineer** (who sets the kit up and works with it) or a **maintainer**
-(who changes the kit itself). To find a thing, start at the group that matches what you are doing.
+This page gets you to the document you need: it is the index of Kilburn's documents. Each row says what a page is for
+and who reads it: the **owner** (the person who approves work and holds the accounts), an **engineer** (who sets the kit
+up and works with it) or a **maintainer** (who changes the kit itself). To find a thing, start at the group that matches
+what you are doing.
 
 | Document | What it is for | Who reads it |
 |---|---|---|
@@ -137,7 +138,7 @@ records; a command, a file or a setting keeps its name in code (`factory setup`,
 | runner | The loop that starts the agents (`factory run`) | |
 | checks machine | The loop that tests and lands changes, on your computer or on a machine in your cloud account ("a checks machine in your cloud account" where the cloud form matters, "that sleeps when idle" where that is the point) | "server" (for it), "always-on machine", "CI" |
 | guard | The check Claude Code runs before each command its agent runs ("hook" only for that Claude Code mechanism) | |
-| status page, the page | The page on GitHub where the owner sees and decides, titled "Factory page" | "dashboard", "board" |
+| status page, the page | The page on GitHub where the owner sees and decides, titled "Factory status page" (if it is not pinned, search the Issues for that title) | "dashboard", "board" |
 | settings | The file `.factory/config.json` and its values | "config", "configuration" |
 | pull request | A change on GitHub (the kit's printed messages say "PR") | "PR" (in prose) |
 | practice mode, real mode | Where agents run: a practice repository, or real work | |

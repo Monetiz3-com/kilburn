@@ -36,10 +36,21 @@ WRITERS_QUERY = """query($owner: String!, $name: String!, $n: Int!) { repository
       nodes { ... on RenamedTitleEvent { actor { login } createdAt } } } } } }"""
 
 
-REASONS = (  # what GitHub's answer means, in words, and what to do next: the tool's own text is never shown to an owner
+MISSING = r'\b404\b|not found'  # "no such item"
+NO_PROTECTION = (  # GitHub's 403 for branch protection on a private repository of a free plan
+    r'upgrade to github|make this repository public',
+    "this private repository's GitHub plan does not offer branch protection",
+    'Make the repository public (fine for a practice repository with nothing real in it), or move its organisation '
+    'to a paid GitHub plan, then run the command again. '
+    'Until then the factory merges nothing by itself (it needs the protection for that), so each change waits for a '
+    "person to merge it, and nothing on GitHub stops anyone merging or pushing to main without the factory's checks",
+)
+# what GitHub's answer means, in words, and what to do next: the tool's own text is never shown to an owner
+REASONS = (
     (r'not (?:logged|signed) in|auth login|bad credentials|\b401\b', 'it did not accept the sign-in or the token', ''),
+    NO_PROTECTION,
     (r'\b403\b|forbidden|resource not accessible', 'that account is not allowed to do this', ''),
-    (r'\b404\b|not found', 'it has no such item, or this account cannot see it', ''),
+    (MISSING, 'it has no such item, or this account cannot see it', ''),
     (r'\b422\b|validation failed', 'it refused the change as it was asked', ''),
     (
         r'\b405\b|not mergeable|is expected|approving review',
@@ -70,7 +81,8 @@ def refused(raw):
         )
     )
     e.detail = str(raw)[:300]
-    e.missing = bool(re.search(REASONS[2][0], low))  # a caller that reads "no such item" as an answer asks this
+    e.no_protection = bool(re.search(NO_PROTECTION[0], low))  # the plan does not offer branch protection
+    e.missing = bool(re.search(MISSING, low))  # a caller that reads "no such item" as an answer asks this
     try:  # the tool's own text goes to the log, for a person who looks into it
         runs = project_root() / '.factory' / 'runs'
         if runs.parent.is_dir():  # only in a project the factory is set up in
@@ -455,6 +467,12 @@ class GitHub:
             else [n for f in rows for n in (f.get('filename'), f.get('previous_filename')) if n]
         )
 
+    def changed_patches(self, base, head):
+        """{path: its patch} for the files `head` changes against `base` that GitHub shows a patch of."""
+        got = self.api(self.r('compare/%s...%s' % (quote(base, safe=''), quote(head, safe=''))), ok404=True)
+        rows = got.get('files') or [] if isinstance(got, dict) else []
+        return {f['filename']: f['patch'] for f in rows if f.get('filename') and f.get('patch')}
+
     def merge_pr(self, n, sha, title, message):
         """Squash-merge PR n only if its head is still `sha` (GitHub refuses otherwise)."""
         body = {'sha': sha, 'merge_method': 'squash', 'commit_title': title, 'commit_message': message}
@@ -482,13 +500,13 @@ class GitHub:
         """One approving review of exactly `sha`, as the account the call is made with."""
         return self.api(self.r('pulls/%d/reviews' % n), 'POST', {'commit_id': sha, 'event': 'APPROVE', 'body': body})
 
-    def dismiss_reviews(self, n, message, who=None):
-        """Dismiss every standing approval or change request on pull request #n (those of the account `who`, when it is
-        named: an empty name is refused), with `message` as the reason."""
+    def dismiss_reviews(self, n, message, who=None, states=('APPROVED',)):
+        """Dismiss every standing review of a state in `states` (approvals, unless asked otherwise) on pull request #n
+        (those of the account `who`, when it is named: an empty name is refused), with `message` as the reason."""
         if who == '':
             raise FactoryError('dismiss_reviews: the account is named')
         for r in self.reviews(n):
-            if r.get('state') in ('APPROVED', 'CHANGES_REQUESTED') and (
+            if r.get('state') in states and (
                 who is None or ((r.get('user') or {}).get('login') or '').lower() == who.lower()
             ):
                 self.api(

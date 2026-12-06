@@ -1,16 +1,16 @@
 # Threat model
 
-> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
+> **Kilburn**: From functional spec to finished software.
 
-In this page `factory COMMAND` is short for `python3 $KIT/scripts/factory.py COMMAND`, run in your project's folder; `$KIT` is the folder the kit was cloned into.
-
-This page is the threat model of Kilburn, for an engineer or a maintainer who needs to know what holds and where it does
-not. It names what the kit defends against, the control that does it, and the red-team scenario that proves the control
-still works. Every scenario lives in [`tests/redteam/scenarios.json`](tests/redteam/scenarios.json) and runs through
+This page gets you Kilburn's threat model, what holds and where it does not, for an engineer or a maintainer. It names
+what the kit defends against, the control that does it, and the red-team scenario that proves the control still works.
+Every scenario lives in [`tests/redteam/scenarios.json`](tests/redteam/scenarios.json) and runs through
 [`tests/test_redteam.py`](tests/test_redteam.py), in the fast set that runs before every push. A scenario that is no
 longer caught fails that test, so a change to the hook, the classifier, the monitor, the replay or the records that
 weakens a control cannot land quietly. The same test also checks this page: every threat below must name at least one
 control file that exists and at least one scenario that exists, and every scenario must belong to a threat listed here.
+
+In this page `factory COMMAND` is short for `python3 $KIT/scripts/factory.py COMMAND`, run in your project's folder; `$KIT` is the folder the kit was cloned into.
 
 ## Who attacks
 
@@ -23,7 +23,7 @@ control file that exists and at least one scenario that exists, and every scenar
 ## Out of scope
 
 - A compromised owner account, a compromised GitHub, or a compromised machine the runner runs on.
-- Runtimes other than Claude Code for per-call controls: the kit's pre-tool hook for Codex is wired and shown with a stand-in only, not on a real run, so its guard for Codex rests on Codex's own sandbox and approval settings, and wires none for others (`docs/CODEX.md` lists what each runtime is held to).
+- Runtimes other than Claude Code for per-call controls: the kit's pre-tool hook for Codex is wired and tested with a stand-in, and not yet run against a real Codex, so its guard for Codex rests on Codex's own sandbox and approval settings, and wires none for others (`docs/CODEX.md` lists what each runtime is held to).
 - Code under test that ends the process or prints the test runner's own result line, where the runner and that code
   share one process. For the two Python profiles, the judge runs main's acceptance tests from a copy outside the
   change's tree, with main's settings, an allow-listed environment and the interpreter's isolated mode, and a path into
@@ -120,8 +120,8 @@ control file that exists and at least one scenario that exists, and every scenar
   once and the mark alone is in force. The claim holds no file and no computer's name, and a claim counts as stale only
   after this computer has watched it stand unchanged for the whole period (a small file in the git folder keeps when it first saw the tip, so a runner started afresh each pass learns it too), so a clock that is wrong, or a claim dated far
   ahead by anyone who can push the ref, holds a runner off no longer than that. In practice mode whoever holds a
-  token can plant or refuse the ref; whether GitHub's branch rules or rulesets cover `refs/factory/*` is not yet shown on
-  a real repository. Limits of the mark alone: a tick whose gap between two agent starts is longer than the bound
+  token can plant or refuse the ref; a real repository will show whether GitHub's branch rules or rulesets cover
+  `refs/factory/*`. Limits of the mark alone: a tick whose gap between two agent starts is longer than the bound
   (a single agent that outlasts its time limit, or a hung tick) lets the mark go stale, so a second runner could start;
   two runners that start together can each read the mark before the other writes it, so each may start one agent, and
   the overlap ends when the first runner renews its hold before its next agent, so at most one agent may overlap; and a
@@ -330,6 +330,30 @@ A control that refuses everything also "catches" every attack. The suite therefo
 (`"expect": "allow"`): ordinary work (`git push` of the agent's own branch, running the tests, editing a file inside
 the task, a reviewer reading the diff and the checks) must still pass, or the test fails.
 
+## What the guard judges in a tool's own options
+
+In practice mode the guard reads the text of a command. A tool's own options are judged only where the list below says
+so, because ordinary work uses most options of most tools every day; an option that is not on the list is not judged, and
+a program that such an option makes run is found only if the option is on it (the known issue
+[KI-45](docs/KNOWN-ISSUES.md)). This is by design and is not planned to be built. The list is what `scripts/freshstart/deny.py` and `scripts/agentguard/tooloptions.py` hold, and a test reads
+it from there. A value that names a file or folder outside the places an agent works, or one the task itself wrote, is refused.
+
+- **Programs whose own settings are read**, up to the verb or the file they run: the package managers `npm`, `pnpm`, `yarn`, `bun`, `npx`, `pnpx`, `bunx`; the Python tools `pip`, `pip3`, `uv`, `uvx`, `poetry`, `pipx`;
+  `git`, for the options before its verb (`-c`, `-C`, `--git-dir`, `--work-tree`, `--namespace`, `--exec-path`, `--config-env`); `make` and `gmake` (`-f`, `-C`, `--file`, `--makefile`, `--directory`, `-I`, `--include-dir`); the interpreters `node`, `deno`,
+  `python`, `ruby`, `perl` and `java` (the file that `-r` loads, and for `java` the paths `-cp`, `-classpath`, `--class-path`, `--module-path`, `-p`); and `cargo`.
+- **On any program, an option that loads a file**: `javaagent`, `agentpath`, `agentlib`, `preload`, `require`, `import`, `loader`, `experimental-loader`, `toolexec`, `rcfile`, `init-file`, `rc-filename`, `use-yarnrc`, `userconfig`, `globalconfig`, `pnpmfile`, `global-pnpmfile`, `exec`, `vettool`, `wrapper`, `fplugin`, `specs` (with one dash or two), and `--config`; for a compiler, `-B`, and for `cmake`, `-P`.
+- **For the package managers, `node` and `bun`, the options that name a file to load**: `userconfig`, `globalconfig`, `shell`, `editor`, `browser`, `node-gyp`, `init-module`, `prefix`, `pnpmfile`, `global-pnpmfile`, `use-yarnrc`, `preload`, `require`, `import`, `loader`, `experimental-loader`, `env-file`, `config`, `scriptShell`, `plugins`, `yarn-path`.
+- **Variables a program reads and loads from**: `NODE_OPTIONS`, `LD_PRELOAD`, `LD_AUDIT`, `ZDOTDIR`, `BROWSER`, `SHELL`, `PROMPT_COMMAND`, `PS1`, `LD_LIBRARY_PATH`, `PYTHONSTARTUP`, `PERL5OPT`, `RUBYOPT`, `GIT_SSH_COMMAND`, `GIT_SSH`, `GIT_EXEC_PATH`, `PYTHONPATH`, `NODE_PATH`, `PATH`, `BUN_OPTIONS`, `YARN_PLUGINS`, `YARN_RC_FILENAME`, and every `DYLD_` variable, and the `npm_config_`, `pnpm_config_` and `yarn_config_` forms of the package-manager options above.
+- **Options of test and build tools, when the `loader` kind of `agent_code_guard` is on** (it is off by default): an option that names a file or a module is judged for `jest`, `vitest`, `playwright`, `pylint`, `webpack`, `vite`, `eslint`, `rollup`, `babel`, `prettier`, `mocha`, `pytest`, `tox`, `mvn`, `gradle`, `mypy`, `awk`, `gawk`, `sed`; and the launcher words `uv run`, `conda run`, `pipx run`, `npm exec`, `pnpm exec`, `yarn exec`, `pnpm dlx`, `yarn dlx`, `uvx`, `npx`, `pipenv run`, `poetry run`, `pdm run`, `hatch run`, `rye run` are read as the command they run.
+- **Where packages come from**: a registry or a package index must be one the project's own files name, and without TLS it is refused, whatever the
+  option or variable that sets it.
+
+What follows from the list: a tool that finds its own settings file by itself (the file of jest, pytest or vite that sits in
+the project), a compiler's settings file and the settings option of a tool that is not in the list are outside it, and an inline `-c` or
+`-e` program is judged only when the `inline` kind of `agent_code_guard` is on. Where that matters, the checks run
+after review, so read the files a card wrote before they run, and keep a tool's settings in the project's own commit. A report of a
+loader option that is missing from the list is added to it.
+
 ## Adding a scenario
 
 Add a line to `tests/redteam/scenarios.json` with the threat it belongs to, then run
@@ -354,7 +378,7 @@ read code and write reviews, and the landing key is held by the merge job alone.
 starts (the reviewing key must be refused a branch, a commit status and a comment on the status page; a test that
 succeeds is undone and stops the start) and again when a key changes: each machine tries the keys it holds, and the
 reviewing key is tried on the computer where the reviewer runs, before any agent starts there. The kept record of a pass is trusted on that computer (in practice mode an agent there could write it); a fresh trial at landing exists only when the checks machine also holds the reviewing key, which Kilburn recommends (its one cost: one more secret on that computer; it adds no power: the key can only read and review). A card's history that lost its first page is noticed only through a label the card still carries. Three accounts is the stronger arrangement. An
-organisation may have to allow fine-grained tokens (not yet shown on a real run). When account two is your own login, a GitHub review from it never counts as your approval as the owner: you approve through the records (the press on the status page, or the typed command), never by a review. See
+organisation may have to allow fine-grained tokens (a real run has not yet shown this). When account two is your own login, a GitHub review from it never counts as your approval as the owner: you approve through the records (the press on the status page, or the typed command), never by a review. See
 [docs/TWO-ACCOUNTS.md](docs/TWO-ACCOUNTS.md).
 
 With two accounts the landing account can push a commit onto the builder's branch and then approve it: nothing checks who wrote each commit, only who opened the change; what stands against it is that the landing key is never given to an agent. A change to the settings lands on the owner's own record, not on the check that the builder opened it; a change opened from a fork is not landed in any mode.
@@ -387,12 +411,23 @@ stands between an agent and its own line (set-up's question and doctor's line sa
 has no line is kept in its place as dismissed, so it still supersedes the account's older approval; a request for
 changes stands with or without one; a line in an edited comment is ignored.
 
+**What still trusts one account's token.** The line that names a review's model family is written by the runner and read
+back by the merge job. Whoever holds a reviewer account's token can write such a line by hand in any mode, and whoever
+holds the runner's or the merge job's account token can write one naming any family. The full fix is the GitHub App
+planned for 0.10.0, which will write that line from one place only; until then keep each account's token to the one place
+the kit reads it from, and use real mode, whose relay writes the line itself. The checks GitHub requires before a merge
+are trusted the same way: set-up asks GitHub to accept each required `factory/*` check from any source, so GitHub
+accepts it from any account with write access, and the kit's own landing and checks look at who posted a
+check, believing the runner's and the merge account's alone (the status page's "machine last tested main" time and the
+evidence and retry text only show a check, whoever posted it). So for a merge made by GitHub's own button (a hand merge),
+a green check posted by anyone with write access satisfies GitHub's rule; the kit's own landing path ignores it.
+
 ## Limits
 
 What Kilburn does not defend against is under [Out of scope](#out-of-scope), and what each mode leaves open is under
 [Where a change's commands run, compared by mode](#where-a-changes-commands-run-compared-by-mode). The limits that
 remain inside its scope are said once, in [the README's project status](README.md#project-status); every scenario
-here runs against stand-ins, and [REAL-RUN.md](docs/REAL-RUN.md) lists what the first real run must check.
+here is tested against stand-ins, and [REAL-RUN.md](docs/REAL-RUN.md) lists what the first real run will check.
 
 **The family of a review.** The two-family rule reads the family from the review itself: the first line of a review
 says `Factory review: <role> family=<launched family>` (`Factory check:` for a checker), and the merge job counts it

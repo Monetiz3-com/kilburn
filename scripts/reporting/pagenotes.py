@@ -7,8 +7,16 @@ from datetime import datetime, timezone
 
 from chatstart import precheck
 
-from sfk import fullrun, gateprofile, runner, words
+from sfk import fullrun, gateprofile, runner, use, words
 from sfk.common import made_by, makers, now
+
+
+def deadline_said(minutes):
+    """How long a wait may last, in the plainest unit: whole hours, else minutes (never "0 hours")."""
+    hours = minutes // 60
+    if minutes % 60 or not hours:
+        return '%d minute%s' % (minutes, '' if minutes == 1 else 's')
+    return '%d hour%s' % (hours, '' if hours == 1 else 's')
 
 
 def side_wait_notes(gh, cfg):
@@ -37,13 +45,25 @@ def side_wait_notes(gh, cfg):
                 )
             )
         elif w['why'] == 'usage limit':
+            since = ' since %s' % runner.local_clock(w['since']) if w.get('since') else ''
+            reset = (
+                'the tool said when its limit resets'
+                if w.get('told')
+                else 'the tool gave no time, so the factory asks again every %d minutes' % cfg['wait_retry_minutes']
+            )
             out.append(
                 words.say(
-                    '%s has used up its usage limit' % who,
-                    'There is nothing to do: the factory tries again at %s' % runner.local_clock(w['until']),
-                    'Wait, or raise the limit with the AI provider if this keeps happening',
+                    '%s has used up its usage limit%s' % (who, since),
+                    'There is nothing to do: the factory tries again at %s (%s)'
+                    % (runner.local_clock(w['until']), reset),
+                    'Wait, or raise the limit with the AI provider if this keeps happening; a card that has waited %s '
+                    'is handed to you' % deadline_said(cfg['wait_deadline_minutes']),
                 )
             )
+    out += [
+        words.say(x, 'A day limit in tokens counts nothing for it', 'Use a limit in minutes for it')
+        for x in use.blind(gh, cfg, me)
+    ]
     return out
 
 

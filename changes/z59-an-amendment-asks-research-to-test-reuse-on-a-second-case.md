@@ -1,0 +1,1 @@
+A proposed amendment to the research design asks that any reuse a research step claims is shown on a second, independent case before it counts, and a test pins its sentence and the second-case requirement.

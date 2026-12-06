@@ -50,6 +50,8 @@ FUNCTIONAL = """# Closing a day
 """
 REQUIREMENT = (
     '# Requirement\n\nAn auditor can reopen a closed day.\n\n'
+    '## Goal contract\n- Prohibited outcome: a day reopened after seven days\n- Environment: the ledger service\n'
+    '- Final observer: the auditor\n- Deciding observation: the auditor sees the day open within seven days only\n\n'
     '## Decisions made\n- Seven days.\n\n## Open questions\nNone.\n'
 )
 SETTLEMENT = 'src/main/scala/ledger/Settlement.scala'

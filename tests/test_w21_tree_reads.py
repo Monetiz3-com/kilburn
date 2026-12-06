@@ -12,9 +12,9 @@ import _paths  # noqa: F401  (puts scripts/ on the import path)
 SOURCE = Path(__file__).resolve().parent.parent / 'scripts' / 'sfk' / 'mergejob.py'
 # the judge's interpreter's folder, a list of names a test file may call, and the hidden checks' folder
 NOT_THE_TREE = (
-    "return [(f.name, f.stat().st_size, f.name.endswith('.pth') and f.read_text(errors='replace')) for f in here]",
+    "(f.name, f.stat().st_size, f.name.endswith('.pth') and f.read_text(errors='replace', encoding='utf-8'))",
     "READERS |= {'open', 'read_text', 'read_bytes', 'find_spec'}",  # names a test file may call, not a call
-    "line = (folder / (name + '.line')).read_text(errors='replace').strip().splitlines()[0][:200]",
+    ".read_text(errors='replace', encoding='utf-8')",  # the line file of a probe, a chain of calls
 )
 
 

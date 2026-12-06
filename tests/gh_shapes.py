@@ -100,11 +100,13 @@ def pull(pr, full, repo='acme/widgets'):
     head.setdefault(
         'repo', {'full_name': repo, 'fork': False}
     )  # null when the fork was deleted: UNSURE for a closed PR
+    none = out.get('base') == {}  # an empty base given is GitHub saying none (a test makes it: the answer was lost)
     base = out.setdefault('base', {})
-    base.setdefault('ref', 'main')
-    base.setdefault('sha', '1' * 40)
-    base.setdefault('label', 'acme:' + base['ref'])
-    base.setdefault('repo', {'full_name': repo, 'fork': False})
+    if not none:
+        base.setdefault('ref', 'main')
+        base.setdefault('sha', '1' * 40)
+        base.setdefault('label', 'acme:' + base['ref'])
+        base.setdefault('repo', {'full_name': repo, 'fork': False})
     if full:
         out['merged'] = merged
         out.setdefault('merged_by', None)

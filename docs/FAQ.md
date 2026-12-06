@@ -1,24 +1,23 @@
 # Questions people ask
 
-> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
+> **Kilburn**: From functional spec to finished software.
+
+This page gets you short answers to the first questions people ask, so that you can decide whether to try Kilburn.
 
 In this page `factory COMMAND` is short for `python3 $KIT/scripts/factory.py COMMAND`, run in your project's folder; `$KIT` is the folder the kit was cloned into.
-
-This page helps you decide whether to try Kilburn, with short answers to the first questions people ask.
 
 > **What this page gets you:** short answers, each with a link to where the full answer is.
 > **Who it is for:** a careful engineer, or an owner who does not write code, deciding whether to try the kit.
 > **What you need first:** nothing; a few minutes to read.
 
 Short answers to the questions a careful engineer and a non-technical owner ask first. Each links to where the full
-answer is. The short version of the most important answer: the kit has not had a real run yet, so do not use it on a
-real project.
+answer is. The short version: Kilburn is in beta and has not yet run on a real project, so start on a practice one.
 
 ## Is it ready to use?
 
-No, not on a real project. Every step is tested against an in-memory GitHub, real `git` and scripted stand-ins for
-the model tools, but nothing has met real model tools or a real GitHub yet. The first real run is one trivial task on
-a practice repository ([FIRST_HOUR.md](FIRST_HOUR.md)). A page of its own lists
+Kilburn is in beta, ready to try on a practice project. Every step is tested against an in-memory GitHub, real `git` and
+scripted stand-ins for the model tools; the first run with real model tools and a real GitHub is next, and it is two tiny waves,
+one trivial task each, on a practice repository ([FIRST_HOUR.md](FIRST_HOUR.md)). A page of its own lists
 [what only that run can show](REAL-RUN.md).
 
 ## What does it do, in one paragraph?
@@ -31,17 +30,17 @@ on a status page; the script lands it, stages it and, on your word, releases it.
 
 ## Is it safe?
 
-Not yet shown on a real project, so start on a practice one. The kit refuses an agent's push to `main`, merge or
+Start on a practice project; the kit has not yet run on a real one. It refuses an agent's push to `main`, merge or
 approval, and every decision reads GitHub, not what an agent says ([FAULTS.md](FAULTS.md)). But in practice mode an agent that sets
 out to read a sign-in on your computer, or to approve its own work, can get past the guard (a check Claude Code runs
-before each command its agent runs); only real mode's container stops that, and the container has not met a real
-container tool. [THREAT_MODEL.md](../THREAT_MODEL.md) says what is defended and what is out of scope.
+before each command its agent runs); only real mode's container is built to stop that, and it has been tested with scripted
+tools and has not yet been run against a real container tool. [THREAT_MODEL.md](../THREAT_MODEL.md) says what is defended and what is out of scope.
 
 ## What is practice mode, and what is real mode?
 
 Practice mode is the default. Agents run as you, on your computer, and a guard on each tool call stops the common
 mistakes (a push to `main`, a merge, a plain read of a sign-in). It does not stop an agent determined to get round it,
-so use it only on a practice repository with tokens you delete afterwards. The pre-push secret scan is a local hook an agent's own `git` can skip; GitHub's push protection is the stop that does not. Real mode runs each agent in one of two
+so use it on a practice repository, with tokens you delete afterwards. The pre-push secret scan is a local hook an agent's own `git` can skip; GitHub's push protection is the stop that does not. Real mode runs each agent in one of two
 places: in a container that holds no sign-in and no approval folder (where your approval records are kept) (the default,
 which refuses to start an agent outside it), or, by your recorded choice (`factory choose where this-computer`, approved
 on the page), on this computer with the reach of your account. The table in [what you need](../README.md#what-you-need)
@@ -139,15 +138,11 @@ team, the page offers "Start again" ([FIRST_HOUR.md](FIRST_HOUR.md)).
 
 ## What does a finished set-up write?
 
-Set-up writes only on your yes. `factory fresh uninstall` lists the same things with the undo of each ([COMMANDS.md](COMMANDS.md)). It writes `.factory/config.json`; the card template in `.github/ISSUE_TEMPLATE`; `docs/plan` and `docs/program`; `.factory/lessons.md`; the note for tomorrow in `.factory/work/handover`, and `.factory/work`; the rules you said yes to, in `.factory/packs/project`; your private names, in `.factory/local-leak-terms.txt`; lines in your `.gitignore`; `.factory/kit` and `.factory/state`; skills folders named `factory-flow-`; `.git/info/exclude`, `.git/kit-setup-digest` and `.git/kit-made.json`; a records folder beside the project; your key to approve and the address of the project you confirmed; the `.factory` folder itself; and, on GitHub (GitHub was not looked at without a token), the pinned page issue, the labels, the open cards and the task branches, the protection of `main` and two refs the kit keeps. Where the kit kept no record, the list shows where to look and gives no delete command: it is not a full undo. It leaves your code, tests, build files, workflows and README text alone.
+Set-up writes only on your yes. `factory fresh uninstall` lists the same things with the undo of each ([COMMANDS.md](COMMANDS.md)). It writes `.factory/config.json`; the card template in `.github/ISSUE_TEMPLATE`; `docs/plan` and `docs/program`; `.factory/lessons.md`; the note for tomorrow in `.factory/work/handover`, and `.factory/work`; the rules you said yes to, in `.factory/packs/project`; your private names, in `.factory/local-leak-terms.txt`; lines in your `.gitignore`; `.factory/kit` and `.factory/state`; skills folders named `factory-flow-`; `.git/info/exclude`, `.git/kit-setup-digest` and `.git/kit-made.json`; a records folder beside the project; your key to approve and the address of the project you confirmed; the `.factory` folder itself; and, on GitHub (GitHub was not looked at without a token), the pinned page issue, the labels, the open cards and the task branches, the protection of `main` and two refs the kit keeps. Where the kit kept no record, the list shows where to look and gives no delete command: the list is not a full undo. It leaves your code, tests, build files, workflows and README text alone.
 
 ## How do I remove it?
 
-There is no command that removes everything. `factory fresh uninstall` lists what the kit made in the project and the home folders, with the exact undo of each, and removes nothing unless you ask, one item at a time. What on GitHub may be yours or the kit's, because the kit kept no record of making it, is listed under a heading of its own with where to look and no delete command: the list is not a full undo. To go back by hand, delete the skill folders whose names start with `factory-flow-`: for Codex in
-`~/.codex/skills`, and for Claude Code in the project's `.claude/skills` (or `~/.claude/skills` on a project that has
-its own instruction file). A folder in your home serves every project on the computer. Then delete the settings under
-`.factory/`, the map between the kit's markers in `CLAUDE.md` and `AGENTS.md`, and the agent accounts' tokens
-([FIRST_HOUR.md](FIRST_HOUR.md)).
+`factory fresh uninstall --undo all` removes everything the kit can show it made in the project and the home folders: it prints the list first, asks you to type `all` once, and checks each item again as it goes. `factory fresh uninstall` alone lists what the kit made with the exact undo of each, and removes nothing; `--undo NUMBER:TOKEN` removes one item. What on GitHub may be yours or the kit's is listed with where to look and no delete command: the kit never runs those. To go back by hand, delete the skill folders whose names start with `factory-flow-` (for Codex in `~/.codex/skills`; for Claude Code in the project's `.claude/skills`, or `~/.claude/skills` on a project with its own instruction file; a folder in your home serves every project on the computer), then the settings under `.factory/`, the map between the kit's markers in `CLAUDE.md` and `AGENTS.md`, and the agent accounts' tokens ([FIRST_HOUR.md](FIRST_HOUR.md)).
 
 ## What does it not do?
 
@@ -166,7 +161,7 @@ table is written from tests that pass ([FLOW.md](FLOW.md)). Red-team scenarios h
 rounds. The go-ahead needs two clean rounds in a row, and a go-ahead round is clean when it finds nothing serious and
 nothing medium; low-risk findings are kept in the ledger and fixed later (the owner's decision of 27 November 2026).
 None has counted towards the go-ahead yet ([the ledger](program/BUILD-LEDGER.md#go-ahead-rounds)). All of this was done
-by one family of models, and none of it is a real run.
+by one family of models; the first real run, on a practice repository, is next.
 
 ## Why two model families?
 
@@ -198,7 +193,7 @@ what waits and where the page is ([FAULTS.md, fault 14](FAULTS.md#14-a-status-pa
 
 ## How does it compare with other tools?
 
-Others are mature, widely used and more flexible; this kit is unproven. It is ahead on a few rules held by code (tests
+Others are mature, widely used and more flexible; this kit is new, in beta. It is ahead on a few rules held by code (tests
 first and judged apart, a second family on risky work, approval tied to one version, staged and reversible releases)
 and behind on real-world use, model choice, hosts and benchmarks. [COMPARISON.md](COMPARISON.md) has the sources and
 when to use something else.

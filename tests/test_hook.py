@@ -166,6 +166,7 @@ BLOCKED = [
     (bash('echo x > "$UNSET_SOMEWHERE/a"'), 'unknown-target'),
     (bash('echo "unclosed'), 'unparsable'),
     ({'tool_name': 'Write', 'tool_input': {}}, 'malformed'),
+    ({'tool_name': 'PowerShell', 'tool_input': {'command': 'Get-ChildItem'}}, 'shell-tool'),
 ]
 
 ALLOWED = [

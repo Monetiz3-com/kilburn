@@ -18,6 +18,7 @@ from pathlib import Path
 
 import secretshapes
 from chatstart import namefold
+from hostos import safeopen, textio
 
 from .common import GENERATED_DIRS, FactoryError, generated_or_copied, identities, load_config, run, safe_git
 
@@ -145,7 +146,7 @@ def gitleaks(path):
         if r.returncode != 0 or not rep.exists():
             raise FactoryError('gitleaks failed on %s: %s' % (path, (r.stderr or r.stdout).strip()[:200]))
         try:
-            rows = json.loads(rep.read_text() or '[]') or []
+            rows = json.loads(rep.read_text(encoding='utf-8') or '[]') or []
         except ValueError:
             raise FactoryError('gitleaks wrote an unreadable report') from None
     out = {}
@@ -169,7 +170,7 @@ def scan_text(text, names, eng):
     elif eng == 'gitleaks':
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / 'text'
-            f.write_text(text)
+            textio.write_text(f, text)
             hits += [('secret', rule) for rules in gitleaks(f).values() for rule in rules]
     return hits
 
@@ -220,7 +221,7 @@ def pieces(path, skip_binary=False, binary=None):
     """The text of a file a megabyte at a time, each beginning with the end of the one before; none for a binary file
     when `skip_binary` (only a whole-tree scan skips: a file named to a guard is always read), which is added to
     `binary`. A file that starts with a UTF-16 mark is text, and is read as such."""
-    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NONBLOCK), 'rb') as f:  # opening a pipe must not wait for a writer
+    with os.fdopen(safeopen.open_file(path, follow=True), 'rb') as f:  # opening a pipe must not wait for a writer
         if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):  # the one opened, not one that took its place
             raise OSError('not a regular file (a pipe, a device or a socket): not read')
         block, tail, enc = f.read(1 << 20), b'', 'utf-8'
@@ -245,7 +246,7 @@ def scan_paths(paths, root='.', names=None, progress=None, resume=False, tree=Fa
     state = Path(root) / '.factory' / 'scan-state.json'
     key = [str(p) for p in paths]
     try:
-        old = json.loads(state.read_text()) if resume else {}
+        old = json.loads(state.read_text(encoding='utf-8')) if resume else {}
     except (OSError, ValueError):
         old = {}
     if old.get('paths') == key:
@@ -276,8 +277,8 @@ def scan_paths(paths, root='.', names=None, progress=None, resume=False, tree=Fa
         state.parent.mkdir(exist_ok=True)
         kept = {k: [[kind, len(v)] for kind, v in hits] for k, hits in found.items()}
         last_file = str(todo[done - 1][0]) if done else ''
-        state.write_text(
-            json.dumps({'paths': key, 'last': last_file, 'found': kept, 'unread': unread, 'binary': binary})
+        textio.write_text(
+            state, json.dumps({'paths': key, 'last': last_file, 'found': kept, 'unread': unread, 'binary': binary})
         )
 
     last = time.monotonic()

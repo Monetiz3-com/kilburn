@@ -15,6 +15,7 @@ import _paths  # noqa: F401  (puts scripts/ on the import path)
 
 from test_wizard import NINE, NineQuestions
 
+from fake import REQ_MIN
 from helpers import repo_with_origin, trusted
 from sfk.common import config_problems, load_config
 
@@ -234,7 +235,7 @@ class AD5PointerLinesOnlyWhereTheOwnerNamesThem(unittest.TestCase):
         from sfk import plan
 
         self.t.project(project='existing', page_issue=7, **cfg)
-        write(self.t.root, {'docs/plan/requirement.md': '# Requirement\n'})
+        write(self.t.root, {'docs/plan/requirement.md': REQ_MIN})
         lines = []
         plan.open_change(self.t.root, self.t.cfg, self.t.gh, 'plan', out=lines.append)
         sh('git', '-C', str(self.t.root), 'fetch', '-q', 'origin')

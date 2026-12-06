@@ -10,6 +10,18 @@ from firstday_steps import ANSWERS, ONE_FAMILY, TYPED_PRACTICE
 OWNER = {'tty': True}  # the owner's own commands are typed at a terminal
 
 
+def fill_contract(req):
+    """The owner's answers for the goal contract the template asks for (a project with no landed build)."""
+    for want, say in (
+        ('<what must never happen>', 'a count that is wrong'),
+        ('<where it runs, in a phrase>', 'a laptop'),
+        ('<who or what judges the result>', 'the owner'),
+        ('<what the final observer sees that decides pass or fail>', 'the count printed on the screen'),
+    ):
+        req = req.replace(want, say)
+    return req
+
+
 def tiny_plan(d):
     """What the owner and the chat write into the plan files: one requirement and one task, no placeholder left."""
     prd = (d.project / 'docs/program/PRD.md').read_text()
@@ -38,7 +50,7 @@ def tiny_plan(d):
     wave = {'wave': 1, 'requirements': ['R-1'], 'tasks': [task]}
     (d.project / 'docs/plan/wave-1.json').write_text(json.dumps(wave, indent=2) + '\n')
     req = (d.project / 'docs/plan/requirement.md').read_text()
-    req = req.replace("<write the requirement in the owner's own words>", 'Counting None gives 0.')
+    req = fill_contract(req.replace("<write the requirement in the owner's own words>", 'Counting None gives 0.'))
     req = req.replace('- <name each decision and who made it>', '- None.')
     req = re.sub(r'- TBD: <[^>\n]*>', '- None.', req)
     (d.project / 'docs/plan/requirement.md').write_text(req)
@@ -179,7 +191,9 @@ def shop_plan(d, area='root'):
     prd = re.sub(r'(## Later\n\n)[^\n]*\n', lambda m: m.group(1) + later + '\n', prd)
     (d.project / 'docs/program/PRD.md').write_text(prd)
     req = (d.project / 'docs/plan/requirement.md').read_text()
-    req = req.replace("<write the requirement in the owner's own words>", 'The shop must let an owner cancel an order.')
+    req = fill_contract(
+        req.replace("<write the requirement in the owner's own words>", 'The shop must let an owner cancel an order.')
+    )
     req = req.replace('- <name each decision and who made it>', '- None.')
     req = re.sub(r'- TBD: <[^>\n]*>', '- None.', req)
     (d.project / 'docs/plan/requirement.md').write_text(req)

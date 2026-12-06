@@ -79,12 +79,13 @@ def _blocked(c, root, bad, typed):
 
 
 @signscan.once
-def choices(cfg, root, bad=None, setup=False):
+def choices(cfg, root, bad=None, setup=False, typed_first=False):
     """The smallest sets of changes after which nothing stops, as tuples of keys: box (a container), typed (the owner's
     record), or claude or codex (that one tool builds and reviews, with one family allowed: set-up asks for the same
     model on both sides, and only then whether one family may do both). Each set is found by asking the core and the
     settings check again, so it is named only if it works. [] when none does. In set-up no container is named: it
-    does not write the settings of one, so a set-up that chose real work would stop on that."""
+    does not write the settings of one, so a set-up that chose real work would stop on that. With `typed_first` the
+    owner's typed record alone comes before the others (a practice project that shows no sign of a deploy)."""
     base, bad = stops(cfg, root), config_problems(cfg, root) if bad is None else bad
     if not base and not _blocked(cfg, root, bad, False):
         return []
@@ -117,7 +118,13 @@ def choices(cfg, root, bad=None, setup=False):
     mine = cfg.get('chat_family')  # of two ways that differ only in the tool, the chat's own tool is the first
     return sorted(
         found,
-        key=lambda n: ('typed' in n, len(n), [k != mine for k in n if k in family.NAMES], [ORDER.index(k) for k in n]),
+        key=lambda n: (
+            not (typed_first and n == ('typed',)),
+            'typed' in n,
+            len(n),
+            [k != mine for k in n if k in family.NAMES],
+            [ORDER.index(k) for k in n],
+        ),
     )
 
 
@@ -136,7 +143,8 @@ def ways(cfg, root, bad=None, setup=False, chat=False):
         chat=family.NAMES.get(cfg.get('chat_family'), ''),
         file=say.FILE_NO if chat else '',  # where the answers came from a file, the way says that file is no record
     )
-    return [say.way(names, ctx) for names in choices(cfg, root, bad, setup)]
+    first = cfg.get('mode') == 'practice' and ctx['files'] == '0' and not deploysigns.signs(root, cfg)
+    return [say.way(names, dict(ctx, first=first)) for names in choices(cfg, root, bad, setup, first)]
 
 
 def voided(cfg, root):
@@ -218,9 +226,15 @@ def ask_reach(ask, cfg, root, body):
     tools = [t for t in hookless.TOOLS if shutil.which(t)]
     seen = deploysigns.signs(root, cfg)
     signs = [x for x in seen if not x.startswith('not read')][:3]
-    found = say.found(tools, signs, deploysigns.digest(root, cfg).split(':')[1], len(signs) < len(seen))
+    files = deploysigns.digest(root, cfg).split(':')[1]
+    found = say.found(tools, signs, files, len(signs) < len(seen))
     ok = lambda v: None if str(v).strip().lower() in ('', 'no', 'yes') else say.REACH_BAD  # noqa: E731
-    sentence = say.REACH % (found, say.FILE_NO if getattr(ask, 'answers', None) is not None else '')
+    sentence = say.REACH % (
+        found,
+        say.FILE_NO if getattr(ask, 'answers', None) is not None else '',
+        # 'type no' only where nothing looks like a deploy, as for the way set first (`ways`)
+        say.PRACTICE_HINT if cfg.get('mode') == 'practice' and files == '0' and not seen else '',
+    )
     if str(ask('reach_here', sentence, '', ok)).strip().lower() == 'no':
         body['destructive_reach'] = 'no'  # the typed words are asked for, and recorded, at the owner's yes to write
         return True

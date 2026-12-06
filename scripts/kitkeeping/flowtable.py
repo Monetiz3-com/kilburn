@@ -11,6 +11,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from hostos import textio
+
 from sfk.common import FactoryError
 
 PROOF = 'docs/flow-proof.json'
@@ -21,7 +23,7 @@ BEGIN, END = '<!-- flow-table -->', '<!-- /flow-table -->'
 
 def load(root):
     try:
-        return json.loads((Path(root) / PROOF).read_text())['steps']
+        return json.loads((Path(root) / PROOF).read_text(encoding='utf-8'))['steps']
     except (OSError, ValueError, KeyError) as e:
         raise FactoryError('%s cannot be read: %s' % (PROOF, e)) from None
 
@@ -30,7 +32,7 @@ def exists(root, test_id):
     """True when `tests/<file>::<Class>::<test>` names a test method that is in that file."""
     try:
         file, cls, name = test_id.split('::')
-        tree = ast.parse((Path(root) / 'tests' / file).read_text())
+        tree = ast.parse((Path(root) / 'tests' / file).read_text(encoding='utf-8'))
     except (ValueError, OSError, SyntaxError):
         return False
     return any(
@@ -148,9 +150,9 @@ def check(root, out=print, run=False):
     found = problems(root)
     failed = run_tests(root) if run else set()
     found += ['a test the flow table names is red: %s' % t for t in sorted(failed)]
-    prd = (root / PRD).read_text()
+    prd = (root / PRD).read_text(encoding='utf-8')
     found += column_problems(root, prd, failed)
-    flow = (root / FLOW).read_text()
+    flow = (root / FLOW).read_text(encoding='utf-8')
     if flow_text(root, flow, failed) != flow:
         found.append('%s is not what the tests say (run `factory flow-table --write`)' % FLOW)
     for f in found:
@@ -169,6 +171,6 @@ def write(root, run=False):
     failed = run_tests(root) if run else set()
     for rel, fn in ((PRD, prd_text), (FLOW, flow_text)):
         p = root / rel
-        new = fn(root, p.read_text(), failed)
-        if new != p.read_text():
-            p.write_text(new)
+        new = fn(root, p.read_text(encoding='utf-8'), failed)
+        if new != p.read_text(encoding='utf-8'):
+            textio.write_text(p, new)

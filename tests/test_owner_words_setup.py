@@ -94,7 +94,15 @@ class DoctorSaysItInWords(unittest.TestCase):
         out = []
         setup.mode_lines(dict(copy.deepcopy(CFG), mode='practice'), out.append)
         self.assertEqual(len(out), 1)
-        self.assertLess(len(out[0]), 420, out)
+        # 440, not 420: the sentence the page holds (approvals.PRACTICE_LINE) says what is tested and what is not yet
+        # run for real, and a note longer than this stops being one short sentence an owner reads through.
+        self.assertLess(len(out[0]), 440, out)
+
+    def test_the_practice_summary_of_set_up_stays_short_enough_to_read(self):
+        from sfk import approvals
+
+        self.assertLess(len(approvals.PRACTICE_SUMMARY), 520, len(approvals.PRACTICE_SUMMARY))
+        self.assertTrue(approvals.PRACTICE_SUMMARY.startswith(approvals.PRACTICE_LINE))
 
     def test_the_oracle_refuses_the_old_wording(self):
         for text in (

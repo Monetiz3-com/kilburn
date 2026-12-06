@@ -141,6 +141,13 @@ def build_parser(description, version):
     s.add_argument(
         '--terms-from', action='append', default=[], metavar='DIR', help='also read the private names listed in DIR'
     )
+    s.add_argument(
+        '--public',
+        action='append',
+        default=[],
+        metavar='ADDRESS',
+        help="the public copy's address or raw file base: a private name is allowed inside it, and only there",
+    )
     s = sub.add_parser(
         'ceilings', help="for the kit's maintainers: the size ceilings as they must read after a release"
     )

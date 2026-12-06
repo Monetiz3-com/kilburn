@@ -13,7 +13,9 @@ TOOL_PREFIXES = (
 CI_MARKERS = (  # a variable the environment of a shared build server sets
     'CI GITHUB_ACTIONS GITHUB_RUN_ID GITLAB_CI JENKINS_URL JENKINS_HOME HUDSON_URL BUILDKITE CIRCLECI '
     'TF_BUILD TRAVIS TEAMCITY_VERSION BITBUCKET_BUILD_NUMBER CODEBUILD_BUILD_ID DRONE APPVEYOR SEMAPHORE '
-    'SYSTEM_TEAMFOUNDATIONCOLLECTIONURI CIRRUS_CI CF_BUILD_ID BUDDY WOODPECKER_CI'
+    'SYSTEM_TEAMFOUNDATIONCOLLECTIONURI CIRRUS_CI CF_BUILD_ID BUDDY WOODPECKER_CI GO_PIPELINE_NAME GO_SERVER_URL '
+    'bamboo_buildKey BITRISE_IO HARNESS_BUILD_ID JB_SPACE_EXECUTION_NUMBER GITEA_ACTIONS TASKCLUSTER_ROOT_URL '
+    'EAS_BUILD BUILD_BUILDID NETLIFY VERCEL SCREWDRIVER NEVERCODE HEROKU_TEST_RUN_ID'
 ).split()
 REMEDY = (
     'say which tool this chat is: answer the set-up question for it (or give `tool` as claude or codex in the answers '
@@ -24,6 +26,7 @@ SHARED = (
     'the kit is not for shared computers: %s is set in the environment, which usually marks a shared build server '
     '(a sign read from the environment, not a measure of who shares this computer)'
 )
+LOCAL_DEV = ' (if you are inside `netlify dev` or `vercel dev` on your own computer, run the kit from a plain shell)'
 NOT_GUARDED = (
     'This chat is not guarded and its words are not an approval: an approval is your own act, made on GitHub or by a '
     'line you type yourself.'

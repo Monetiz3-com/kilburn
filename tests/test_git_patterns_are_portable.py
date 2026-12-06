@@ -12,6 +12,7 @@ from pathlib import Path
 import _paths  # noqa: F401  (puts scripts/ on the import path)
 
 from freshstart import deploysigns, planmeaning, repo, surfacenames, timed
+from namesearch import search
 
 from sfk import setupstops
 
@@ -32,6 +33,7 @@ def patterns():
         'sfk/setupstops.py': [setupstops.ORIGIN_KEYS],
         'freshstart/planmeaning.py': list(planmeaning.GAPS.values()),
         'sfk/codemap.py': ['^Task: %s$' % surfacenames.ere('T1-a.b')],
+        'namesearch/search.py': [search.GREP],
     }
 
 

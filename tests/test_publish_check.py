@@ -67,6 +67,8 @@ def check(root, extra_args=(), no_terms=False, **extra):
     )
 
 
+ZORBLATT_ADDRESS = 'https://github.com/Zorblatt-works/tool.git'  # a made-up public copy under a private name
+ZORBLATT_RAW = 'https://raw.githubusercontent.com/Zorblatt-works/tool'
 PLACEHOLDER = '<PUBLIC-' + 'REPOSITORY-ADDRESS>'  # in pieces: this file is published too
 OTHERS = ('<PUBLIC-' + 'RAW-BASE>',)
 
@@ -138,7 +140,7 @@ class PublishCheck(unittest.TestCase):
         import json
 
         listed = json.loads((ROOT / 'scripts' / 'maintainers' / 'private_figures.json').read_text())
-        files = {item['note']: released.before_the_release(item, (ROOT / item['note']).read_text()) for item in listed}
+        files = released.notes_before_the_release(listed, lambda note: (ROOT / note).read_text())
         files['scripts/maintainers/private_figures.json'] = (
             ROOT / 'scripts/maintainers/private_figures.json'
         ).read_text()
@@ -156,6 +158,24 @@ class PublishCheck(unittest.TestCase):
         self.assertNotIn('still holds a figure', after.stdout)
         self.assertNotIn('gives a figure of a private project', after.stdout)
         self.assertEqual(after.returncode, 0, after.stdout)
+
+    def test_a_figure_a_listed_note_had_to_lose_is_refused_on_any_other_page_and_the_new_words_pass(self):
+        import json
+
+        listed = json.loads((ROOT / 'scripts' / 'maintainers' / 'private_figures.json').read_text(encoding='utf-8'))
+        item = next(x for x in listed if x['note'].startswith('changes/docs-b-stranger'))
+        old = 'The check refused about one real unit of work in fifteen.'
+        self.assertTrue(re.search(item['old'], old))
+        base = {
+            'scripts/maintainers/private_figures.json': (ROOT / 'scripts/maintainers/private_figures.json').read_text(
+                encoding='utf-8'
+            )
+        }
+        said = check(repo(dict(base, **{'docs/OTHER.md': 'Notes.\n\n' + old + '\n'}))).stdout
+        self.assertIn('The note docs/OTHER.md still holds a figure from a run on a private project', said)
+        clean = 'The check refused ' + item['new'] + '. It ran on 40 files in a public project.'
+        said = check(repo(dict(base, **{'docs/OTHER.md': clean}))).stdout
+        self.assertNotIn('docs/OTHER.md', said)  # the message the page gets above: a stale text here could never fail
 
     def test_a_change_log_with_a_build_id_or_phrase_and_a_page_with_the_old_words_are_refused_and_the_cleaned_ones_pass(
         self,
@@ -342,6 +362,37 @@ class PublishCheck(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout)
 
 
+class ThePublicAddress(unittest.TestCase):
+    """`--public`: the public copy's account may be a private name; it is allowed inside the whole address."""
+
+    def run_check(self, page, *public):
+        root = repo({'README.md': page})
+        return check(root, [x for a in public for x in ('--public', a)], FACTORY_LEAK_TERMS='Zorblatt')
+
+    def test_a_name_only_inside_the_given_address_passes_and_without_it_is_refused(self):
+        page = 'Clone %s, or read %s/<commit>/INSTALL.md.\n' % (ZORBLATT_ADDRESS, ZORBLATT_RAW)
+        self.assertIn('README.md', self.run_check(page).stdout)
+        r = self.run_check(page, ZORBLATT_ADDRESS, ZORBLATT_RAW)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('publish-check: clean', r.stdout)
+
+    def test_the_name_elsewhere_or_in_a_longer_address_is_still_refused(self):
+        for rest in (
+            'Made by Zorblatt.',
+            'Old copy: %s-old' % ZORBLATT_RAW,
+            'Fork: https://github.com/Zorblatt-x/t.git',
+        ):
+            r = self.run_check('Clone %s.\n\n%s\n' % (ZORBLATT_ADDRESS, rest), ZORBLATT_ADDRESS, ZORBLATT_RAW)
+            self.assertEqual(r.returncode, 1, rest)
+            self.assertIn('README.md', r.stdout, rest)
+
+    def test_a_name_or_any_other_text_is_not_taken_as_an_address(self):
+        for given in ('Zorblatt', 'https://github.com/Zorblatt', 'https://example.org/Zorblatt/tool', ''):
+            r = self.run_check('Made by Zorblatt.\n', given)
+            self.assertEqual(r.returncode, 1, given)
+            self.assertIn('is not the address of a public copy on GitHub', r.stdout, given)
+
+
 class PrivateNames(unittest.TestCase):
     """The owner's private names live in an untracked file of the working repository, which a snapshot does not copy:
     the check takes them from the source, and does not say clean when it had no list at all."""
@@ -417,6 +468,8 @@ class TheDocumentIsFollowedOnce(unittest.TestCase):
             PUBLISH_NAME='Publisher',
             PUBLISH_EMAIL=NOREPLY,
             FACTORY_SCAN_NO_LOCAL='1',
+            ADDRESS=ZORBLATT_ADDRESS,
+            RAW=ZORBLATT_RAW,
         )
         env.pop('FACTORY_LEAK_TERMS', None)
         done = subprocess.run(['sh', '-ec', self.steps()], env=env, capture_output=True, text=True)
@@ -431,6 +484,16 @@ class TheDocumentIsFollowedOnce(unittest.TestCase):
         r = self.follow(source)
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn('README.md', r.stdout)
+
+    def test_following_the_check_step_allows_a_private_name_inside_the_public_address_and_nowhere_else(self):
+        inside = '# Tool\n\n    git clone %s\n\nRead %s/<commit>/README.md.\n' % (ZORBLATT_ADDRESS, ZORBLATT_RAW)
+        for page, refused in ((inside, False), (inside + '\nMade by Zorblatt Industries.\n', True)):
+            source = repo({'README.md': page})
+            (source / '.factory').mkdir()
+            (source / '.factory' / 'local-leak-terms.txt').write_text('Zorblatt\n')
+            r = self.follow(source)
+            self.assertEqual(r.returncode, int(refused), r.stdout + r.stderr)
+            self.assertEqual('README.md' in r.stdout, refused, r.stdout)
 
     def test_following_the_check_step_on_a_clean_source_says_clean(self):
         source = repo({'README.md': '# Tool\n\nA small tool.\n'})

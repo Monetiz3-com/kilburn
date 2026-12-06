@@ -7,6 +7,8 @@ import hashlib
 import json
 from pathlib import Path
 
+from hostos import textio
+
 from sfk.common import run
 
 MADE = 'kit-made.json'
@@ -26,7 +28,7 @@ def made_record(root):
 def made_record_at(path):
     """The record in this file ({} when it is not there or not a record)."""
     try:
-        got = json.loads(Path(path).read_text())
+        got = json.loads(Path(path).read_text(encoding='utf-8'))
     except (OSError, ValueError):
         return {}
     return got if isinstance(got, dict) else {}
@@ -35,7 +37,13 @@ def made_record_at(path):
 def note_made(root, key, value):
     """The kit's own record that it did `key` (`protect --apply` says it set a branch's protection, and when)."""
     if root and (path := made_file(root)):
-        path.write_text(json.dumps(dict(made_record(root), **{key: value})))
+        from setupguard import guard  # at the call: a set-up's run takes this record back when it is refused
+
+        text = json.dumps(dict(made_record(root), **{key: value}))
+        if guard.NOW and guard.NOW[-1].what == 'set-up':
+            guard.write(path, text, yes=True)
+        else:
+            textio.write_text(path, text)
 
 
 def digest(data):
@@ -60,7 +68,7 @@ def written(write, root, path, text, **kw):
 
 def excluded(write, root, path, line):
     """Append `line` to the file at `path` through `write`, and record that the kit added it."""
-    write(path, (Path(path).read_text() if Path(path).exists() else '') + line + '\n')
+    write(path, (Path(path).read_text(encoding='utf-8') if Path(path).exists() else '') + line + '\n')
     note_exclude(root, [line])
 
 

@@ -548,12 +548,12 @@ class TheCache(unittest.TestCase):
     def test_a_person_who_waits_hears_it_is_working_every_ten_seconds_and_not_oftener(self):
         self.assertEqual(signscan.BEAT, 10.0)
 
-    def test_another_approvals_store_is_another_read(self):
+    def test_another_approvals_store_is_not_another_read(self):
         root = project({'deploy.sh': 'scp a b\n'})
         calls = self.greps()
         deploysigns.signs(root, {'approval_store': str(root / 'one')})
         deploysigns.signs(root, {'approval_store': str(root / 'two')})
-        self.assertEqual(self.count(calls), 2)
+        self.assertEqual(self.count(calls), 1)  # the store only says which of the kit's records are left out of it
 
     def test_a_careful_place_does_not_serve_what_was_read_before_its_fetch(self):
         root = project({'src/a.py': 'x = 1\n'})

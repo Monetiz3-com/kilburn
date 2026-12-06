@@ -71,7 +71,7 @@ class Bind(unittest.TestCase):
     def test_a_socket_is_bound_in_a_folder_whose_path_is_too_long_for_one(self):
         folder = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, str(folder), True)
-        deep = folder
+        deep = folder / ('d' * 40)  # at least one level, also when the temporary folder is already too long
         while len(str(deep / 'sock')) < 130:
             deep = deep / ('d' * 40)
         deep.mkdir(parents=True)

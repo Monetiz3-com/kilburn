@@ -35,7 +35,8 @@ class EveryKitPythonIsIsolated(unittest.TestCase):
 
     def test_the_hook_and_the_relay_client_are_among_what_this_looks_at(self):
         text = (SCRIPTS / 'sfk' / 'agents.py').read_text() + (SCRIPTS / 'sfk' / 'relay.py').read_text()
-        self.assertIn("'/bin/sh -c %s sh %s -I %s'", text)
+        self.assertIn("shell.guarded([sys.executable or 'python3', '-I', GUARDED, PRETOOL])", text)
+        self.assertIn("[sys.executable, '-I', guard]", (SCRIPTS / 'hooks' / 'guarded.py').read_text())
         self.assertIn("[sys.executable, '-I', str(CLIENT)", text)
         self.assertIn("['python3', '-I', CLIENT_IN", (SCRIPTS / 'sfk' / 'sandbox.py').read_text())
 

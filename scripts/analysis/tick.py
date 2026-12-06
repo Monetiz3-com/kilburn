@@ -4,7 +4,7 @@ pass (a model run can last as long as `agent_timeout_minutes`, and a pass must n
 day's runs and the paragraphs this landing may rewrite. A failure is said and is never the pass's: the analysis only
 orients."""
 
-from codemap import builder, query
+from codemap import MapError, builder, query
 
 from analysis import checker, model, run, store
 from sfk.common import FactoryError
@@ -56,6 +56,9 @@ def maybe(root, cfg, out=print, launch=None, gh=None):
         )
         run.keep(root, dict(run.load(root), **{'for': commit, 'kept': used + got['kept']}))
         return got
-    except (FactoryError, OSError, ValueError) as e:
+    except (FactoryError, MapError, OSError, ValueError) as e:  # MapError: no main to read yet, among others
         out('analysis not refreshed: %s' % e)
+        return None
+    except Exception as e:  # noqa: BLE001  any other fault of the analysis is said too: it only orients, never stops the runner
+        out('analysis not refreshed: %s: %s' % (type(e).__name__, e))
         return None

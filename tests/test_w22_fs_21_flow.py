@@ -163,7 +163,8 @@ class Flow(Home):
         runner, builder = FakeGitHub(), FakeGitHub()
         with self.assertRaises(FactoryError) as e:
             wizard.run(
-                self.home, ask=lambda *_: '', out=self.lines.append, env={}, prove=lambda *a: [],  # a person's blank
+                self.home, ask=lambda p='': 'no' if 'When a change' in p else '',
+                out=self.lines.append, env={}, prove=lambda *a: [],
                 gh=(runner, builder), file=True,
                 answers=dict(without_typed(NO_RELEASE), checks_on='computer', release_none='yes'),
             )  # fmt: skip
@@ -226,7 +227,7 @@ class TheMarkIsBelievedOnlyFromTheKitsOwnRecord(Home):
 
         def person(prompt=''):
             prompts.append(prompt)
-            return ''
+            return 'no' if 'When a change' in prompt else ''
 
         runner, builder = FakeGitHub(), FakeGitHub()
         runner.add_issue(7, 'page', labels=('factory-page',))

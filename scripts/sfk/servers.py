@@ -64,7 +64,7 @@ def files_in(folder):
     out = {}
     for p in sorted(folder.glob('.factory/packs/*/servers/*.json'))[:MAX_FILES]:
         if p.is_file() and not p.is_symlink() and p.stat().st_size <= MAX_BYTES:
-            out[str(p.relative_to(folder))] = p.read_text(errors='replace')
+            out[str(p.relative_to(folder))] = p.read_text(errors='replace', encoding='utf-8')
     return out
 
 
@@ -165,9 +165,19 @@ def start_one(name, r, work, secret=()):
     env = dict(clean_env(), **{str(k): str(v) for k, v in (r.get('env') or {}).items() if k not in secret})
     limit = float(r.get('limit_seconds') or DEFAULT_LIMIT)
     log = tempfile.NamedTemporaryFile('w+b', prefix='sfk-server-')  # private, and gone when closed
-    proc = adapters.spawn(
-        shell_argv(r['start']), cwd=str(work), env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT
-    )
+    try:
+        proc = adapters.spawn(
+            shell_argv(r['start']),
+            cwd=str(work),
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=log,
+            stderr=subprocess.STDOUT,
+            agent=False,  # a test server is written down like an agent but is none
+        )
+    except BaseException:  # a start that cannot even begin leaves no open log behind
+        log.close()
+        raise
     key = 'server:%s:%d' % (name, proc.pid)
 
     ended = []
@@ -246,7 +256,9 @@ def up(root, cfg, sha, names, at=None, read=None):
 def entry_failed(log, errors):
     """True when the run ended because a server of its container's entry script did not start: the script's own line
     in the tool's errors and exit 125 in the log (never an agent's words alone)."""
-    return ENTRY_FAILED in errors and Path(log).read_text(errors='replace').splitlines()[1:2] == ['exit 125']
+    return ENTRY_FAILED in errors and Path(log).read_text(errors='replace', encoding='utf-8').splitlines()[1:2] == [
+        'exit 125'
+    ]
 
 
 def agent_names(cfg, role):

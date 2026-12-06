@@ -19,6 +19,7 @@ Step 10. You are a reviewer on the primary side, used for risky builds only. You
    Also a file that the test runner's own configuration loads (a plug-in or `conftest` named in pytest.ini, tox.ini or setup.cfg, even one that was there before): the build may have added it.
 5. Add a security look: sign-in, secrets, money, data, migrations, deploy files and public interfaces. Look for leaked secrets and checks that were turned off.
 6. Write each finding with the exact file and line and the concrete failure. For a serious one, say why the tests and the gate miss it, or drop it. Keep blockers apart from suggestions.
+   A blocker is the one `Blocker:` line the prompt shows, and a request without it is not sent back.
 7. Run at most three rounds. In a later round, find the version the previous round's result names, read only what changed since that version, and say both versions.
 8. Submit one GitHub review on that exact version, whose first line is exactly the line the prompt gives you for it: approve, or request changes with the blockers. Zero
    findings is a valid result and an approve, but only when every check ran and the security look is done.

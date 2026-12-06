@@ -25,7 +25,7 @@ from adoption import adopt
 from onboarding import publish, wizard
 from test_mergejob import FEATURE
 
-from fake import CFG, FakeGitHub
+from fake import CFG, REQ_MIN, FakeGitHub
 from repo_helpers import Project, write
 from sfk import agents, github, mergejob, page, plan, runner
 from sfk.common import FactoryError, config_problems
@@ -54,7 +54,7 @@ class TheLandingWhenTheReplyIsLost(unittest.TestCase):
     def test_a_merge_that_did_not_happen_is_still_refused_with_its_reason(self):
         self.p.gh.fail('merge_pr', 'HTTP 502 Bad Gateway')  # before: nothing happened
         lines, _ = self.p.run()
-        self.assertIn('merge refused by GitHub: HTTP 502', lines[0])
+        self.assertIn('merge not confirmed: GitHub answered the merge with an error (HTTP 502', lines[0])
         self.assertEqual(self.p.gh.merges, [])
         self.assertIn('merged: Task: T1', self.p.run()[0][0])  # and the next pass lands it, once
         self.assertEqual(len(self.p.gh.merges), 1)
@@ -463,25 +463,25 @@ class OpeningWhenTheReplyIsLost(unittest.TestCase):
             'test_it_commits_the_plan_files_on_a_factory_branch_and_opens_the_pull_request_with_its_card'
         )
         o.project()
-        write(o.root, {'docs/plan/requirement.md': '# Requirement\n'})
+        write(o.root, {'docs/plan/requirement.md': REQ_MIN})
         o.gh.fail('create_pr', 'HTTP 502 Bad Gateway', after=True)
         n, number = plan.open_change(o.root, o.cfg, o.gh, 'plan', out=lambda x: None)
         self.assertEqual((n, len(o.gh.created_prs)), (1, 1))  # the one pull request is the card's own
         self.assertNotEqual(o.gh.issues_[n].get('state'), 'closed')  # and its card is not closed as an orphan
         self.assertTrue(any('factory-opened %d' % number in c['body'] for c in o.gh.comments_[n]))  # said on the card
 
-    def test_a_plan_pull_request_that_was_not_opened_still_closes_its_card_and_keeps_the_plan(self):
+    def test_a_plan_pull_request_that_may_not_have_been_opened_keeps_its_card_and_the_plan(self):
         o = test_plan_card.PlanOpen(
             'test_it_commits_the_plan_files_on_a_factory_branch_and_opens_the_pull_request_with_its_card'
         )
         o.project()
-        write(o.root, {'docs/plan/requirement.md': '# Requirement\n'})
+        write(o.root, {'docs/plan/requirement.md': REQ_MIN})
         o.gh.fail('create_pr', 'HTTP 502 Bad Gateway')  # before: nothing was made
         with self.assertRaises(FactoryError) as why:
             plan.open_change(o.root, o.cfg, o.gh, 'plan', out=lambda x: None)
-        self.assertIn('could not be opened', str(why.exception))
-        self.assertEqual(o.gh.issues_[1].get('state'), 'closed')
-        self.assertEqual((o.root / 'docs/plan/requirement.md').read_text(), '# Requirement\n')
+        self.assertIn('may or may not have been opened', str(why.exception))
+        self.assertNotEqual(o.gh.issues_[1].get('state'), 'closed')  # none found may only be behind: the card is kept
+        self.assertEqual((o.root / 'docs/plan/requirement.md').read_text(), REQ_MIN)
 
 
 class TheTransportAnswersGitHubGives(unittest.TestCase):

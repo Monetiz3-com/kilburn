@@ -449,7 +449,9 @@ class AD14ClosedByHand(unittest.TestCase):
         _, state = flow.read_state(self.r.gh.comments(1), self.r.gh.login())
         self.assertEqual(state['parked_why'], 'closed')
         self.assertEqual(flow.allowed_choices(state), ['drop', 'retry'])
-        self.assertIn('closed by hand', choicewords.choices_text(1, state, self.r.cfg))
+        said = choicewords.choices_text(1, state, self.r.cfg)
+        self.assertIn('A pull request of this card was closed', said)  # and says who, if GitHub does; never "by hand"
+        self.assertNotIn('by hand', said)
 
     def test_retry_builds_again_on_a_new_pull_request_and_does_not_park_again_on_the_old_one(self):
         from sfk import flow, runner

@@ -6,9 +6,9 @@ for each tool give the hook a limit of its own, longer than that (`TOOL_TIMEOUT`
 answers first. The timer is an alarm signal in the main thread (Linux, Mac), a watchdog thread where there is none."""
 
 import os
-import signal
 import sys
-import threading
+
+from hostos import procs
 
 DEADLINE = 20  # seconds the guard may take before it refuses
 TOOL_TIMEOUT = 30  # seconds the tool is told to wait for it: longer than the guard's own
@@ -35,11 +35,4 @@ def start(seconds=None):
         sys.stderr.flush()
         os._exit(2)
 
-    if hasattr(signal, 'setitimer') and threading.current_thread() is threading.main_thread():
-        signal.signal(signal.SIGALRM, late)
-        signal.setitimer(signal.ITIMER_REAL, seconds)
-        return lambda: signal.setitimer(signal.ITIMER_REAL, 0)
-    watch = threading.Timer(seconds, late)
-    watch.daemon = True
-    watch.start()
-    return watch.cancel
+    return procs.timer(seconds, late)

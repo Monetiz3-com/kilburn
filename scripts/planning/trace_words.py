@@ -34,6 +34,8 @@ def summary(rtexts, retired, data):
     for r in traced[: 2 - len(left[:2])]:
         t = good[r]['touches'][0]
         out.append('%s: %s: %s' % (r, leaks.safe(t['path'], 80), leaks.safe(t['quote'], 80)))
+    bare = any(not t.get('symbol') for r in traced for t in good[r]['touches'])
+    out += ['A quote with no "symbol" was not checked against the code map'] * bare
     return planmeaning.drain() + out + ['A copied line proves the file is real, not that it is the right one']
 
 

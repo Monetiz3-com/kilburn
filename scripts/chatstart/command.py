@@ -64,7 +64,7 @@ def run(a, root, cfg, ready, runner_gh, merge_gh):
     if getattr(a, 'repeated', None):
         from sfk import leaks
 
-        got = names.lines(Path(a.repeated).read_text(errors='replace'), leaks.listed_terms(root))
+        got = names.lines(Path(a.repeated).read_text(errors='replace', encoding='utf-8'), leaks.listed_terms(root))
         print('\n'.join(got))
         return 1 if got[0].startswith('REFUSED') else 0
     if getattr(a, 'template', False):

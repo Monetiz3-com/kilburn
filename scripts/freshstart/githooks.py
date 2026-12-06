@@ -44,12 +44,13 @@ def named_outside():
     where = [home / '.gitconfig', Path(os.environ.get('XDG_CONFIG_HOME') or home / '.config') / 'git' / 'config']
     for f in where + [Path('/etc/gitconfig')]:
         try:
-            text = f.read_text(errors='replace')
+            text = f.read_text(errors='replace', encoding='utf-8')
             if re.search(r'(?im)^\s*hookspath\s*=', text):
                 return True
             for inc in re.findall(r'(?im)^\s*path\s*=\s*(\S.*?)\s*$', text):  # one level of included files
                 if re.search(
-                    r'(?im)^\s*hookspath\s*=', (f.parent / Path(inc).expanduser()).read_text(errors='replace')
+                    r'(?im)^\s*hookspath\s*=',
+                    (f.parent / Path(inc).expanduser()).read_text(errors='replace', encoding='utf-8'),
                 ):
                     return True
         except OSError:

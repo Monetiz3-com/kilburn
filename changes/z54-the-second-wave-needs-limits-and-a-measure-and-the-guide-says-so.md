@@ -1,0 +1,1 @@
+The second wave's file is said to need limits and a measure, in the first-hour guide and under the real-run item that reads the measure, and the guide names the refusal the plan check prints without them; the use-line item says a run that wrote a log, and the publishing guide says a trivial task like the other pages.

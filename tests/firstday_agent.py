@@ -150,7 +150,9 @@ class CancelOrder(unittest.TestCase):
         return done.stdout.strip()
 
     def test_a_cancelled_order_says_so(self):
-        out = self.run_code('import shop; print(shop.cancel_order({"id": 7, "status": "open"})["status"])')
+        out = self.run_code(
+            'from shop import orders; print(orders.cancel_order({"id": 7, "status": "open"})["status"])'
+        )
         self.assertEqual(out, 'cancelled')
 
     def test_the_total_is_still_the_sum_of_its_lines(self):
@@ -167,7 +169,6 @@ CANCEL = """def order_total(lines):
 def cancel_order(order):
     return dict(order, status="cancelled")
 """
-INIT = 'from .orders import cancel_order, order_total\n'
 
 
 def write(files):
@@ -276,7 +277,7 @@ def spec(text):
 def build(text):
     task = find(r'task (\d+)', text, 'task id')[1]
     if shop_card(text):
-        open_pull_request(text, {'shop/orders.py': CANCEL, 'shop/__init__.py': INIT}, 'Task %s: cancel an order' % task)
+        open_pull_request(text, {'shop/orders.py': CANCEL}, 'Task %s: cancel an order' % task)
     else:
         open_pull_request(text, {'tally/count.py': COUNT}, 'Task %s: count(None) is 0' % task)
 

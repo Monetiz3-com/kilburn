@@ -23,10 +23,22 @@ CFG = merge(
             'reviewer2': 'bot-review2',
             'runner': 'runner-person',
         },
+        'readback': 'off',  # the read-back before a build has its own tests (test_0_9_2_c_readback_built)
         'owner_approval': 'risk',  # most tests are about other rules; the owner's approval has its own tests
         'mode': 'practice',  # and they are practice projects: `doctor` asks for a sandbox or this word on a real one
     },
 )
+
+
+GOAL = (  # a goal contract of a plan (the section `plan check` asks of a project with no landed build)
+    '\n## Goal contract\n- Prohibited outcome: an export that drops a row\n- Environment: a laptop, no network\n'
+    '- Final observer: the owner opens the file in a spreadsheet\n'
+    '- Deciding observation: the sheet shows every row of the report and the header\n'
+)
+REQ_MIN = '# Requirement\n' + GOAL  # the smallest requirement file that passes the goal contract
+
+
+BLOCKER = 'Blocker: R-1 app.py:1 actual: the export fails expected: the export works'  # a valid one, for a test
 
 
 class FakeGitHub:
@@ -176,6 +188,10 @@ class FakeGitHub:
                 'bot-review': 'Factory %s\n(test)' % ('review: spec_reviewer' if spec else 'check: build_checker'),
                 'bot-review2': 'Factory review: reviewer2\n(test)',
             }.get(who, '')
+            if state == 'CHANGES_REQUESTED' and body:  # a change request names its blocker, as the prompt asks
+                body += '\n' + BLOCKER
+        if state == 'CHANGES_REQUESTED' and 'app.py:1 actual' in body:  # the blocker's file is one the head changes
+            self.pushed.setdefault(pr['head']['sha'], {}).setdefault('app.py', 'x')
         self.reviews_[pr['number']].append(
             {'user': {'login': who}, 'state': state, 'commit_id': pr['head']['sha'], 'body': body}
         )
@@ -200,8 +216,21 @@ class FakeGitHub:
             if not any(s['context'] == ctx for s in self.statuses_.get(sha, [])):
                 self.post_status(sha, ctx, 'success', 'passed')
 
-    def merge(self, pr, by):
-        self.stored(pr['number']).update(state='closed', merged_at='2026-11-22T00:00:00Z', merged_by={'login': by})
+    METHOD_COMMITS = {
+        'merge': 'c' * 40,
+        'squash': 'd' * 40,
+        'rebase': 'e' * 40,
+    }  # what each method leaves as the merge commit
+
+    def merge(self, pr, by, method='merge'):
+        """A person merges `pr`: GitHub gives the pull request a merge commit (a merge commit, a squash commit or the
+        last of the rebased ones, by `method`)."""
+        self.stored(pr['number']).update(
+            state='closed',
+            merged_at='2026-11-22T00:00:00Z',
+            merged_by={'login': by},
+            merge_commit_sha=self.METHOD_COMMITS[method],
+        )
 
     def approve_pr(self, n, sha, body):
         pr = next(p for p in self.prs if p['number'] == n)
@@ -210,15 +239,15 @@ class FakeGitHub:
         )
         return pr
 
-    def dismiss_reviews(self, n, message, who=None):
+    def dismiss_reviews(self, n, message, who=None, states=('APPROVED',)):
         if who == '':
             raise FactoryError('dismiss_reviews: the account is named')
         if getattr(self, 'dismiss_fails', False):
             raise FactoryError('GitHub refused the dismissal')
         for r in self.reviews_.get(n, []):
             if who is None or who.lower() == ((r.get('user') or {}).get('login') or '').lower():
-                if r['state'] in ('COMMENTED', 'DISMISSED'):
-                    continue  # GitHub refuses these; the real method never asks for them (`TheReviewsThatCount`)
+                if r['state'] not in states:
+                    continue  # GitHub refuses COMMENTED and DISMISSED; the real method asks only for the states named
                 r['state'] = 'DISMISSED'
         self.log.append(('dismiss', n, message))
 
@@ -265,6 +294,11 @@ class FakeGitHub:
         ]
 
     def issue(self, n):
+        if n not in self.issues_:  # a pull request is an issue under its own number
+            pr = next((p for p in self.prs if p['number'] == n), None)
+            if pr is not None:
+                as_issue = {k: pr.get(k) for k in ('number', 'title', 'body', 'user', 'state')}
+                return gh_shapes.issue(dict(as_issue, title=pr.get('title') or '', labels=[]))
         return gh_shapes.issue(self.issues_[n])
 
     def issues_all(self, label):
@@ -295,8 +329,17 @@ class FakeGitHub:
     def create_label(self, name, color, description=''):
         self.labels_made = getattr(self, 'labels_made', []) + [name]
 
+    def next_number(self):
+        """The next number of GitHub's one sequence, shared by issues and pull requests: above every number made in it
+        so far, and never one a test took by hand (`add_issue(n)`, `open_pr`'s 100 + n)."""
+        made = list(self.issues_) + [c['number'] for c in self.created_prs]
+        n = max(made, default=0) + 1
+        while n in self.issues_ or any(p['number'] == n for p in self.prs):
+            n += 1
+        return n
+
     def create_issue(self, title, body, labels=()):
-        n = max(self.issues_, default=0) + 1
+        n = self.next_number()
         self.add_issue(n, body, labels=labels, title=title)
         self.page_number = n
         return {'number': n}
@@ -335,22 +378,23 @@ class FakeGitHub:
         self.pushed[branch][path] = text
 
     def create_pr(self, head, base, title, body):
-        prs = self.created_prs
-        prs.append({'number': len(prs) + 1, 'head': head, 'base': base, 'title': title, 'body': body})
+        prs, n = self.created_prs, self.next_number()
+        prs.append({'number': n, 'head': head, 'base': base, 'title': title, 'body': body})
         self.prs.append(
             {
-                'number': len(prs),
-                'head': {'ref': head, 'sha': ('%040x' % len(prs))},
+                'number': n,
+                'head': {'ref': head, 'sha': ('%040x' % n)},
                 'state': 'open',
                 'merged_at': None,
                 'merged_by': None,
                 'user': {'login': self.me},
+                'title': title,
                 'body': body,
                 'draft': False,
             }
         )
-        self.reviews_.setdefault(len(prs), [])
-        return {'number': len(prs)}
+        self.reviews_.setdefault(n, [])
+        return {'number': n}
 
     def pin_issue(self, n):
         self.pinned = getattr(self, 'pinned', []) + [n]
@@ -361,9 +405,12 @@ class FakeGitHub:
                 pr['state'] = 'closed'
         if n in self.issues_:
             self.issues_[n].update(state='closed', closed_by={'login': by or self.me})  # who closed it, as GitHub says
+        if n in self.issues_ or any(pr['number'] == n for pr in self.prs):  # and its events say who closed it
+            self.events_.setdefault(n, []).append({'event': 'closed', 'actor': {'login': by or self.me}})
 
     def reopen_issue(self, n):
         self.issues_[n]['state'] = 'open'
+        self.events_.setdefault(n, []).append({'event': 'reopened', 'actor': {'login': self.me}})
 
     def comments(self, n):
         return [gh_shapes.comment(c, n) for c in self.comments_.get(n, [])]
@@ -478,6 +525,9 @@ class FakeGitHub:
         mine, theirs = self.pushed.get(head, {}), self.pushed.get(base, {})
         return [p for p, t in mine.items() if theirs.get(p) != t] + list(getattr(self, 'removed', {}).get(head, ()))
 
+    def changed_patches(self, base, head):
+        return dict(getattr(self, 'patches', {}).get(head, {}))
+
     def statuses(self, sha):
         return [gh_shapes.status(s, i) for i, s in enumerate(self.statuses_.get(sha, []))]
 
@@ -550,6 +600,7 @@ READS = (  # what the fake answers as GitHub does; each answers something that r
     'workflow_runs',
     'protection',
     'changed_files',
+    'changed_patches',
     'git_commit',
     'compare',
 )

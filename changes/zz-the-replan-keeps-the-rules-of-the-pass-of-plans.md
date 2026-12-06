@@ -1,0 +1,1 @@
+A stale infrastructure plan is planned again only when no pause or halt stands and the lint accepts the change; a new plan that is the same as the stale one is not put again, and a line another project's formatter added to a skill copy is printed without control characters. Fixed in 0.9.3.

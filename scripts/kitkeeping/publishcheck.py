@@ -21,6 +21,27 @@ TEXT_SUFFIXES = ('.md', '.txt', '.json')  # a test that plants the sentence to l
 
 LOCAL_RECORDS = ('.factory/', '.claude/settings.' + 'local.json')  # in pieces: the scan takes it for a host
 
+# the public copy's address or raw file base, given with --public: the owner's account name may be in it
+PUBLIC_FORM = re.compile(r'https://(?:github\.com|raw\.githubusercontent\.com)/[A-Za-z0-9-]+/[A-Za-z0-9._-]+\Z')
+
+
+def allowed(found, public, scanned):
+    """`found` less the name hits that are only inside one of the `public` addresses: each address is blanked where it
+    stands whole (not as the start of a longer name) and the names are looked for again; every other hit stays."""
+    out = {}
+    for f, hits in found.items():
+        text = read_text(Path(f)) or ''
+        masked = text
+        for a in public:
+            masked = re.sub(re.escape(a) + r'(?![\w.-])', lambda m: ' ' * len(m.group(0)), masked)
+        if masked != text:
+            still = set(namefold.found(masked, scanned))
+            hits = [h for h in hits if h[0] != 'name' or h[1] in still]
+        if hits:
+            out[f] = hits
+    return out
+
+
 # a size in millions: the word "million", "3M", or a number of seven digits or more written with separators
 SIZE = re.compile(r'\bmillion\b|\b\d[\d.]*M\b|\b\d{1,3}(?:,\d{3}){2,}\b')
 
@@ -69,10 +90,22 @@ def commit_findings(root):
     return out
 
 
-def run(root, out=print, terms_from=()):
+def run(root, out=print, terms_from=(), public=()):
     """Prints what it found; returns the number of findings (0 is clean). It does not say clean without a list of
-    private names to look for."""
+    private names to look for. A private name inside one of the `public` addresses is allowed there."""
     root = Path(root)
+    for a in public:
+        if not PUBLIC_FORM.match(a):
+            out(
+                'FOUND '
+                + words.say(
+                    '%s is not the address of a public copy on GitHub' % a,
+                    'Only a whole address can be allowed, never a name on its own',
+                    'Give --public https://github.com/OWNER/REPOSITORY.git or https://raw.githubusercontent.com/OWNER/REPOSITORY',
+                )
+            )
+            out('publish-check: 1 finding(s)')
+            return 1
     for d in terms_from:
         if not leaks.listed_terms(d):
             out(
@@ -87,7 +120,8 @@ def run(root, out=print, terms_from=()):
             return 1
     names = localterms.listed(root, terms_from)
     files = tracked(root)
-    found = leaks.scan_paths([str(f) for f in files], str(root), localterms.terms(names, terms_from)) if files else {}
+    scanned = localterms.terms(names, terms_from)
+    found = allowed(leaks.scan_paths([str(f) for f in files], str(root), scanned) if files else {}, public, scanned)
     said, rest = namefold.condense(found, names)  # a word of this computer's names in many files: one sentence
     findings = localterms.file_findings(root, rest)
     findings += [
@@ -98,7 +132,7 @@ def run(root, out=print, terms_from=()):
         )
         for f in files
         if f.suffix in TEXT_SUFFIXES
-        for para in size_paragraphs(f.read_text(errors='replace'))
+        for para in size_paragraphs(f.read_text(errors='replace', encoding='utf-8'))
     ]
     for f in files:
         rel, text = f.relative_to(root).as_posix(), read_text(f)

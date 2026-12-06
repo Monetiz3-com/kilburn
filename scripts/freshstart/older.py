@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 from chatstart import endings
+from hostos import textio
 from setupguard import guard
 
 from sfk import approvals, common, setupstops
@@ -107,7 +108,7 @@ def confirm(root, store):
     key, text = approvals.key_file(store), shown(address(root))
     if not key.is_file():
         raise FactoryError(approvals.NO_KEY)
-    data = json.loads(file.read_text()) if file.is_file() else {}
+    data = json.loads(file.read_text(encoding='utf-8')) if file.is_file() else {}
     data[top] = {
         'store': str(Path(store).resolve()),
         'address': found,
@@ -115,7 +116,7 @@ def confirm(root, store):
         'mark': _seal(key, top, found, text),
     }
     file.parent.mkdir(parents=True, exist_ok=True)
-    file.write_text(json.dumps(data))
+    textio.write_text(file, json.dumps(data))
 
 
 CONFIRM = 'run set-up again and say yes at its question'
@@ -133,7 +134,7 @@ def address_problem(root):
     file, top, here = anchor(root)
     now = shown(address(root))
     try:
-        got = json.loads(file.read_text()).get(top)
+        got = json.loads(file.read_text(encoding='utf-8')).get(top)
     except (OSError, ValueError, AttributeError):
         got = None
     if got is None:
@@ -164,7 +165,7 @@ def repo_question(root, named):
             'origin is %s, and you named %s: not the same repository, so nothing was asked or written. If the address '
             'is the one you mean, %s' % (shown(address(root)), named, CONFIRM)
         )
-    return 'Your remote is %s; you named %s: is this the same repository?' % (shown(address(root)), named)
+    return 'Your remote is %s. Is this the repository you mean? (type y or n)' % shown(address(root))
 
 
 def remote_head(root):
@@ -193,7 +194,7 @@ def written_here(root, cfg):
     """True when set-up on this computer wrote this very file (the kept copy agrees): a hint for an undo that asks
     first, never a reason to believe the file."""
     try:
-        return cfg.get('kit_setup') == digest(cfg) == kept_path(root).read_text().strip()
+        return cfg.get('kit_setup') == digest(cfg) == kept_path(root).read_text(encoding='utf-8').strip()
     except OSError:
         return False
 
@@ -345,7 +346,7 @@ def beside(old, key):
         value = ' '.join(
             x if re.fullmatch(r'[\w./=:@%+,-]+', x) else repr(x) for x in value
         )  # a command, as it is typed
-    return ' (found, not used: %s)' % sayable(value)[:60]
+    return ' (found, not used: %s)' % said(value, 60)
 
 
 def holds_secret(value):
@@ -366,6 +367,17 @@ def sayable(value):
     return str(value)
 
 
+def said(value, room=200):
+    """A value of an older settings file as one clean line: as `sayable` says it, a line break or a tab a space, any
+    other control character as `\\xNN`, runs of white space one, the ends trimmed, and cut (at a word, with the number
+    of characters left out) only after all that."""
+    text = ''.join('\\x%02x' % ord(c) if ord(c) < 32 or ord(c) == 127 else c for c in ' '.join(sayable(value).split()))
+    if len(text) <= room:
+        return text
+    kept = text[:room].rsplit(' ', 1)[0] or text[:room]
+    return '%s ... (%d more characters)' % (kept, len(text) - len(kept))
+
+
 def stamp(body):
     """The file set-up writes carries its stamp (the digest of its content), so a second run reads it as its own."""
     body['kit_setup'] = digest(body)
@@ -382,7 +394,7 @@ def changes(old, body):
     """One line for each old setting that the file about to be written changes or leaves out: set-up never rewrites a
     value without saying the old one and the new one, and the write is asked."""
     lines = [
-        '  %s: found %s, now %s' % ((k, *endings.around(v, body[k] if k in body else 'the default')))
+        '  %s: found %s, now %s' % ((k, *endings.around(said(v), said(body[k]) if k in body else 'the default')))
         if not (holds_secret(v) or holds_secret(body.get(k)))
         else '  %s: changed (a value that looks like a secret is not shown)' % k
         for k, v in old.items()
@@ -554,7 +566,7 @@ def agent_stops(root):
     top = Path(root)
     for path in sorted(top.glob('.claude/settings*.json')) + [top / '.codex' / 'hooks.json']:  # all the tool's own
         try:
-            if json.loads(path.read_text()).get('hooks'):
+            if json.loads(path.read_text(encoding='utf-8')).get('hooks'):
                 found.append(path.relative_to(top).as_posix())
         except (OSError, ValueError, AttributeError):
             continue

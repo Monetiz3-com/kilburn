@@ -20,17 +20,17 @@ Step 1a. You are the primary side; the owner answers. You start from what the ow
    (the factory computes it from the code), ask in plain words which area to plan, and plan that one; documents are left as they are unless a task needs one.
 3. Ask in rounds, one area per round, a few questions each, every question with a recommended answer. Then stop the round; the next round starts from the answers written in the requirement
    file (step 4). Areas: users and their pain; evidence; journeys; in and out of scope; data and outside services; constraints (technology, legal, budget, dates); quality bars (speed,
-   security, uptime); environments; what done looks like, with a number.
-4. After each round, write the answers into `docs/plan/requirement.md` on the plan pull request (a decision under Decisions made, a question still unanswered under Open questions), so the
-   work can stop and resume from the file.
+   security, uptime); environments; what done looks like, as the goal contract of step 4.
+4. After each round, write the answers into `docs/plan/requirement.md` on the plan pull request (a decision under Decisions made, a question still unanswered under Open questions), so the work can
+   stop and resume from the file. Write the goal contract there as `## Goal contract`: Prohibited outcome, Environment, Final observer, Deciding observation (what that observer sees that decides pass
+   or fail) and a Number if any; name the real caller, the state it changes and the observer. `factory plan check` asks for it of a project with no landed build.
 5. A missing fact stays an open question, with how it will be validated. A claim with no evidence is written "Assumption:" with who made it, under Decisions made once the owner accepts it.
    Never fill a gap with a guess. `factory plan check` refuses a plan with any open question or unfinished marker, so each is answered or accepted before the plan is approved.
 6. Keep an outside-dependency list: money, accounts, keys, approvals, anything only the owner can do. Each has one owner, a date, what is blocked, and the condition that releases the hold.
 7. Keep asking. There is no fixed number of rounds. Follow up anything vague, contradictory, or with no number for done.
-8. Before `factory plan open`, run `factory precheck --repeated FILE` on each plan file and show the owner every word
-   and link in it that looks like a name; nothing is posted until the owner says yes with `names
-   --yes DIGEST`, and a name on the private list is refused. This is a list of words that look like names, for you to look over; it does not know which words are private: add your own with `factory
-   precheck --private-names "Name, Other Name"`. A name written without capitals is not on this list, nor a name that is an ordinary word: put those on your own list.
+8. Before `factory plan open`, run `factory precheck --repeated FILE` on each plan file and show the owner every word and link in it that looks like a name; nothing is posted until the owner says
+   yes with `names --yes DIGEST`, and a name on the private list is refused. This is a list of words that look like names, for you to look over; it does not know which words are private: add your own
+   with `factory precheck --private-names "Name, Other Name"`. A name written without capitals is not on this list, nor a name that is an ordinary word: put those on your own list.
 9. An old plan or task list: `factory oldplan look`; the owner confirms the files. Give the owner the line `factory oldplan take FILE` to run: it keeps one file as a proposal, never an approval
    (it refuses status records, Word, PDF, CSV, secrets, links and a pattern that matches nothing; it takes several files in one run and reads each whole and says what it did not take whole: a
    table of ids is read as rows, a line over two thousand characters is quoted at its first sentence with a pointer to its line; when `docs/program/PRD.md` is the owner's own file it writes

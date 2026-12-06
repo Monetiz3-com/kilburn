@@ -1,5 +1,5 @@
 """A part of a functional specification that is not a list item or a paragraph is never dropped without a word: a
-table is one requirement with its rows kept, a fenced block belongs to the sentence before it, and a part that cannot
+table is one requirement for each of its rows, a fenced block belongs to the sentence before it, and a part that cannot
 be placed is named by `factory plan ids` and refused by `factory plan check` until the document's own file says it is
 not a requirement. Through the command line, on a real repository. Nothing here runs in a real account."""
 
@@ -52,22 +52,22 @@ class Parts(unittest.TestCase):
     def check(self):
         return run(self.root, 'plan', 'check')
 
-    def test_a_table_is_one_requirement_with_its_rows_kept_and_the_count_grows_by_one(self):
+    def test_a_table_is_one_requirement_for_each_of_its_rows_and_the_count_grows_by_the_rows(self):
         before = self.ids(BASE)[1]
         self.assertIn('plan ids: 2 requirement(s)', before)
         after = self.ids(BASE + TABLE)[1]
-        self.assertIn('plan ids: 3 requirement(s)', after)  # one for the table, not one per cell or row
-        (line,) = [x for x in self.prd().splitlines() if 'Gold | 5%' in x]
-        self.assertIn('| Tier | Discount | ; | Gold | 5% | ; | Silver | 2% | (spec:', line)
+        self.assertIn('plan ids: 4 requirement(s)', after)  # one for each row; the header row is none
+        (line,) = [x for x in self.prd().splitlines() if 'Gold | ' in x]
+        self.assertIn('Tier: Gold | Discount: 5% (spec:', line)
 
-    def test_ids_already_given_stay_when_a_table_is_added_and_only_the_table_is_new(self):
+    def test_ids_already_given_stay_when_a_table_is_added_and_only_its_rows_are_new(self):
         self.ids(BASE)
         first = dict(re.findall(r'- (R-\d+): (.*?) \(spec', self.prd()))
         said = self.ids(BASE + TABLE)[1]
         later = dict(re.findall(r'- (R-\d+): (.*?) \(spec', self.prd()))
         self.assertEqual({k: v for k, v in later.items() if k in first}, first)
-        self.assertEqual(len(later), len(first) + 1)
-        self.assertEqual(said.count(' new'), 1, said)
+        self.assertEqual(len(later), len(first) + 2)  # the table has two rows
+        self.assertEqual(said.count(' new'), 2, said)
 
     def test_a_fenced_block_after_a_sentence_belongs_to_that_sentence_and_a_change_in_it_marks_that_unit(self):
         text = (

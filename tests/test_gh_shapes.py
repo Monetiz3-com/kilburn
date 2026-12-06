@@ -103,7 +103,8 @@ class EveryReadOfEveryKindOfFakeAnswersSomethingFrozen(unittest.TestCase):
         'add_issue', 'add_labels', 'approve_pr', 'branch_rules', 'branch_sha', 'close_issue', 'comment',
         'count_calls', 'squash_allowed', 'create_private_repo', 'repo_empty', 'repo_named',
         'create_branch', 'create_issue', 'create_label', 'create_pr', 'dismiss_reviews', 'edit_comment', 'edit_issue',
-        'fail', 'file_on', 'job_log_tail', 'lag', 'land_spec', 'login', 'merge', 'open_pr', 'permission', 'pin_issue',
+        'fail', 'file_on', 'job_log_tail', 'lag', 'land_spec', 'login', 'merge', 'next_number', 'open_pr', 'permission',
+        'pin_issue',
         'post_status', 'pr_heads', 'push', 'put_file', 'remove_label', 'reopen_issue', 'review', 'say',
         'set_checks', 'set_issue_body', 'stage', 'stored', 'tick', 'api', 'r',
     }  # fmt: skip

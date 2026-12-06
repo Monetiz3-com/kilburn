@@ -74,7 +74,9 @@ def stays(root, cfg=None):
     log = Path(root) / '.factory' / 'runs' / 'github-errors.log'
     if not log.exists():
         return kept(root, cfg)
-    first = next((x.strip()[:160] for x in log.read_text(errors='replace').splitlines() if x.strip()), '')
+    first = next(
+        (x.strip()[:160] for x in log.read_text(errors='replace', encoding='utf-8').splitlines() if x.strip()), ''
+    )
     if leaks.scan_text(first, [], 'builtin'):
         first = ''  # a line that looks like a secret is never repeated
     return (
@@ -179,6 +181,9 @@ def unittest_command(root):
     discover form of the unittest profile, over the folder that holds them (tests, test or the project's own), or ''."""
     for folder in ('tests', 'test', '.'):
         found = sorted((Path(root) / folder).glob('test_*.py'))
-        if any(re.search(r'(?m)^class \w+\([^)]*TestCase[^)]*\)', f.read_text(errors='replace')) for f in found):
+        if any(
+            re.search(r'(?m)^class \w+\([^)]*TestCase[^)]*\)', f.read_text(errors='replace', encoding='utf-8'))
+            for f in found
+        ):
             return 'python3 -m unittest discover -s %s -p "test_*.py"' % folder
     return ''

@@ -1,0 +1,2 @@
+# Hooks are run by name, on every system: a carriage return in one would break its first line.
+scripts/hooks/* text eol=lf

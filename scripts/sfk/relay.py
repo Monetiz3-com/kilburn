@@ -29,8 +29,23 @@ import threading
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from hostos import textio
+
 from . import adapters, flow, leaks, services
-from .common import ROLES, FactoryError, clean_env, fmt, git, halt_file, now, review_first_line, run, secret_like
+from .common import (
+    AGENT_GIT,
+    ROLES,
+    FactoryError,
+    clean_env,
+    fmt,
+    git,
+    git_settings,
+    halt_file,
+    now,
+    review_first_line,
+    run,
+    secret_like,
+)
 from .records import Records, records_dir
 
 CLIENT = Path(__file__).resolve().parent / 'relay_client.py'
@@ -167,12 +182,14 @@ class Identity:
     def __init__(self, card, role, account, family='', providers=None):
         if role not in ROLES:
             raise FactoryError('unknown role %r' % role)
-        self.card, self.role, self.account, self.family = int(card), role, account, family  # the family launched
+        self.card = None if card is None else int(card)  # None: a run for no card (the analysis of the code)
+        self.role, self.account, self.family = role, account, family  # the family launched
         self.providers = None if providers is None else frozenset(providers)  # the model keys this run may use
         self.key = ROLES[role][1]  # whose token: builder, reviewer or reviewer2
-        self.agent = '%s-%d' % (role, self.card)
-        self.branch = {'builder': flow.branch, 'spec_writer': flow.spec_branch}.get(role, lambda n: None)(self.card)
-        self.card_branches = (flow.branch(self.card), flow.spec_branch(self.card))
+        self.agent = '%s-%s' % (role, 'nocard' if self.card is None else self.card)
+        mine = {'builder': flow.branch, 'spec_writer': flow.spec_branch}.get(role, lambda n: None)
+        self.branch = None if self.card is None else mine(self.card)  # no card: no branch, no pull request of its own
+        self.card_branches = () if self.card is None else (flow.branch(self.card), flow.spec_branch(self.card))
 
     def as_dict(self):
         return {
@@ -235,8 +252,12 @@ class Relay:
 
             return {'halted': hook.halted({'halt_file': str(halt_file(self.root))}) or ''}
         if op == 'halt':  # the hook in a box found a security block: the team's marker is written here, as its own is
-            halt_file(self.root).write_text(json.dumps({'reason': str(req.get('reason'))[:400], 'role': ident.role}))
+            textio.write_text(
+                halt_file(self.root), json.dumps({'reason': str(req.get('reason'))[:400], 'role': ident.role})
+            )
             return {'halted': True}
+        if ident.card is None and op in ('push', 'pr', 'review', 'api'):
+            raise Refused('a run for no card (the analysis of the code) acts on nothing in the repository')
         if op == 'push':
             return self.push(ident, workdir)
         if op == 'pr':
@@ -686,6 +707,7 @@ def agent_env(cfg, sock, client_dir=None, only=None):
         GIT_TERMINAL_PROMPT='0',
         FACTORY_MAIN=cfg['main'],
     )
+    git_settings(env, *AGENT_GIT)  # no repacking or maintenance started in the background by its git
     for p in provs.values():  # the placeholder key: CLIs refuse to start without one (a sign-in has no key at all)
         env.setdefault(p['key_env'], PLACEHOLDER)
     return env
@@ -707,10 +729,12 @@ def card_of(log_dir):
     return int(name)
 
 
-def launcher(cfg, root, relay=None, wrap=None):
+def launcher(cfg, root, relay=None, wrap=None, cardless=False):
     """A drop-in for agents.launch: the same (cfg, role, text, cwd, log_dir) -> (ok, log), with the agent behind
     the relay. `wrap(argv, env, session, cwd, note)` -> (argv, env, note, done) lets the sandbox put it in
-    a container; `done(result)` runs after the agent whatever happened and returns why the run failed (or '')."""
+    a container; `done(result)` runs after the agent whatever happened and returns why the run failed (or '').
+    `cardless`: the runs serve no card (the analysis of the code), so their identity has no branch and acts on
+    nothing in the repository, whatever their log folder is named."""
     rl = relay or Relay(cfg, root)
 
     def launch(cfg, role, text, cwd, log_dir):
@@ -720,34 +744,49 @@ def launcher(cfg, root, relay=None, wrap=None):
         root, task = agents.project_of(cwd), agents.task_scope(cfg, role, cwd, agents.project_of(cwd))
         model = agents.model_for(cfg, role, bool(task.get('risky')))  # as a launch without the relay
         rt = adapters.for_model(model)
-        cmd = rt.cmd + (['--settings', json.dumps(agents.hook_settings())] if rt.hook_via == 'settings' else [])
-        with rl.open(card_of(log_dir), role, cwd, flow.family(cfg, role)) as s:
+        with rl.open(None if cardless else card_of(log_dir), role, cwd, flow.family(cfg, role)) as s:
             bound = run_providers(cfg, model)
             s.ident.providers = None if bound is None else frozenset(bound)  # this run's tool's providers only
             client = 'python3 %s' % CLIENT
             note = RELAY_NOTE.format(
                 account=s.ident.account, client=client, branch=s.ident.branch or '(none)', repo=cfg['repo']
             )
+            run_dir = agents.run_dir_for(log_dir, role)  # the run's own folder, as outside a box: the log is in it
+            pfile = None
+            if rt.mode == 'file':  # the tool reads its prompt from a file: a private one in the run's own folder
+                pfile = run_dir / 'prompt.txt'
+                pfile.parent.mkdir(parents=True, exist_ok=True)
+                fd = os.open(str(pfile), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+                with os.fdopen(fd, 'w', encoding='utf-8') as f:
+                    f.write(text + note)
+            cmd = rt.command(text + note, str(pfile) if pfile else None)  # as a launch without the relay
+            cmd = cmd + agents.hook_args(rt)  # and with the guard's hook where a flag wires it
             argv = [sys.executable, '-I', str(CLIENT), 'run', '--'] + list(cmd)
             env = agent_env(cfg, s.path, only=s.ident.providers)
             env.update(commit_identity(cfg, s.ident.key))
-            run_dir = agents.run_dir_for(log_dir, role)  # the run's own folder, as outside a box: the log is in it
             env.update(agents.safety_env(cfg, role, cwd, root, run_dir, task))  # the hook's
             done = None
             if wrap:
-                argv, env, note, done = wrap(argv, env, s, cwd, note)
+                argv, env, note, done = wrap(argv, env, s, cwd, note, pfile)
             r = None
             try:
                 r = adapters.run_tracked(
-                    argv, cwd=str(cwd), env=env, stdin=text + note, timeout=cfg['agent_timeout_minutes'] * 60
+                    argv,
+                    cwd=str(cwd),
+                    env=env,
+                    stdin=text + note if rt.mode == 'stdin' else None,
+                    timeout=cfg['agent_timeout_minutes'] * 60,
                 )  # in its own group, so an interrupt of the runner stops it (adapters.guard)
             finally:
+                if pfile:  # the prompt is in the log: the private copy does not stay (before done, which may raise)
+                    pfile.unlink(missing_ok=True)
                 extra = done(r) if done else ''
             calls = list(s.calls)
         log = run_dir / 'agent.log'
-        log.write_text(
+        textio.write_text(
+            log,
             '$ %s\nexit %d\n%s--- relay calls\n%s\n--- prompt\n%s\n--- stdout\n%s\n--- stderr\n%s\n'
-            % (' '.join(argv), r.returncode, extra, json.dumps(calls), text + note, r.stdout, r.stderr)
+            % (' '.join(argv), r.returncode, extra, json.dumps(calls), text + note, r.stdout, r.stderr),
         )
         return r.returncode == 0 and not extra, log
 

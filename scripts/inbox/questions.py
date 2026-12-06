@@ -11,6 +11,8 @@ import json
 import re
 from pathlib import Path
 
+from hostos import textio
+
 from sfk import approvals, leaks
 from sfk.common import FactoryError, maker
 
@@ -35,7 +37,7 @@ def ask(cfg, root, text, env):
         raise store.Withheld(store.words.EMPTY)
     if leaks.scan_text(text, leaks.terms(root), leaks.engine(cfg)):
         raise store.Withheld(store.words.WITHHELD)
-    path.write_text(json.dumps({'words': text}))
+    textio.write_text(path, json.dumps({'words': text}))
     return path
 
 
@@ -47,7 +49,7 @@ def file_question(gh, cfg, n, log, root='.'):
     if not path or not path.is_file():
         return None
     try:
-        text = json.loads(path.read_text()).get('words')
+        text = json.loads(path.read_text(encoding='utf-8')).get('words')
         item = store.write(gh, cfg, text, 'run', kind='question', card=str(n), run=folder.name, root=root)
     except (OSError, ValueError, AttributeError):
         return None
@@ -60,6 +62,15 @@ def file_question(gh, cfg, n, log, root='.'):
         except OSError:
             pass
     return item
+
+
+def file_words(gh, cfg, n, text, run, root='.'):
+    """The words a run of card `n` asks the owner, kept as the card's own question; None when they hold a secret."""
+    try:
+        return store.write(gh, cfg, text, 'run', kind='question', card=str(n), run=run, root=root)
+    except store.Withheld:
+        gh.comment(n, 'Factory: %s' % words.NOT_KEPT)
+        return None
 
 
 def inert(text):

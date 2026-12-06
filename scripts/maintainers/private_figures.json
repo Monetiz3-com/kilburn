@@ -23,5 +23,70 @@
     "note": "changes/w21-publish-check-refuses-a-size.md",
     "old": "a\\s+figure\\s+such\\s+as\\s+[0-9.]+M",
     "new": "a figure that ends in a capital M"
+  },
+  {
+    "note": "docs/LARGE-PROJECTS.md",
+    "old": "Of\\s+\\d+\\s+files\\s+checked\\s+by\\s+hand,\\s+no\\s+import",
+    "new": "Of the files checked by hand, no import"
+  },
+  {
+    "note": "docs/LARGE-PROJECTS.md",
+    "old": "agreed\\s+with\\s+a\\s+plain\\s+search\\s+within\\s+\\d+%",
+    "new": "agreed closely with a plain search"
+  },
+  {
+    "note": "docs/LARGE-PROJECTS.md",
+    "old": "of\\s+\\d+\\s+files\\s+checked\\s+by\\s+hand,\\s+none",
+    "new": "of the files checked by hand, none"
+  },
+  {
+    "note": "docs/LARGE-PROJECTS.md",
+    "old": "of\\s+\\d+\\s+files\\s+the\\s+map\\s+calls\\s+tested\\s+and\\s+\\d+\\s+it\\s+calls\\s+untested,",
+    "new": "of the files the map calls tested and of those it calls untested that were checked by"
+  },
+  {
+    "note": "docs/LARGE-PROJECTS.md",
+    "old": "about\\s+\\w+\\s+real\\s+unit\\s+of\\s+work\\s+in\\s+\\w+",
+    "new": "a small share of real units of work"
+  },
+  {
+    "note": "docs/SETTINGS.md",
+    "old": "about\\s+\\w+\\s+real\\s+unit\\s+of\\s+work\\s+in\\s+\\w+",
+    "new": "a small share of real units of work"
+  },
+  {
+    "note": "docs/program/BUILD-W19.md",
+    "old": "of\\s+\\d+\\s+files\\s+checked\\s+by\\s+hand\\s+no\\s+import",
+    "new": "of the files checked by hand no import"
+  },
+  {
+    "note": "docs/program/BUILD-W19.md",
+    "old": "lets\\s+\\w+\\s+in\\s+\\w+\\s+through",
+    "new": "lets nearly all of them through"
+  },
+  {
+    "note": "docs/program/BUILD-W19.md",
+    "old": "none\\s+wrong\\s+in\\s+\\d+\\s+files\\s+read\\s+by\\s+hand;",
+    "new": "none wrong in the files read by hand;"
+  },
+  {
+    "note": "docs/program/BUILD-W19.md",
+    "old": "\\d+\\s+files\\s+the\\s+map\\s+calls\\s+tested\\s+and\\s+\\d+\\s+it\\s+calls\\s+untested",
+    "new": "the files the map\ncalls tested and those it calls untested"
+  },
+  {
+    "note": "docs/program/BUILD-W19.md",
+    "old": "about\\s+\\w+\\s+real\\s+unit\\s+of\\s+work\\s+in\\s+\\w+",
+    "new": "a small share of real units of work"
+  },
+  {
+    "note": "changes/docs-b-stranger-walk-demo-install.md",
+    "old": "about\\s+\\w+\\s+real\\s+unit\\s+of\\s+work\\s+in\\s+\\w+",
+    "new": "a small share of real units of work"
+  },
+  {
+    "note": "changes/w19-d7-round-2-the-slice-is-cut-in-one-pass.md",
+    "old": "a\\s+folder\\s+of\\s+fifty\\s+thousand\\s+files\\s+took\\s+minutes",
+    "new": "a very large folder took minutes"
   }
 ]

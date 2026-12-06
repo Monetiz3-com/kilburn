@@ -7,6 +7,8 @@ say "N areas wait" and a first run, a partial one and a stopped one are all stat
 import json
 from pathlib import Path
 
+from hostos import textio
+
 from analysis import checker, store, writer
 from sfk.common import fmt, now
 
@@ -22,7 +24,7 @@ def _state(root):
 def load(root):
     """{'day', 'runs', 'waiting', 'capped'} as the last refresh left it (empty when none ran or the file is cut)."""
     try:
-        got = json.loads(_state(root).read_text())
+        got = json.loads(_state(root).read_text(encoding='utf-8'))
     except (OSError, ValueError):
         return {}
     return got if isinstance(got, dict) else {}
@@ -31,7 +33,7 @@ def load(root):
 def keep(root, got):
     store.folder(root).mkdir(parents=True, exist_ok=True)
     tmp = _state(root).with_name('.state-write')
-    tmp.write_text(json.dumps(got, sort_keys=True))
+    textio.write_text(tmp, json.dumps(got, sort_keys=True))
     tmp.replace(_state(root))
 
 

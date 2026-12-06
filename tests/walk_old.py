@@ -259,7 +259,10 @@ ANSWERS = {  # what the owner types: only what set-up cannot find in the project
 
 PRD_LINE = '- PRJ-14: a user can export a report as CSV'
 REQUIREMENT_TEXT = (
-    '# Requirement\n\nUsers can export a report.\n\n## Decisions made\n- CSV only.\n\n## Open questions\nNone.\n'
+    '# Requirement\n\nUsers can export a report.\n\n## Goal contract\n- Prohibited outcome: a report that drops a row\n'
+    '- Environment: a laptop\n- Final observer: the owner\n'
+    '- Deciding observation: every row of the report is in the file\n\n'
+    '## Decisions made\n- CSV only.\n\n## Open questions\nNone.\n'
 )
 
 

@@ -10,7 +10,7 @@ from unittest import mock
 import test_plan_card
 from reporting import pagerender
 
-from fake import CFG, FakeGitHub
+from fake import CFG, REQ_MIN, FakeGitHub
 from helpers import repo_with_origin
 from repo_helpers import commit_all, git_, write
 from sfk import page, runner
@@ -117,7 +117,7 @@ class Screen(unittest.TestCase):
         prd = PRD.replace('## Monthly cost\n- hosting: about 20 dollars\n\n', '').replace(
             '## Needed from you\n- a domain name: by 2030-02-01\n\n', ''
         )
-        self.plan_pr(prd=prd, requirement='# Requirement\n')
+        self.plan_pr(prd=prd, requirement=REQ_MIN)
         world = test_plan_card.Checker(self.gh)
         for _ in range(3):
             runner.tick(self.gh, self.cfg, self.root, launch=world.launch, gate=test_plan_card.no_gate)

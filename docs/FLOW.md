@@ -1,10 +1,10 @@
 # The flow
 
-> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
+> **Kilburn**: From functional spec to finished software.
 
 In this page `factory COMMAND` is short for `python3 $KIT/scripts/factory.py COMMAND`, run in your project's folder; `$KIT` is the folder the kit was cloned into.
 
-This page lists the steps of the flow in the numbers the owner agreed, each with the tests that prove it, for an
+This page gets you the steps of the flow in the numbers the owner agreed, each with the tests that prove it, for an
 engineer or a maintainer checking what is built. The table below is written by `factory flow-table --write` from
 `docs/flow-proof.json` and checked by `factory flow-table --check`: a step with no test reads "Not built", one with a
 stated gap reads "Partly", and a test that is red counts for nothing, because `--check` and `--write` run the named

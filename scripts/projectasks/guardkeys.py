@@ -9,13 +9,13 @@ import re
 GUARD_KEYS = re.compile(  # DATA: the keys that turn a guard off or widen what runs (add a key here)
     r'adoption|owner_approval|owners|approval_|accounts|accept_scope|acceptance_|gates?$|gate_|test_cmd|sandbox'
     r'|network|own_keys|frozen_docs|timers_checked|risk_|required_checks|lander|merge_mode|max_|_max$|timeout|minutes'
-    r'|hours|limit|^mode$|hook_|project_checks|project_required|wave_size|deploy_|destructive_reach|agent_deny|agent_scripts'
+    r'|hours|limit|^mode$|hook_|project_checks|project_required|wave_size|deploy_|destructive_reach|agent_deny|agent_scripts|agent_code'
     r'|fresh_duties|agent_surfaces|agent_env|agent_servers|surface_choice|signin_dirs|gates_unproven|trusted_cards|hidden_|must_keep'
     r'|checks_on|kit_paths|secret_|require_two|judge_|classifier|allow|skip|fresh_old_|unproven|plan_paths|personal_repo'
     r'|proof_|release_none|_cmd$|infra_|status_creators|_family|^main$|local_origin|^repo$|commit_emails|^runner_'
     r'|agent_budget|new_home|^project$|spec_review|keep_file_lines|circle_|build_pause|review_reserve|wave_dir|services'
     r'|tokens|models|jobs|install_targets|relay|profile|old_queue|rules_decision|records_dir|wait|_ratio$|approve_url'
-    r'|alert_issue|^label$|id_pattern|spec_files|planning_docs|status_docs|fragments|^parallel$|agents_least|ask_label|^map$|map_task_lines|design_lines|spec_design|lessons_max_lines|^analysis'
+    r'|^rerun|alert_issue|^label$|id_pattern|spec_files|planning_docs|status_docs|fragments|^parallel$|agents_least|ask_label|^map$|map_task_lines|design_lines|spec_design|plan_acceptance|lessons_max_lines|^analysis|^readback$'
 )
 NOT_GUARDS = {  # DATA: setting -> why a change of it cannot weaken a guard (a new setting goes here or in the pattern)
     'agent_area': 'how much of a very large project an agent works in: a part or the whole (hidden files out of both)',
@@ -46,11 +46,17 @@ NOT_GUARDS = {  # DATA: setting -> why a change of it cannot weaken a guard (a n
 ORDER = {  # DATA: the values of a setting in order of strength, weakest first: a move toward the front lowers
     'mode': ('', 'practice', 'real'),
     'hook_mode': ('observe', 'enforce'),
+    'rerun': ('off', 'report', 'acceptance', 'all'),  # the kit's second run: report refuses nothing
     'adoption': ('observe', 'enforce'),
     'owner_approval': ('risk', 'every'),
     'spec_review': ('never', 'risk', 'always'),
     'map': ('off', 'auto', 'on'),  # the landing job refuses a change the map says is too wide
+    'readback': ('off', 'on'),  # off: no read-back before a build
     'spec_design': ('off', 'on'),  # off drops the design section's check
+    'plan_acceptance': (
+        'note',
+        'refuse',
+    ),  # a note on the page, or a refusal of a new acceptance line that decides nothing
     'accounts_pool': ('two', 'three'),  # with two accounts the keys' powers, not the accounts, keep the roles apart
     'merge_mode': ('person', 'job'),  # a job grades on main's tip and lands by evidence; a person merges by hand
     'lander': ('old', 'factory'),  # the old process lands what the factory has not guarded
@@ -67,9 +73,12 @@ HIGHER = frozenset(  # DATA: numbers whose RAISING weakens (a limit, a time-out,
     'gate_deadline_minutes release_timeout_minutes release_readback_minutes fresh_old_files fresh_old_bytes '
     'map_task_lines design_lines lessons_max_lines analysis_runs_per_day analysis_paragraphs_per_landing '
     'keep_file_lines chat_max_instruction_files chat_max_hooks chat_max_allow_rules plan_requirements_max parallel '
-    'agents_least'.split()
+    'agents_least goal_replans_max'.split()
 )  # (hold_deadline_hours: the hours before a held task is shown to the owner again: a longer wait hides it longer)
-LOWER = frozenset('proof_sample_files proof_notice_percent review_reserve circle_hours'.split())  # DROPPING weakens
+ZERO_IS_OFF = frozenset({'goal_replans_max'})  # numbers where 0 is no limit at all, the weakest value
+LOWER = frozenset(
+    'proof_sample_files proof_notice_percent review_reserve circle_hours rerun_max_seconds'.split()
+)  # DROPPING weakens
 UNKNOWN_NUMBERS = {  # DATA: numbers whose direction is not knowable, with why: any change is said as "may lower"
     'classifier_timeout_seconds': 'a command classifier that times out may refuse or let a command pass',
     'alert_issue': 'moving the alerts to another issue can mute them, and no number is stronger than another',
@@ -80,12 +89,12 @@ LIMITS = frozenset(
 )  # dicts of limits: raising weakens
 ALLOWS = re.compile(  # lists whose GROWING weakens: what runs, what is passed along, who may act, what is let through
     r'_ok$|passed_patterns|ran_patterns|trusted|allowed|checked$|^agent_(env|servers)|old_agent|approval_(accounts|sync)'
-    r'|^owners$|^judge_(plugins|settings)$|^secret_cmd_env$|^gate_env$|^status_creators$|^side_waits$|^network_waits$'
+    r'|^owners$|^(judge_(plugins|settings)|rerun_plugins)$|^secret_cmd_env$|^gate_env$|^status_creators$|^side_waits$|^network_waits$'
 )
 # switches that guard when on: `relay` keeps credentials out of agents, `new_home` adds the "release is not connected"
 # notice (off silences it). Any other switch weakens when on, among them `old_queue_handover`: it hands an approved
 # change to the old queue, which widens who lands.
-ON_IS_STRONGER = ('require_two_families', 'relay', 'new_home')
+ON_IS_STRONGER = ('require_two_families', 'relay', 'new_home', 'plain_builds_checked_by_other_family')
 
 
 def is_guard(key):
@@ -114,6 +123,8 @@ def weakens(key, old, new):
         return 'lowers' if ORDER[key].index(new) < ORDER[key].index(old) else ''
     if isinstance(old, bool) or isinstance(new, bool):
         return 'lowers' if bool(new) == (key not in ON_IS_STRONGER) else ''
+    if key in ZERO_IS_OFF and number(old) and number(new):  # 0 turns the bound off: it is above every number
+        return 'lowers' if (new if new > 0 else float('inf')) > (old if old > 0 else float('inf')) else ''
     if key in HIGHER | LOWER | LIMITS and (number(old) and number(new) or key in LIMITS):
         return 'lowers' if raised(key, old, new) == (key not in LOWER) and old != new else ''
     if isinstance(old, list) and isinstance(new, list):

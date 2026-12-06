@@ -28,7 +28,7 @@ ANSWERS = {
 }
 # what the owner types at set-up, each with the words of the question it answers; a prompt this list does not know
 # fails the step (nothing is answered with a bare Enter), so a new question shows as one
-SAME = (r'same repository', 'y')
+SAME = (r'the repository you mean', 'y')
 ONE_FAMILY = (r'Allow one model family for both', 'y')
 TWO = (r'two GitHub accounts', 'n')
 PRACTICE = (r'practice or real', 'practice')
@@ -37,7 +37,7 @@ REAL = [
     (r'I understand this has not run for real', 'yes'),
     (r'To accept, type: this computer', 'this computer'),
 ]
-LIVE = (r'does anything build or go live', '')  # Enter: the default answer
+LIVE = (r'does anything build or go live', 'no')  # the answer typed: Enter alone asks again
 LIVE_NO = [
     (r'does anything build or go live', 'no'),
     (r'type its name \(no, nothing goes live here\)', 'no, nothing goes live here'),

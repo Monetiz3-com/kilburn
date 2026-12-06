@@ -344,7 +344,7 @@ class Page(unittest.TestCase):
         with mock.patch.dict(os.environ, {'FACTORY_NOW': '2026-11-25T13:00:00Z'}):
             owner = self.body().split('**Done:**')[0]
         self.assertIn('w1/b', owner)
-        self.assertIn('closed by hand', owner)
+        self.assertIn('closed, and GitHub did not say by whom', owner)  # the page says what it knows, not "by hand"
 
     @mock.patch.object(pagerender, 'POST_LIMIT', 3500)  # the limit these two cuts were written for
     def test_the_owners_items_come_first_even_when_the_body_is_cut(self):

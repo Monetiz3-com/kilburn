@@ -24,11 +24,12 @@ def has_build(folder, tool):
 
 
 def module_dirs(folder):
-    """The folders (relative to `folder`) that the builds there declare as their own modules, whichever tools hold build
-    files in it: Maven's `<module>` lines, Gradle's `include` names, sbt's sub-projects, and the workspaces of npm, yarn
-    and pnpm. A module is a part of the build that declares it, never a build of its own."""
+    """The folders (relative to `folder`) the builds there declare as modules of their own, whichever tools hold build
+    files: Maven's `<module>` lines, Gradle's `include` names, sbt's sub-projects, the npm, yarn and pnpm workspaces."""
     folder, found = Path(folder), set()
-    text = lambda *names: ' '.join((folder / n).read_text(errors='replace') for n in names if (folder / n).is_file())  # noqa: E731
+    text = lambda *names: ' '.join(  # noqa: E731
+        (folder / n).read_text(errors='replace', encoding='utf-8') for n in names if (folder / n).is_file()
+    )
     found.update(re.findall(r'<module>\s*([^<\s]+?)\s*</module>', text('pom.xml')))
     gradle = re.findall(r'(?m)^[ \t]*include\b(.*)$', text('settings.gradle', 'settings.gradle.kts'))
     found.update(x.strip(':').replace(':', '/') for line in gradle for x in re.findall(r"""['"]([^'"]+)['"]""", line))
@@ -69,7 +70,7 @@ def sbt_projects(folder):
 
     folder = Path(folder)
     files = [folder / 'build.sbt', *sorted(folder.glob('project/*.sbt')), *sorted(folder.glob('project/*.scala'))]
-    return [p for f in files if f.is_file() for p in sbt.projects(f.read_text(errors='replace'))]
+    return [p for f in files if f.is_file() for p in sbt.projects(f.read_text(errors='replace', encoding='utf-8'))]
 
 
 def sbt_modules(folder):
@@ -93,7 +94,7 @@ def setup_command(folder):
         return any((d / n).is_file() for n in names)
 
     def text(f):
-        return (d / f).read_text(errors='replace') if (d / f).is_file() else ''
+        return (d / f).read_text(errors='replace', encoding='utf-8') if (d / f).is_file() else ''
 
     if has('package.json'):
         for lock, cmd in (
@@ -138,13 +139,13 @@ def build_tool(d, root=None):
                 '',
             )
     try:
-        scripts = json.loads((d / 'package.json').read_text()).get('scripts') or {}
+        scripts = json.loads((d / 'package.json').read_text(encoding='utf-8')).get('scripts') or {}
     except (OSError, ValueError, AttributeError):
         scripts = {}
     if scripts.get('test'):
         return 'npm', 'npm test', setup_command(d)[0]
     if (d / 'pytest.ini').is_file() or '[tool.pytest' in (
-        (d / 'pyproject.toml').read_text(errors='replace') if (d / 'pyproject.toml').is_file() else ''
+        (d / 'pyproject.toml').read_text(errors='replace', encoding='utf-8') if (d / 'pyproject.toml').is_file() else ''
     ):
         return 'python', 'python3 -m pytest -q', setup_command(d)[0]
 

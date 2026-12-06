@@ -1,22 +1,22 @@
 # How it compares
 
-> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
+> **Kilburn**: From functional spec to finished software.
 
-This page helps an owner or an engineer weigh Kilburn against other projects, fairly. Kilburn has not yet had a real run
-and has no users, and every claim below about it is tested only against an in-memory GitHub, real `git` and scripted
-stand-ins for the model tools (see [what only a real run can show](REAL-RUN.md)). Most of the projects compared here are
-used on real work by many people, several publish benchmark results, and most have more integrations than this kit.
-Kilburn has no benchmark, works with two model tools only (no other provider and no local models) and with GitHub only,
-and was checked during its build by one family of models; read every row with that in mind.
+This page gets you a fair weighing of Kilburn against other projects, for an owner or an engineer. Kilburn is in beta:
+it has not yet run on a real project and has no users, and every claim below about it is tested against an in-memory
+GitHub, real `git` and scripted stand-ins for the model tools (see [what only a real run can show](REAL-RUN.md)). Most
+of the projects compared here are used on real work by many people, several publish benchmark results, and most have
+more integrations than this kit. Kilburn has no benchmark, works with two model tools (no other provider and no local
+models) and with GitHub only, and was checked during its build by one family of models; weigh every row with that in
+mind.
 
 What the kit offers, which no project read for this page offers together by design, is a set of rules held by code:
 acceptance tests written before the build and judged by a script the builder cannot change, approval tied to one exact
 version, and releases that are staged, verified and rolled back, with a second model family on risky work by design
-(one family on both sides is still allowed after an explicit yes at set-up). Each of these has been tested only against
-stand-ins; none has yet been shown to work on a real project. The edge is
-narrower than it looks: several projects let you put a second model on review, OpenHands and four of the command-line
+(one family on both sides is still allowed after an explicit yes at set-up). Each of these is tested against
+stand-ins, and the first real run is next. The edge is narrower than it looks: several projects let you put a second model on review, OpenHands and four of the command-line
 agents can run on the same subscriptions this kit uses, and this kit's real mode runs on the same subscriptions. Whether
-these rules make better software in practice is not yet shown by any run.
+these rules make better software in practice is for a real run to show.
 
 **How this was checked.** Every statement about another project comes from that project's own repository or
 documentation, read on **26 November 2026**, and links to the page it came from. Where a documentation site could
@@ -50,10 +50,10 @@ the cell says "not stated in its documentation". Projects change quickly; check 
 | Who approves | The owner, on a status page, per exact version | The person at the terminal or IDE, per action; several default to acting without asking | A person, per action (mini-swe-agent) or by merging a pull request (OpenHands) | Optional human-in-the-loop steps you build in | Varies: Spec Kit's checklists ask before implementation; OpenSpec has two review moments and no gates; BMAD asks you to approve a plan for risky work |
 | Second model family | By design on risky builds; one family allowed after an explicit yes | Possible, not by design (OpenCode, Cline); no (Codex CLI, Goose) | No; OpenHands has an experimental critic model that can send work back | Possible, not by design | Optional in BMAD's reviews; not in the others |
 | Tests first, judged apart | Yes, by a script reading rules from `main` | No (Aider can run your tests after each edit) | No | No (MetaGPT's tester writes tests after the code) | An example rule in Spec Kit's template; not enforced by any |
-| No self-landing | Agents cannot push to `main` or merge; one machine lands | Your permissions and branch protection | Pull requests plus your branch protection | Not in scope | The host agent's permissions |
+| No self-landing | Agents may not push to `main` or merge; one machine lands | Your permissions and branch protection | Pull requests plus your branch protection | Not in scope | The host agent's permissions |
 | Release and rollback | Staging, verify, owner-approved production, automatic rollback when safe | Local undo only | Not in scope | Not in scope | Not in scope (BMAD suggests `git revert`) |
 | Cost model | Practice mode: two subscriptions you already have, no API keys. Real mode: the same subscription sign-ins (an API key through the relay is an option) | Subscription sign-in or API keys, many providers, local models | OpenHands: subscription logins, API keys or local models; mini-swe-agent: API keys or local models | API keys or local models | Whatever agent you use |
-| Maturity | No real run, no users | Widely used, frequent releases | Widely used, published benchmarks | Widely used, papers | Widely used, wide agent support |
+| Maturity | Beta; not yet run on a real project, no users | Widely used, frequent releases | Widely used, published benchmarks | Widely used, papers | Widely used, wide agent support |
 
 The sections below give each project, with sources.
 
@@ -432,7 +432,7 @@ goes to the module the build files say, or to each candidate marked "may", not y
 
 | Product | What its own page says |
 |---|---|
-| This kit | The plan check refuses a task that names a path matching no file, or covers more existing code than one builder can read ([LARGE-PROJECTS.md](LARGE-PROJECTS.md#what-the-plan-check-refuses-and-why)). A spec's contract has a design part naming what it changes, adds and follows. When the map is in use, the merge job refuses a spec that cites, under Changes or Follows, a file or name not in `main`'s code map, and gives the nearest real name; for a language the map only counts it says it cannot tell and refuses nothing (`scripts/sfk/mergejob.py`, `spec_code_problems`; `tests/test_spec_map.py`). Built and tested against stand-ins, not yet run on a real project. |
+| This kit | The plan check refuses a task that names a path matching no file, or covers more existing code than one builder can read ([LARGE-PROJECTS.md](LARGE-PROJECTS.md#what-the-plan-check-refuses-and-why)). A spec's contract has a design part naming what it changes, adds and follows. When the map is in use, the merge job refuses a spec that cites, under Changes or Follows, a file or name not in `main`'s code map, and gives the nearest real name; for a language the map only counts it says it cannot tell and refuses nothing (`scripts/sfk/mergejob.py`, `spec_code_problems`; `tests/test_spec_map.py`). Built and tested only against stand-ins; the first real project is next. |
 | Spec Kit | `/speckit.analyze` is "read-only" and checks spec, plan and tasks against each other, flagging "Tasks referencing files or components not defined in spec/plan" ([analyze](https://raw.githubusercontent.com/github/spec-kit/main/templates/commands/analyze.md)). `/speckit.converge` "Assesses the codebase against the feature's spec, plan, and tasks" and only adds tasks ([agentic SDD](https://raw.githubusercontent.com/github/spec-kit/main/docs/reference/agentic-sdd.md)). |
 | OpenSpec | `/opsx:verify` "Searches codebase for implementation evidence" and "Does not block archive, but surfaces issues"; at archive the delta specs merge into the main specs ([commands](https://raw.githubusercontent.com/Fission-AI/OpenSpec/main/docs/commands.md)). `openspec validate` checks structure ([CLI](https://raw.githubusercontent.com/Fission-AI/OpenSpec/main/docs/cli.md)). |
 | Kiro | A design-first spec "starts with a technical design or system architecture and derives feasible requirements from it" ([design first](https://kiro.dev/docs/specs/feature-specs/tech-design-first.md)); **Sync Files** creates tasks for new requirements and marks tasks already done in the code ([spec practices](https://kiro.dev/docs/specs/best-practices.md)). |
@@ -519,12 +519,12 @@ Each line names the dimension and the evidence; the kit's side is in [FAULTS.md]
 | Secrets | An allowlisted agent environment with no service secret; graded commands get no token; the model tool's own sign-in still reaches the agent ([fault 9](FAULTS.md#9-a-secret-reaches-an-agent-a-log-the-page-or-main)). |
 | Where state lives | GitHub (cards, pull requests, checks, comments), `main`, and the owner's approval record store. |
 | Licence | Apache 2.0 ([LICENSE](../LICENSE)). |
-| Maturity | No real run, no users, no benchmark; built with one family of models checking itself; two model tools; GitHub only. |
+| Maturity | Beta; not yet run on a real project, no users, no benchmark; built with one family of models checking itself; two model tools; GitHub only. |
 
 ## When to use something else
 
-- **For any real project today.** The kit has not had its first real run, and the README says not to use it on a real
-  project before then. Use a mature tool.
+- **For a real project today.** Kilburn is in beta and its first real run is next, so start on a practice project; for
+  work that cannot wait, use a mature tool.
 - **When a developer is at the keyboard.** For pairing with an agent on code you read yourself, a command-line or
   IDE agent (OpenCode, Codex CLI, Cline, Goose) is faster and simpler; this kit's gates are made for an owner who does
   not read the code.
@@ -540,7 +540,7 @@ Each line names the dimension and the evidence; the kit's side is in [FAULTS.md]
 ## Limits
 
 Each row about another project is what its own published files said on the date this page gives, and may have changed
-since; each row about Kilburn is tested against stand-ins only. [Where this kit stands](#where-this-kit-stands) says
+since; each row about Kilburn is tested only against stand-ins. [Where this kit stands](#where-this-kit-stands) says
 what Kilburn does not do yet, and [the README's project status](../README.md#project-status) says it in full.
 
 ## See also

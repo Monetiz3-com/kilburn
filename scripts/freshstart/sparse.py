@@ -12,6 +12,8 @@ import shutil
 import sys
 from pathlib import Path
 
+from hostos import textio
+
 from . import hiding
 
 ALWAYS = ('/README.md', '/docs/plan/', '/docs/program/', '/docs/tasks/', '/tests/acceptance/')
@@ -108,16 +110,19 @@ def note(path, include):
         f.unlink(missing_ok=True)
         return
     f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(
+    textio.write_text(
+        f,
         PART
         + (
             "\nThis one is the plan checker's: the plan's files alone."
             if '/docs/plan/' in include and '/README.md' in include and len(include) < 7
             else ''
         )
-        + '\n'
+        + '\n',
     )
-    (f.parent / '.gitignore').write_text('*\n')  # ignores itself and the note: no git setting of the project is touched
+    textio.write_text(
+        (f.parent / '.gitignore'), '*\n'
+    )  # ignores itself and the note: no git setting of the project is touched
 
 
 def missing(call, worktree):
@@ -143,5 +148,8 @@ def missing(call, worktree):
                 not target.exists()
                 and run(['git', '-C', str(worktree), 'ls-files', '--error-unmatch', '--', str(rel)]).returncode == 0
             ):
-                return 'this file is on main but not in this work area (%s): %s' % (rel, note_file.read_text().strip())
+                return 'this file is on main but not in this work area (%s): %s' % (
+                    rel,
+                    note_file.read_text(encoding='utf-8').strip(),
+                )
     return ''

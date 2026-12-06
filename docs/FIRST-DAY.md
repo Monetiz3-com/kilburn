@@ -1,8 +1,9 @@
 # Your first day, and the days after
 
-> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
+> **Kilburn**: From functional spec to finished software.
 
-This page is for the owner who has Claude Code or Codex and has not set Kilburn up yet: it gives the exact lines to say in a new conversation in each tool, the lines to come back the next day, and what to do with two projects on one computer.
+This page gets you the exact lines to say in a new conversation in each tool, the lines to come back the next day, and
+what to do with two projects on one computer, for an owner who has Claude Code or Codex and has not set Kilburn up yet.
 
 ## Before you start
 

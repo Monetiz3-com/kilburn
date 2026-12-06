@@ -1,0 +1,1 @@
+A known issue is added that says plainly that Kilburn has not yet run on a real project, planned for the first real run before 0.9.2 is published; the voice inventory and guide are revised after the first review: the status line keeps that fact once, the tests are stated as what was run, and the direct answers about readiness and safety stay.

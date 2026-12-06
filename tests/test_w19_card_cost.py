@@ -121,7 +121,7 @@ class TwoCardsInTheReport(unittest.TestCase):
     def test_each_card_shows_its_attempts_rounds_minutes_and_tokens_or_that_none_were_reported(self):
         self.tick()
         lines = self.report()
-        for card, said in ((1, '1,200 tokens'), (2, 'tokens not reported')):
+        for card, said in ((1, '1,200 tokens'), (2, 'tokens unknown')):  # a run that reported none is unknown, not zero
             i = next(k for k, x in enumerate(lines) if '(card #%d)' % card in x)
             cost = lines[i + 1]
             self.assertRegex(cost, r'^  cost: \d+ attempts?, \d+ review rounds?, ')

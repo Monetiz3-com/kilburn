@@ -22,7 +22,7 @@ import sys; sys.path.insert(0, {tests!r})
 import _paths
 from sfk import common
 if {unlocked}:
-    common.fcntl = None
+    common.locks.AVAILABLE = False
 root, n = {root!r}, {n}
 for _ in range(n):
     common.git(root, 'worktree', 'prune', check=False)
@@ -34,7 +34,7 @@ import _paths
 from pathlib import Path
 from sfk import common
 if {unlocked}:
-    common.fcntl = None
+    common.locks.AVAILABLE = False
 root, n, bad = {root!r}, {n}, 0
 for _ in range(n):
     work = Path(tempfile.mkdtemp()) / 'w'
@@ -135,7 +135,7 @@ class AFetchNeverMeetsAWorktreeHalfMade(unittest.TestCase):
             out.append(common.git(root, 'fetch', '-q', 'origin', check=False))
             done.set()
 
-        with mock.patch.object(common, 'fcntl', common.fcntl if locked else None):
+        with mock.patch.object(common.locks, 'AVAILABLE', common.locks.AVAILABLE and locked):
             worker = threading.Thread(target=fetch)
             worker.start()
             waited = not done.wait(1.0)
@@ -189,7 +189,7 @@ class AStepWaitsForAnotherProcessesStep(unittest.TestCase):
             out.append(common.git(where[wait_in], *step, check=False).returncode)
             done.set()
 
-        with mock.patch.object(common, 'fcntl', common.fcntl if locked else None):
+        with mock.patch.object(common.locks, 'AVAILABLE', common.locks.AVAILABLE and locked):
             worker = threading.Thread(target=step_in_thread)
             worker.start()
             waited = not done.wait(1.0)  # still waiting a full second after it was started

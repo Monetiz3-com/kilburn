@@ -10,6 +10,7 @@ import tempfile
 from pathlib import Path
 
 import secretshapes
+from hostos import refusal
 
 from sfk import adapters, agents, leaks, sandbox, words
 from sfk.common import DEFAULTS, ROLES, FactoryError, clean_env, project_root, side_of
@@ -66,7 +67,7 @@ def shown(tool, folder):
     """The account a sign-in file names in plain words, or NOT_SHOWN."""
     src = tool.signin_source(folder) if folder else None
     try:
-        data = json.loads(src.read_text()) if src is not None and src.is_file() else {}
+        data = json.loads(src.read_text(encoding='utf-8')) if src is not None and src.is_file() else {}
     except (OSError, ValueError):
         data = {}
     found = [data[k] for k in SHOWN if isinstance(data, dict) and plain(data.get(k))]
@@ -145,6 +146,9 @@ def signed_in(cfg, side, model, out):
     gets (`agent_env`): installed is not signed in. True when it answered."""
     rt = adapters.for_model(model)
     limit = int(cfg.get('signin_timeout_seconds') or 60)
+    if refusal.agents_refused():  # a Windows host starts no agent, so none is asked
+        out('info    %s model sign-in is %s' % (side, refusal.NOT_TESTED))
+        return True
     if cfg.get('mode') == 'real':  # real work starts no agent outside the sandbox, so doctor sends none either
         out('info    %s model sign-in is not tested here: in real work a model tool starts only in the sandbox' % side)
         return True

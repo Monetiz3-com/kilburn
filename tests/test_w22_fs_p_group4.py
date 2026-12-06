@@ -34,15 +34,75 @@ class TheRemoteIsTheRepositoryNamed(Setup):
     def test_the_same_repository_asks_a_typed_question_and_goes_on_with_a_yes(self):
         self.remote('https://github.com/acme/widgets.git')
         self.by_hand(
-            [('is this the same repository', 'y'), ('When a change', 'no'), ('Write it', 'y'), ('Send the', 'n')]
+            [('Is this the repository you mean', 'y'), ('When a change', 'no'), ('Write it', 'y'), ('Send the', 'n')]
         )
         self.assertTrue([q for q in self.asked if q.startswith('Your remote is https://github.com/acme/widgets')])
         self.assertIn('wrote .factory/config.json', self.said())  # a typed yes goes on to the write
 
+    def enter_then(self, word):
+        """An owner who presses Enter first, and types `word` when the same question comes again."""
+        replies = iter(['', word])
+        return lambda: next(replies)
+
+    def test_an_ask_that_only_ever_answers_with_enter_is_refused_after_exactly_the_bound_and_not_before(self):
+        asked = []
+
+        def enter(prompt):
+            asked.append(prompt)
+            return ''
+
+        a = wizard.Asker(ask=enter, out=lambda *_: None)
+        with self.assertRaises(FactoryError) as e:
+            a('deploy_goes_live', 'a question', '', None, blank='Please type y or n.')
+        self.assertEqual(len(asked), wizard.BLANK_ASKS)
+        self.assertEqual(wizard.BLANK_ASKS, 50)
+        self.assertIn('nothing was typed', str(e.exception))
+
+    def test_forty_nine_enters_and_then_a_typed_answer_still_goes_on(self):
+        replies = iter([''] * 49 + ['no'])
+        a = wizard.Asker(ask=lambda _: next(replies), out=lambda *_: None)
+        self.assertEqual(a('deploy_goes_live', 'a question', '', None, blank='Please type y or n.'), 'no')
+
+    def test_enter_at_the_remote_question_asks_again_and_a_typed_yes_goes_on(self):
+        self.remote('https://github.com/acme/widgets.git')
+        self.by_hand(
+            [('Is this the repository you mean', self.enter_then('y')), ('When a change', 'no'), ('Write it', 'y')]
+        )
+        asked = [q for q in self.asked if q.startswith('Your remote is https://github.com/acme/widgets.git.')]
+        self.assertEqual(len(asked), 2)  # Enter did not end set-up: the question came again
+        self.assertIn('Please type y or n (n stops set-up).', self.said())
+        self.assertIn('Is this the repository you mean? (type y or n)', asked[0])
+        self.assertIn('wrote .factory/config.json', self.said())
+
+    def test_enter_at_the_goes_live_question_asks_again_and_a_typed_answer_goes_on(self):
+        self.remote('https://github.com/acme/widgets.git')
+        self.by_hand(
+            [('Is this the repository you mean', 'y'), ('When a change', self.enter_then('no')), ('Write it', 'y')]
+        )
+        self.assertEqual(len([q for q in self.asked if q.startswith('When a change')]), 2)
+        self.assertIn('Please type y or n (n says nothing goes live here; not sure counts as yes).', self.said())
+        self.assertIn('wrote .factory/config.json', self.said())
+
+    def test_enter_at_the_cloud_reach_question_asks_again_and_a_typed_answer_goes_on(self):
+        self.remote('https://github.com/acme/widgets.git')
+        self.by_hand(
+            [
+                ('Is this the repository you mean', 'y'),
+                ('Can this project', self.enter_then('not sure')),
+                ('When a change', 'no'),
+                ('Write it', 'y'),
+            ]
+        )
+        self.assertEqual(len([q for q in self.asked if q.startswith('Can this project')]), 2)
+        self.assertIn(
+            'Please type y or n (n says nothing here reaches a cloud or a server; not sure counts as yes).', self.said()
+        )
+        self.assertIn('wrote .factory/config.json', self.said())
+
     def test_a_no_stops_set_up_and_nothing_is_written(self):
         self.remote('https://github.com/acme/widgets.git')
         with self.assertRaises(FactoryError):
-            self.by_hand([('is this the same repository', 'n'), ('Write it', 'y')])
+            self.by_hand([('Is this the repository you mean', 'n'), ('Write it', 'y')])
         self.assertFalse((self.root / '.factory').exists())
 
     def test_another_repository_stops_before_any_question(self):

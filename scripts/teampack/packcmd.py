@@ -70,7 +70,7 @@ def add(root, cfg, gh, name, out=print):
     for src in sorted((KIT / 'packs' / name).rglob('*')):
         if src.is_file():
             dst = here / src.relative_to(KIT / 'packs' / name)
-            filesafe.put(root, dst, src.read_text())
+            filesafe.put(root, dst, src.read_text(encoding='utf-8'))
     return opened(root, cfg, gh, out)
 
 

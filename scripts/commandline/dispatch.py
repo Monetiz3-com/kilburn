@@ -5,7 +5,6 @@ choices in (`ready`, `runner_gh`, `merge_gh`); an exit code is whatever its bran
 
 import collections
 import json
-import signal
 import sys
 from importlib import import_module
 from pathlib import Path
@@ -13,11 +12,13 @@ from pathlib import Path
 import secretshapes
 from adoption import adopt, cutover
 from chatstart import handoff, namefold, planconvert
+from hostos import procs
+from hostos import refusal as host_refusal
 from kitkeeping import flowtable, fragments, publishcheck
 from lessons import propose as learn
 from maintainers import ceilings, demo
 from monitoring import review
-from onboarding import choose, install, setup, wizard
+from onboarding import choose, install, setup, steady, wizard
 from reporting import health, pagerender, report_wave, slotlines, summary
 from teampack import brief, packcmd
 
@@ -43,6 +44,8 @@ from sfk.github import GitHub
 
 def early(a, root):
     """The commands that need no settings: their exit code, or None when `a.cmd` is not one of them."""
+    if a.cmd in ('run', 'machine') and (why := host_refusal.agents_refused()):  # first, before any settings are read
+        raise FactoryError(why)
     if a.cmd == 'demo':
         return demo.run()
     if a.cmd == 'init':
@@ -57,7 +60,7 @@ def early(a, root):
         print(flowtable.flow_table(root))
         return 0
     if a.cmd == 'publish-check':
-        return 1 if publishcheck.run(root, terms_from=a.terms_from) else 0
+        return 1 if publishcheck.run(root, terms_from=a.terms_from, public=a.public) else 0
     if a.cmd == 'ceilings':
         return ceilings.run(root, a.ref, a.write, a.check)
     if a.cmd == 'setup':
@@ -66,7 +69,7 @@ def early(a, root):
             answers = None
             if a.answers:
                 try:
-                    answers = json.loads(Path(a.answers).read_text())
+                    answers = json.loads(Path(a.answers).read_text(encoding='utf-8'))
                 except (OSError, ValueError) as e:
                     raise FactoryError('setup: cannot read answers %s: %s' % (a.answers, e)) from None
                 if not isinstance(answers, dict):
@@ -150,9 +153,10 @@ def run(a, root, cfg, ready, runner_gh, merge_gh):
         why = runner.halted(root)
         if why:
             print('HALTED: %s (an owner runs `factory resume`)' % why)
-        health.status(runner_gh(ready(cfg)), cfg, root=root)
-        for line in slotlines.report(cfg, root):
-            print(line)
+        with steady.working('status', 'reading the cards and the page (still going)', root):
+            health.status(runner_gh(ready(cfg)), cfg, root=root)
+            for line in slotlines.report(cfg, root):
+                print(line)
         return 0
     if a.cmd == 'machine':  # the machine starts test servers around a grade: a stop ends them, as the runner's does
         if hasattr(sys.stdout, 'reconfigure'):  # a line reaches a pipe when it is said, not when the buffer fills
@@ -189,7 +193,10 @@ def run(a, root, cfg, ready, runner_gh, merge_gh):
     if a.cmd == 'choose':
         return choose.run(root, cfg, GitHub(cfg['repo'], cfg['tokens'].get('builder', '')), a.place)
     if a.cmd == 'adopt':
-        with adapters.guard(also=(signal.SIGHUP,)):  # its gate runs start servers: a stop ends them and its commands
+        with (
+            adapters.guard(also=(procs.HANGUP,)),  # its gate runs start servers: a stop ends them and its commands
+            steady.working('adopt', 'reading the project and its history (still going)', root),
+        ):
             adopt.run(root, cfg, runner_gh(ready(cfg)), builder=GitHub(cfg['repo'], cfg['tokens'].get('builder', '')))
         return 0
     if a.cmd == 'learn':
@@ -216,7 +223,7 @@ def run(a, root, cfg, ready, runner_gh, merge_gh):
         if a.action != 'check':
             plan.open_change(root, cfg, runner_gh(ready(cfg)), 'plan' if a.action == 'open' else 'lessons')
             return 0
-        return 1 if plan.run(root, cfg) else 0
+        return 1 if plan.run(root, cfg, contract=True) else 0
     if a.cmd == 'pack':
         gh = runner_gh(ready(cfg)) if a.action in ('add', 'open') else None
         return 1 if packcmd.run(root, cfg, a.action, a.name, gh) else 0
@@ -261,7 +268,7 @@ def run(a, root, cfg, ready, runner_gh, merge_gh):
         git(root, 'fetch', '-q', 'origin', '+refs/heads/%s:refs/remotes/origin/%s' % ((cfg['main'],) * 2))
         table = tasks.prd_table(root, 'refs/remotes/origin/' + cfg['main'])
         if a.check:
-            if tasks.check_table(Path(a.check).read_text(), table):
+            if tasks.check_table(Path(a.check).read_text(encoding='utf-8'), table):
                 print('prd-table: %s matches main' % a.check)
                 return 0
             print('prd-table: %s does not match main; the table from main is:\n%s' % (a.check, table))

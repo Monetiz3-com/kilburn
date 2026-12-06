@@ -46,7 +46,7 @@ def asker(launch, cfg, role, folder):
 
 def launcher(cfg, root):
     """The runner's own launch: behind its relay, in the sandbox the project's settings name."""
-    return relay.launcher(cfg, root, wrap=sandbox.wrapper(cfg, root))
+    return relay.launcher(cfg, root, wrap=sandbox.wrapper(cfg, root), cardless=True)
 
 
 def real(cfg, root, role='spec_writer', cfg_for=None):

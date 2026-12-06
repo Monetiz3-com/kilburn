@@ -1,0 +1,1 @@
+The report of a finished new home (`factory fresh --state`, and the end of a take-over) now names each file the copy left out as a secret, and says how to add it by hand. Before, it gave only a count and a hash.

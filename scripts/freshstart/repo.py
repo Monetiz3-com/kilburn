@@ -270,7 +270,7 @@ def stop(root, named=None, said='', out=print, folder=False):
     git_stop()
     if named is None:
         try:
-            named = json.loads(config_path(root).read_text()).get('repo') or ''
+            named = json.loads(config_path(root).read_text(encoding='utf-8')).get('repo') or ''
         except (OSError, ValueError, AttributeError):
             named = ''
     if folder and (why := setupstops.folder_stop(root)):

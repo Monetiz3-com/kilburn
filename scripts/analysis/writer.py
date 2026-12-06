@@ -66,13 +66,13 @@ def problem(root, ref, paragraph, listed, lines):
     if not isinstance(paragraph.get('text'), str) or not paragraph['text'].strip():
         return 'it has no text'
     files = paragraph.get('files')
-    if not isinstance(files, list) or not files or not all(f in listed for f in files):
+    if not isinstance(files, list) or not files or not all(isinstance(f, str) and f in listed for f in files):
         return 'it lists no file, or a file that was not given'
     if not isinstance(quotes, list) or not quotes:
         return 'it quotes no line'
     for q in quotes:
         path = q.get('path') if isinstance(q, dict) else None
-        if path not in files:
+        if not isinstance(path, str) or path not in files:
             return 'a quote is of a file the paragraph does not list'
         entry = {'touches': [{'path': path, 'quote': q.get('quote')}]}
         said = trace.entry_problems(root, ref, 'analysis', 'paragraph', entry, lines)

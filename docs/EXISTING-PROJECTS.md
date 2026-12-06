@@ -1,11 +1,11 @@
 # Bringing an existing project
 
-> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
+> **Kilburn**: From functional spec to finished software.
+
+This page gets a large project you already have onto Kilburn, in eight steps with a first week laid out day by day, for
+the team that works on it.
 
 In this page `factory COMMAND` is short for `python3 $KIT/scripts/factory.py COMMAND`, run in your project's folder; `$KIT` is the folder the kit was cloned into.
-
-This page takes a team through bringing a large project it already has to Kilburn, in eight steps, with a first week
-laid out day by day.
 
 ## Before you start
 
@@ -144,7 +144,7 @@ more existing code than one builder can read, a requirement that no task serves
 model plans one area first, after showing you what the map says and asking which part to plan; before it chooses, it lists the old tasks that span areas and asks you whether any blocks the first area, and a later wave may name several areas. Open issues and pull requests from before adoption are not taken over: to have the factory do one, plan it as a task.
 
 **A home for your functional specification.** Put the document in `docs/plan/functional/<name>.md`, as you wrote it.
-`factory plan ids <file>` splits it into units (a list item, a paragraph or a table under a heading), gives each a
+`factory plan ids <file>` splits it into units (a list item, a paragraph or a row of a table under a heading), gives each a
 requirement id and a line in the product document, and keeps the ids beside it, so a second run gives the same ids. A
 unit whose words changed keeps its id and is marked changed, and the kit follows it to the tasks that serve it as it
 follows any changed requirement; a unit that is gone is retired and its id is never given again. A fenced block belongs
@@ -287,8 +287,8 @@ Where a step names something this page says is not built yet, that step does les
 ## 8. What is not built, and said so
 
 - Reading a compiler's own index of the project, where one exists.
-- A table in a functional specification is one requirement, not one per row: a change to any row marks the whole
-  table changed.
+- A table made into one requirement before 0.9.3 stays one requirement until a replan names its rows (they are
+  requirements of their own already); a table written in HTML, or one whose cells hold an escaped `|`, is one unit.
 - Understanding what a data job reads and writes: tables, columns, queries held in text.
 - Hosts other than GitHub; release branches; runners on several machines for one project.
 - Search of the code by meaning. The map's search finds words; the `map ask` command has a model turn a question into

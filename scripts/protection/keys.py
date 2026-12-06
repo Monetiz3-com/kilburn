@@ -6,6 +6,8 @@ import json
 import secrets
 from pathlib import Path
 
+from hostos import textio
+
 KEPT, KEY = '.factory/state/probes-passed.json', '.factory/state/probe-key'
 QUESTION = (
     'Use two GitHub accounts, not three? One builds; the other reviews and lands, by keys of narrow powers. The runner '
@@ -29,11 +31,11 @@ def fingerprint(root, role, tok):
 def read(root):
     """What has passed; a file that cannot be read, or is no table, is no pass."""
     try:
-        got = json.loads(Path(root, KEPT).read_text())
+        got = json.loads(Path(root, KEPT).read_text(encoding='utf-8'))
     except (OSError, ValueError):
         return {}
     return got if isinstance(got, dict) else {}
 
 
 def keep(root, role, tok):
-    Path(root, KEPT).write_text(json.dumps(dict(read(root), **{role: fingerprint(root, role, tok)})))
+    textio.write_text(Path(root, KEPT), json.dumps(dict(read(root), **{role: fingerprint(root, role, tok)})))

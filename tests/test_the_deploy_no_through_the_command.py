@@ -37,7 +37,14 @@ class ATypedNoOverFilesNotReadIsNotRecorded(Setup):
         with _paths.real_owner_checks(from_main=True), mock.patch('sfk.common.owner_asks'):
             with mock.patch.object(deploysigns, 'signs', return_value=found):
                 try:  # practice mode has no sandbox: "not sure" is refused at the end, and nothing is kept
-                    self.by_hand([('When a change', 'no'), ('Write it', 'y'), ('Send the', 'n')])
+                    self.by_hand(
+                        [
+                            ('When a change', 'no'),
+                            ('Can this project', 'not sure'),
+                            ('Write it', 'y'),
+                            ('Send the', 'n'),
+                        ]
+                    )
                 except FactoryError:
                     pass
         return self.said()
@@ -82,7 +89,7 @@ def a_project_that_can_go_live():
 
 
 TYPED = [  # every question this walk meets, with its answer: one this list does not name fails the walk
-    (r'same repository', 'y'),
+    (r'the repository you mean', 'y'),
     (r'two GitHub accounts', 'n'),
     (r'Allow one model family for both', 'y'),
     (r'practice or real', 'practice'),
@@ -291,7 +298,7 @@ class TheDayOfAProjectTheScanCutsWithTheDefaultPair(unittest.TestCase):
             (r'larger than the scan reads', 'I have checked: nothing here goes live'),
             (r'type its name \(no, nothing here reaches a cloud\)', 'no, nothing here reaches a cloud'),
             (r'A model tool whose guard is not yet shown', 'no'),
-            (r'same repository', 'y'),
+            (r'the repository you mean', 'y'),
             (r'two GitHub accounts', 'n'),
             (r'practice or real', 'practice'),
             (r'does anything build or go live', 'no'),

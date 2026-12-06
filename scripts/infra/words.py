@@ -51,6 +51,7 @@ NEEDS_UNCHECKED = (
 )
 NO_REFUSED = 'the list of changes that need a second yes cannot be read, so nothing is applied'
 MOVED = 'the account changed since the plan, so nothing was applied: make the change again so that it is planned again'
+REPLANNED = 'the account changed since the plan, so nothing was applied: a new plan %s was made and needs your yes'
 CUT = 'the machine stopped in the middle of applying plan %s: it is looked at again before anything more is applied'
 APPLYING = 'applying %s; was %s'
 APPLIED = 'applied %s'

@@ -21,6 +21,7 @@ Step 9. You are a fresh agent on the secondary side, not the builder. You start 
    Also a file that the test runner's own configuration loads (a plug-in or `conftest` named in pytest.ini, tox.ini or setup.cfg, even one that was there before): the build may have added it.
 5. Write each finding with the exact file and line and the concrete failure: the input, the state and the bad outcome. For a serious one, say why the tests and the gate miss it, or drop it.
 6. Split findings into blockers and suggestions. Send back only for blockers; list suggestions apart, marked optional. Never send style nits: they cost a round and fix nothing.
+   A blocker is the one line the prompt shows (`Blocker: <id> <file:line> actual: … expected: …`): a request for changes without it is not sent back.
 7. Compare the card's Reach section with the evidence block "Who else uses the changed files": a file that imports a changed or renamed name and was not handled is a blocker. The claim's words
    decide nothing, and a list of imports only proves little. Zero findings is a valid result. Say so plainly. Do not invent one to look useful.
 8. In a later round, read only what changed since the version the previous result names. Compare the fix with that before-fix state. Reject a fix that deletes or weakens a test, or changes

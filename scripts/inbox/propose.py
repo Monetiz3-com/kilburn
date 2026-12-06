@@ -40,7 +40,7 @@ MOST_PER_PASS = 3  # runs started in one pass: a run that keeps failing does not
 
 def stdout_of(log):
     """What the model printed, from the log `agents.launch` writes."""
-    text = Path(log).read_text()
+    text = Path(log).read_text(encoding='utf-8')
     return text.split('--- stdout\n', 1)[-1].split('\n--- stderr', 1)[0]
 
 

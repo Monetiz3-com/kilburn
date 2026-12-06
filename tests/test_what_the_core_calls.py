@@ -25,9 +25,36 @@ CLASSES = ('reads', 'draws', 'tool', 'owed')
 RECORDED_OWED_LINES = 191  # the debt as recorded: it may fall (lower this number), it may not grow
 
 TABLE = {
+    # brief (what a card asked for: the core judges by what it returns)
+    'brief.body.how': 'reads',  # whether a card's body is the queue's own and unedited, and how it differs
+    'brief.body.stamp': 'draws',  # the closing mark of a card's body: text the queue reads back as a fact
+    'brief.cards.Cards': 'reads',  # the cards of a plan's tasks found by the task's id: facts the queue judges by
+    'brief.signature.task_key': 'reads',  # the id of a task from its marker: a fact the lookup uses
+    'brief.labels.to_add': 'reads',  # the risk labels the plan names that a card lacks: facts the queue acts on
+    'brief.labels.dropped': 'reads',  # the risk labels the plan once named and no longer does: facts the queue says
+    'brief.labels.unsaid': 'reads',  # which of them the card has not been told of yet
+    'brief.labels.NOTE': 'draws',  # the words of the one note about a risk label the plan dropped
+    'brief.labels.BACK': 'draws',  # the words of the one note that a label the plan names is back
+    'brief.labels.unsaid_back': 'reads',  # which of those labels the card has not been told came back
+    'brief.guard.compare': 'reads',  # whether the recorded signature is the card's now: a fact each side words itself
+    'brief.guard.current': 'reads',  # the signature of the card's brief now: a fact the check compares
+    'brief.guard.line': 'reads',  # the words of the runner's record of the brief shown: a format `seen` reads
+    'brief.guard.seen': 'reads',  # the signature the newest record names: a fact the check compares
+    'brief.guard.REASON': 'draws',  # the words of the refusal the core makes when the two differ
+    'brief.rounds.ROUND_KEYS': 'reads',  # the names of the counters that count review rounds: data judged by
+    'brief.rounds.before_recut': 'reads',  # the builds a card had had when its re-cut landed: a number the park says
+    'brief.rounds.recut_line': 'draws',  # the words of the runner's record of a landed re-cut, read back as a fact
+    'brief.rounds.line': 'draws',  # the words of one more count on the record, with the rejected head
+    'brief.rounds.heads': 'reads',  # the distinct heads the ledger holds as rejected: what a hold is counted against
+    'brief.rounds.counted': 'reads',  # whether the ledger already holds a round for a head: a fact the runner acts on
+    'brief.rounds.builds': 'reads',  # how many builds a card has had: a number the park's words say
+    'brief.signature.changed': 'reads',  # which keys of a card's signature differ from the build's: facts judged
+    'brief.text.sections': 'reads',  # the card's sections with a code fence respected: facts `card_problems` judges by
+    'brief.text.open_fence': 'reads',  # whether the text ends in a fence never closed: a fact the problems say
     # circling (the words for one failure on several cards)
     'chatstart.family.CI_MARKERS': 'reads',  # the variables a shared build server sets: data the core judges by
     'chatstart.family.SHARED': 'draws',
+    'chatstart.family.LOCAL_DEV': 'draws',
     'chatstart.family.TOOL_PREFIXES': 'reads',  # a family name's start and the tool it stands for
     'chatstart.filesafe.put': 'tool',  # writes one file of the project, no link followed
     'protection.proposed.not_run_words': 'draws',  # why the loop does not run a pull request: words of a line it prints
@@ -57,6 +84,10 @@ TABLE = {
     'adoption.adopt.observations': 'draws',
     'adoption.adopt.observed_findings': 'draws',
     'adoption.adopt.record_openings': 'owed',
+    'goalcheck.passes.pass_once': 'tool',  # runs the goal journey and its control on the delivered version, records
+    'rerun.decide.facts': 'reads',  # the facts of the kit's own second run: the core decides what they refuse
+    'adoption.adopt.unrecorded_factory_prs': 'reads',  # the factory-account pull requests no record names: a listing
+    'adoption.adopt.record_opening': 'tool',  # writes the runner's record that a pull request is one it opened
     'adoption.adopt.recorded_opening': 'owed',
     'adoption.adopt.run': 'tool',
     'adoption.cutover.HELD_MARKS': 'reads',
@@ -72,10 +103,39 @@ TABLE = {
     # the inbox, a card's own question: the fact the core judges, the filing after a run, the prompt text
     'depspecs.pyproject.CannotRead': 'reads',
     'depspecs.pyproject.pyproject_specs': 'reads',
+    # `factory plan open`: the card, the branch and the pull request of a plan change (the core checks, this publishes)
+    'reporting.queuewords.closed_words': 'draws',  # the words for why a closed card did not land
+    'reporting.queuewords.closed_by': 'draws',  # the words for who closed a pull request
+    'reporting.queuewords.closer': 'reads',  # who GitHub's events name as the one who closed it
+    'planning.goals.end_of': 'reads',  # how a card ended: its labels and state
+    'planning.goals.failed': 'reads',  # the cards of a goal that failed, once each
+    'planning.goals.limit_reached': 'reads',  # whether a goal has used up its replans
+    'planning.goals.root_of': 'reads',  # the end of a chain of replaces
+    'planning.goals.standing': 'reads',  # the runner's own goal_more and goal_drop lines on a card
+    'planning.goals.lookalike': 'reads',  # a task that repeats the title or the files of one whose card failed
+    'planning.goals.parked_end': 'reads',  # how a card that waits for a person ended, from its own state
+    'planning.goals.problems': 'reads',  # what the plan check says about the links of a replacement to its task
+    'planning.landing.delivered': 'reads',  # whether a merge reached the project's main: GitHub's answer
+    'planning.landing.pick_pr': 'reads',  # a pull request as the card reads it
+    'planchange.openchange.branch_of': 'reads',
+    'planchange.openchange.kept_card': 'reads',  # the card an earlier run kept: a look at GitHub
+    'planchange.openchange.open_pull_request': 'tool',  # the publication itself
+    'planchange.openchange.take_on': 'tool',
+    'planchange.openchange.waits': 'draws',  # the words of the refusal while another plan change is open
     'evidencewords.reach.reach_evidence': 'reads',
     'evidencewords.retry.retry_items': 'draws',
     'inbox.questions.asked': 'reads',
     'inbox.questions.file_question': 'tool',
+    'inbox.questions.file_words': 'tool',  # keeps the words a run asks the owner as the card's own question
+    'readback.reading.read': 'reads',  # the lines a run printed, as data
+    'readback.reading.invented': 'reads',  # which named callers the code on main does not show
+    'readback.reading.unnamed': 'reads',  # the files the map adds that the read-back did not name
+    'readback.words.state': 'reads',  # the runner's own read-back lines: how many askings, and the newest result
+    'readback.words.started': 'draws',
+    'readback.words.comment': 'draws',  # the runner's comment, the builder's words quoted as data
+    'readback.words.again': 'draws',
+    'readback.words.question': 'draws',
+    'readback.words.for_prompt': 'draws',  # the block the builder and the reviewers are shown
     'inbox.questions.for_card': 'draws',
     'inbox.source.of_card': 'reads',  # the item a card came from, said on its run's record
     # the inbox: what the owner says, kept, proposed and confirmed
@@ -183,6 +243,7 @@ TABLE = {
     'freshstart.surfacenames.ere': 'reads',  # a name written as a POSIX pattern that matches it literally: a search
     'freshstart.newhome.plain': 'draws',  # a name cleaned of control characters for a sentence
     'freshstart.reads.NAMES': 'reads',
+    # signed on the track W reviewer's reading, 3 December 2026; gates.py runs it in the proof, judged by its exit:
     'projectasks.testsfound.manager': 'reads',  # the package manager and test command the project's own files name
     'projectasks.testsfound.of': 'reads',  # the package manager the project's files name: a read
     'projectasks.proofnotice.clean': 'reads',  # makes the scratch copy the proof runs on; the proof is the core's
@@ -223,6 +284,8 @@ TABLE = {
     'management.copyroom.numbers': 'reads',  # what a full copy needs and what is free: the core compares and refuses
     'management.copyroom.TOO_BIG': 'draws',  # the sentence of that refusal
     'management.copyroom.SHORT': 'draws',  # the sentence of a grade not run for want of disk
+    'management.copyroom.free_mb': 'reads',  # the megabytes free on the disk the kit's copies are on
+    'management.copyroom.where_copies': 'reads',  # the folder the kit's copies are made in
     'management.copyroom.area_mb': 'reads',  # what one agent's work area takes, measured from git
     'freshstart.homeconfig.odd': 'reads',  # the setting a new home's own file holds that steers git; the core refuses
     'freshstart.standing.listed': 'reads',  # the owner's standing answers, for the page's data
@@ -262,6 +325,9 @@ TABLE = {
     'freshstart.runsigns.snapshot': 'reads',
     'freshstart.runsigns.substituted': 'reads',
     'freshstart.runsigns.refusal': 'reads',
+    'agentguard.codeok.declared_commands': 'reads',  # the owner's declared checks, split at the joins
+    'agentguard.tooloptions.runner_inner': 'reads',  # the command a launcher (`uv run`) runs, judged as typed
+    'agentguard.tooloptions.loader_refusal': 'reads',  # the sentence for a tool told to load a file the task wrote
     'secretshapes.spans': 'reads',
     'secretshapes.pushed': 'reads',
     'secretshapes.history_route': 'reads',
@@ -299,6 +365,27 @@ TABLE = {
     'infra.reading.named': 'reads',
     'infra.reading.program': 'reads',
     'infra.rolewords.store_fix': 'draws',
+    'hostos.locks.lock': 'tool',  # the one exclusive file lock (fcntl or msvcrt): a mechanism the core takes turns by
+    'hostos.locks.AVAILABLE': 'reads',  # whether the computer has a file lock at all
+    'hostos.procs.STOPS': 'reads',  # the signals that stop the runner on this computer
+    'hostos.procs.adopt': 'tool',  # puts a child into the Job Object that ends with the runner (Windows)
+    'hostos.procs.alive': 'reads',  # whether a process or its group is there
+    'hostos.procs.new_group': 'tool',  # the arguments that start a child as the leader of its own group
+    'hostos.procs.release': 'tool',  # lets go of a child's job
+    'hostos.procs.started': 'reads',  # when a process started, on Windows
+    'hostos.procs.stop': 'tool',  # ends a child's group
+    'hostos.procs.timer': 'tool',  # a timer that calls back after some seconds (an alarm signal, or a watchdog thread)
+    'hostos.shell.argv': 'tool',  # the argv that runs a project command line through the computer's shell
+    'hostos.shell.quote': 'tool',  # words made into one command line for the shell that reads it
+    'hostos.shell.guarded': 'tool',  # a hook's command line that makes a failure to start a refusal (exit 2)
+    'hostos.textio.write_text': 'tool',  # writes a text file as UTF-8 with line feeds, the same bytes on every computer
+    'hostos.account.gid': 'reads',  # the account's group number (0 where there is none)
+    'hostos.account.uid': 'reads',  # the account's user number (0 where there is none)
+    'hostos.account.owns': 'reads',  # whether a file is the account's own
+    'hostos.safeopen.open_file': 'tool',  # opens a file as one file of its own: no link, no waiting on a pipe
+    'hostos.safeopen.open_in': 'tool',  # the same for a name in a folder
+    'hostos.procs.HANGUP': 'reads',  # the signal set-up also stops on
+    'hostos.refusal.agents_refused': 'reads',  # a fact about the computer: the core refuses to start an agent by it
     'infra.probe.key': 'reads',
     'freshstart.repo.practice_stop': 'draws',  # the words of practice mode's stop: the core still decides to stop
     'setupguard.guard.MASTER_TAKEN': 'draws',  # the one sentence for a master document already in place
@@ -455,10 +542,46 @@ TABLE = {
     'freshstart.surfacenames.CHOOSE_MEANS': 'draws',
     'freshstart.surfacenames.CHOOSE_TODO': 'draws',
     'freshstart.surfacenames.SCOPE': 'draws',
+    # reviewing (a review's blocker lines)
+    # signed on the track C reviewer's reading, 3 December 2026; flow.py maps its state and decides with other facts:
+    'reviewing.blockers.judge': 'reads',  # returns blocker, inherited or advisory for a review's text: the core decides
+    'reviewing.blockers.reach': 'reads',  # the length of the files a blocker cites: facts the core judges by
+    'reviewing.blockers.outside': 'reads',  # how many cited lines lie outside the patch: a flag for the owner, no gate
+    'reviewing.blockers.KEEP': 'reads',  # how many remarks are kept
+    'reviewing.followup.ASK': 'draws',  # the sentence the reviewer is asked
+    'reviewing.followup.NONE': 'draws',  # the sentence of the park
+    'reviewing.followup.KEPT': 'reads',  # how many heads the follow-up card keeps
+    'reviewing.followup.add': 'draws',  # the follow-up card's body
+    'reviewing.followup.title': 'draws',
+    'reviewing.followup.line': 'draws',  # the page line
+    'reviewing.ledger.read': 'reads',  # the runner's own hold and accept lines: facts the core judges by
+    'reviewing.ledger.accepted_line': 'draws',  # the text of one ledger line the runner writes
+    'reviewing.ledger.hold_line': 'draws',
+    'reviewing.blockers.context': 'reads',  # what a judgment is held against, from the card's facts
+    'management.pagewords.choice_word': 'draws',
+    # signed on the track Q reviewer's reading, 2 December 2026; the core refuses on it:
+    'plandecide.namelookup.resolve': 'reads',
+    'plandecide.decider.spec_problems': 'reads',  # the lines of a spec's acceptance section that decide nothing
+    'plandecide.decider.plan_lines': 'reads',  # (problems, notes) of a plan's acceptance lines
+    'plandecide.decider.lines_on_main': 'reads',  # the acceptance lines main already holds
+    'plandecide.rows.row_of': 'reads',  # the whole-table unit a PRD line is a row of
+    'plandecide.namelookup.SAID': 'draws',  # the words of a note, by which way the name was found
+    'reviewing.defectcard.BRAKE_EACH': 'reads',  # how many linked defect cards one card may open
+    'reviewing.defectcard.BRAKE_OPEN': 'reads',  # how many are open in all before none is opened
+    'reviewing.defectcard.MARK': 'reads',  # the mark a linked defect card carries: what makes it need a person's trust
+    'reviewing.defectcard.key': 'reads',  # the name of a cause (the card is looked up by it)
+    'reviewing.defectcard.find': 'reads',  # the card of a cause, open or closed
+    'reviewing.defectcard.open_ones': 'reads',  # how many linked defect cards are open
+    'reviewing.defectcard.status': 'reads',  # whether a linked defect card landed, was dropped or is open
+    'reviewing.defectcard.title': 'draws',
+    'reviewing.defectcard.body': 'draws',  # the card's text, the reviewer's words quoted as data
+    'reviewing.defectcard.record': 'draws',  # the runner's creation comment on a defect card, with the mark
+    'reviewing.defectcard.linked': 'draws',  # the comment on the card that found it
+    'reviewing.defectcard.also': 'draws',  # the comment on the defect card for each card that found it
+    'reviewing.goalcontract.present': 'reads',  # whether the requirement file holds the section (the owner's opt-in)
+    'reviewing.goalcontract.problems': 'reads',  # what the section lacks, as lines: the core decides whether to refuse
 }
-ASK = {
-    'projectasks.testsfound.manager'
-}  # a name whose class is its builder's reading, not yet signed by a reviewer, goes here
+ASK = set()  # a name whose class is its builder's reading, not yet signed by a reviewer, goes here
 FOLDERS = sorted(d.name for d in SCRIPTS.iterdir() if (d / '__init__.py').is_file() and d.name != 'sfk')
 
 

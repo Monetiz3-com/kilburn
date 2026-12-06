@@ -17,6 +17,8 @@ import shlex
 import sys
 from pathlib import Path
 
+from hostos import textio
+
 from sfk.common import FactoryError, NoRoom
 
 UNREADABLE = '?'  # stands for the hidden files when the list cannot be read
@@ -119,7 +121,7 @@ def prepare(root, path, start, hidden, git, branch=None, include=None):
         git(path, 'rev-parse', '--path-format=absolute', '--git-path', 'info/sparse-checkout').stdout.strip()
     )
     listing.parent.mkdir(parents=True, exist_ok=True)
-    listing.write_text(''.join(x + '\n' for x in include or ['/*']) + ''.join(x + '\n' for x in lines(hidden)))
+    textio.write_text(listing, ''.join(x + '\n' for x in include or ['/*']) + ''.join(x + '\n' for x in lines(hidden)))
 
 
 def add(root, path, start, hidden, git, branch=None, include=None):
@@ -185,7 +187,7 @@ def retarget(root, cfg, path, start, git, only, what):
     listing = Path(
         git(path, 'rev-parse', '--path-format=absolute', '--git-path', 'info/sparse-checkout').stdout.strip()
     )
-    have = listing.read_text() if listing.is_file() else None
+    have = listing.read_text(encoding='utf-8') if listing.is_file() else None
     want = ''.join(x + '\n' for x in only or ['/*']) + ''.join(x + '\n' for x in lines(hidden))
     if have == want or (have is None and only is None and not hidden):
         return False
@@ -200,9 +202,9 @@ def retarget(root, cfg, path, start, git, only, what):
     git(path, 'config', '--worktree', 'core.sparseCheckout', 'true')
     git(path, 'config', '--worktree', 'core.sparseCheckoutCone', 'false')
     listing.parent.mkdir(parents=True, exist_ok=True)
-    listing.write_text(want)
+    textio.write_text(listing, want)
     if git(path, 'sparse-checkout', 'reapply', check=False).returncode:  # the index is kept: a staged file stays
-        listing.write_text(have or '/*\n')
+        textio.write_text(listing, have or '/*\n')
         return False
     return True
 
@@ -249,7 +251,7 @@ def into(box, hidden, git):
     git(box, 'config', 'core.sparseCheckoutCone', 'false')
     listing = Path(git(box, 'rev-parse', '--path-format=absolute', '--git-path', 'info/sparse-checkout').stdout.strip())
     listing.parent.mkdir(parents=True, exist_ok=True)
-    listing.write_text('/*\n' + ''.join(pattern(f) + '\n' for f in hidden))
+    textio.write_text(listing, '/*\n' + ''.join(pattern(f) + '\n' for f in hidden))
     for how in (
         '-mu',
         '--reset',
@@ -309,7 +311,11 @@ def names_in(where):
     if not where:
         return []
     try:
-        got = [x for x in Path(where).read_text().split('\n') if x.strip()] if Path(where).is_file() else []
+        got = (
+            [x for x in Path(where).read_text(encoding='utf-8').split('\n') if x.strip()]
+            if Path(where).is_file()
+            else []
+        )
     except (OSError, ValueError):
         got = []
     return [x for x in got if x != NONE] if got else [CUT]
@@ -322,7 +328,7 @@ def listed(where):
     if where is None:
         return []
     try:
-        got = [x for x in Path(where).read_text().split('\n') if x] if Path(where).is_file() else []
+        got = [x for x in Path(where).read_text(encoding='utf-8').split('\n') if x] if Path(where).is_file() else []
     except (OSError, ValueError):
         got = []
     return got or [UNREADABLE]
@@ -334,7 +340,7 @@ def write(run_dir, hidden, name='hidden.txt'):
     file, and never in the environment, which Linux limits to 131,072 bytes for one string."""
     path = Path(run_dir) / name
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text('\n'.join(hidden) if hidden else NONE)  # an empty list says so, to be told from damage
+    textio.write_text(path, '\n'.join(hidden) if hidden else NONE)  # an empty list says so, to be told from damage
     path.chmod(0o644)
     return str(path)
 

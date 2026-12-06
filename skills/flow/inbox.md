@@ -5,6 +5,7 @@ description: Keep what the owner says in passing in the inbox so it is not lost,
 
 # Keep what is said, ask what you must
 Every `factory` command here is run as `python3 $KIT/scripts/factory.py COMMAND`, in the project's path (go there with `cd` first); `$KIT` is the kit's folder.
+Inside an agent's run the guard runs no command named by a variable: run `echo $KIT` once and write the folder it prints out in full.
 
 ## When
 

@@ -10,7 +10,7 @@ from pathlib import Path
 from freshstart import madeby, namecheck
 from setupguard import guard
 
-from . import namefold
+from . import namefold, namegroups
 
 ASK = (
     'Which names must never appear in anything posted: a person, a company, a client, a project or a computer? Give '
@@ -58,7 +58,7 @@ def exclude(root):
     if r.returncode:
         return False
     path = Path(root) / r.stdout.strip()
-    if leaks.TERMS_FILE not in (path.read_text().splitlines() if path.exists() else []):
+    if leaks.TERMS_FILE not in (path.read_text(encoding='utf-8').splitlines() if path.exists() else []):
         madeby.excluded(guard.write, root, path, leaks.TERMS_FILE)  # in the marker too, and the kit's record
     return True
 
@@ -98,7 +98,9 @@ def lines(text, listed):
         ]
     looks = namecheck.candidates(text)
     return [
-        'Words and links that look like names: ' + ', '.join(looks) if looks else 'No word or link looks like a name.',
+        'Words and links that look like names: ' + namegroups.cut(looks)
+        if looks
+        else 'No word or link looks like a name.',
         'Nothing is posted until you say yes: that none of this is private. A private name goes on your list first.',
     ]
 
@@ -125,21 +127,17 @@ def on_main(root, ref, words):
     project's own word). Main is read whole when it holds MOST_ALL bytes of text or less; past that it is never
     loaded: git is asked for a group of words at a time (`held`), and a run that cannot finish says so and goes on from
     what it kept."""
+    from namesearch import search
+
     from sfk.common import git
 
     from .planconvert import LISTS, SKIP
 
-    r = git(root, 'ls-tree', '-r', '-l', '--full-tree', ref, check=False)
-    paths, total = [], 0
-    for row in r.stdout.splitlines() if r.returncode == 0 else []:
-        meta, _, path = row.partition('\t')
-        size = int(meta.split()[-1]) if meta.split()[-1].isdigit() else 0
-        *folders, name = path.split('/')
-        if size <= MOST_FILE and not SKIP & set(folders) and not LISTS.fullmatch(name):
-            paths.append(path)
-            total += size
+    files = search.files_of(root, ref, MOST_FILE, SKIP, LISTS)
+    total = sum(size for _, size in files)
     if total > MOST_ALL:
-        return held(root, ref, words)
+        return held(root, ref, words, files)
+    paths = [p for p, _ in files]
     print('Reading main (%d files, %d KB of text).' % (len(paths), total // 1000), file=__import__('sys').stderr)
     text = ''.join(
         git(
@@ -189,78 +187,18 @@ def groups_of(words, size):
     return out
 
 
-def _cache(root, commit):
-    import json
-
-    try:
-        got = json.loads(Path(root, CACHE).read_text())
-        if got.get('commit') == commit:
-            return got
-    except (OSError, ValueError, AttributeError):
-        pass
-    return {'commit': commit, 'found': [], 'absent': [], 'size': GROUP}
-
-
-def held(root, ref, words):
-    """The `words` that git finds in main's text files, looked up a group at a time (one pass of git over main for each
-    group) and kept for this commit of main, so that a second run goes on from what the first found. A run that
-    cannot finish in ALL_SECONDS says how far it got and stops: the names are never asked by what the clock reached, so
-    the list the owner says yes to is the same each time."""
-    import json
-    import sys
-    import tempfile
-
-    from sfk.common import FactoryError, git, run
+def held(root, ref, words, files=None):
+    """`namesearch.search.held` with this module's bounds: the words that git finds in main's counted text files."""
+    from namesearch import search
 
     from . import filesafe
-    from .planconvert import SKIP
+    from .planconvert import LISTS, SKIP
 
-    out = [':(exclude,glob)**/%s/**' % d for d in sorted(SKIP)]
-    out += [':(exclude,glob)**/%s' % x for x in ('*.lock', '*-lock.*', 'requirements*.txt', 'constraints*.txt')]
-    commit = git(root, 'rev-parse', ref, check=False).stdout.strip()
-    kept = _cache(root, commit) if commit else {'commit': '', 'found': [], 'absent': [], 'size': GROUP}
-    done = set(kept['found']) | set(kept['absent'])
-    todo = [w for w in words if w not in done]
-    stop, late = CLOCK() + ALL_SECONDS, False
-    todo and print('Looking up %d names on main; a large main takes minutes.' % len(todo), file=sys.stderr)
-    for plain in (False, True):  # a link or an address is looked for as it is; the rest as whole words
-        mine = [w for w in todo if (w.startswith(('http://', 'https://')) or '@' in w) == plain]
-        for group in groups_of(mine, kept['size']):
-            left = stop - CLOCK()
-            if left <= 0:
-                late = True
-                break
-            with tempfile.NamedTemporaryFile('w', suffix='.txt') as f:
-                f.write('\n'.join(group) + '\n')
-                f.flush()
-                # --no-color: with colour git hunts every match of a long line again, and a long line never ends
-                cmd = ['git', 'grep', '-h', '-I', '-F', '--no-color', *([] if plain else ['-w']), '-f', f.name]
-                cmd += [ref, '--', '.']
-                r = run(cmd + out, cwd=str(root), timeout=min(CALL_SECONDS, left))
-            if r.returncode not in (0, 1):  # too slow (or git failed): a smaller group next time
-                kept['size'] = max(10, len(group) // 2)
-                late = True
-                break
-            seen = judged(r.stdout, stop)  # the lines git found, judged by the rule of the whole read
-            if seen is None:  # the budget ended while the lines were read: the group is not an answer
-                late = True
-                break
-            kept['found'] += [w for w in group if w in seen]
-            kept['absent'] += [w for w in group if w not in seen]
-            done |= set(group)
-            print('Looked up %d of %d names on main.' % (len(done & set(words)), len(words)), file=sys.stderr)
-            commit and filesafe.write(root, CACHE, json.dumps(kept) + '\n')  # kept after each group: a kill loses none
-        if late:
-            break
-    if commit:
-        filesafe.write(root, CACHE, json.dumps(kept) + '\n')
-    if late:
-        raise FactoryError(
-            'Main is too large to read at once: %d of %d names are looked up so far, and the kit keeps what it found. '
-            'Run the same command again to go on. Nothing is asked until every name is looked up, so that the list you '
-            'say yes to is the same each time.' % (len(done & set(words)), len(words))
-        )
-    return {w for w in words if w in set(kept['found'])}
+    opt = dict(group=GROUP, all_seconds=ALL_SECONDS, call_seconds=CALL_SECONDS, clock=CLOCK, judge=judged)
+    opt.update(groups_of=groups_of, cache=CACHE, write=filesafe.write)
+    return search.held(
+        root, ref, words, search.files_of(root, ref, MOST_FILE, SKIP, LISTS) if files is None else files, opt
+    )
 
 
 def kit_words():
@@ -268,7 +206,7 @@ def kit_words():
     plan the kit hands out are not names the owner has to say yes to."""
     found = set()
     for p in Path(__file__).resolve().parents[2].glob('templates/**/*.md'):
-        found |= set(namecheck.candidates(p.read_text(errors='replace')))
+        found |= set(namecheck.candidates(p.read_text(errors='replace', encoding='utf-8')))
     return found
 
 

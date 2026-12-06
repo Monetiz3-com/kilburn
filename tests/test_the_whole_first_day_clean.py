@@ -189,7 +189,7 @@ class TheCleanSmallProject(TheDay):
     def test_install_writes_the_skills_for_both_tools(self):
         for name in ('install claude', 'install codex'):
             self.holds(
-                self.r[name].code == 0 and '19 written' in self.r[name].out,
+                self.r[name].code == 0 and '20 written' in self.r[name].out,
                 "install puts the kit's skills into the tool",
                 self.tail(self.r[name]),
             )

@@ -13,6 +13,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
+from hostos import textio
 from management import copyroom
 
 from sfk import plan, surfacerules
@@ -221,13 +222,18 @@ def take_back(target, out):
     also holds. The source and any other folder are never removed, whatever the marker says."""
     marker, here = marker_path(target), Path(target).parent.resolve()
     try:
-        token = json.loads(marker.read_text()).get('token')
+        token = json.loads(marker.read_text(encoding='utf-8')).get('token')
     except (OSError, ValueError, RecursionError, AttributeError):
         token = None
     gone, left = [], []
     for p in sorted(here.glob('.%s.new-*' % glob.escape(Path(target).name))):
         mine = p.parent == here and p.is_dir() and not p.is_symlink()
-        if mine and token and (p / '.git' / MADE).is_file() and (p / '.git' / MADE).read_text() == token:
+        if (
+            mine
+            and token
+            and (p / '.git' / MADE).is_file()
+            and (p / '.git' / MADE).read_text(encoding='utf-8') == token
+        ):
             shutil.rmtree(str(p))
             gone.append(p.name)
         else:
@@ -242,7 +248,7 @@ def take_back(target, out):
 def write_state(home, data):
     """Written whole or not at all: a reader never sees half a record."""
     path = Path(home) / '.git' / STATE
-    Path('%s.tmp' % path).write_text(json.dumps(data, indent=1))
+    textio.write_text(Path('%s.tmp' % path), json.dumps(data, indent=1))
     os.replace('%s.tmp' % path, str(path))
 
 
@@ -250,7 +256,7 @@ def record(home):
     """(the state record of the take-over in `home`, ''), or ({}, why not): none there, unreadable, or not this folder's
     (the record names its own folder and the hash of its left-out list, both recomputed here)."""
     try:
-        rec = json.loads((Path(home) / '.git' / STATE).read_text())
+        rec = json.loads((Path(home) / '.git' / STATE).read_text(encoding='utf-8'))
     except FileNotFoundError:
         return {}, 'There is no take-over state record in %s.' % plain(home)
     except (OSError, ValueError, RecursionError):
@@ -282,7 +288,7 @@ def record(home):
 def refuse_old(target, source, sha, out, ask):
     marker = marker_path(target)
     try:
-        old = json.loads(marker.read_text())
+        old = json.loads(marker.read_text(encoding='utf-8'))
     except (OSError, ValueError, RecursionError):
         old = {}
     if not old:
@@ -325,7 +331,7 @@ def _stage(source, sha, files, tmp, look, keep, out):
     git(tmp, 'add', '-A', '-f')
     gone, kinds = decide(source, files, look, keep, out)
     tell(files, gone, kinds, out)
-    kinds.unread and Path(tmp, '.git', UNREAD).write_text('\n'.join(kinds.unread) + '\n')
+    kinds.unread and textio.write_text(Path(tmp, '.git', UNREAD), '\n'.join(kinds.unread) + '\n')
     out(''.join('  this pattern left out nothing: %s\n' % n for n in look if not any(p.startswith(n) for p in files)))
     kept = kept_of(files, gone)
     for p, c in gone.items():
@@ -398,11 +404,13 @@ def make(source, commit, target, leave_out=(), keep_workflows=(), out=print, ask
             raise FactoryError('Commit it in the old folder, then run this again: it takes that commit.')
     token, tmp = secrets.token_hex(16), None
     try:
-        marker.write_text(json.dumps({'source': str(source), 'commit': sha, 'token': token}))  # before the first file
+        textio.write_text(
+            marker, json.dumps({'source': str(source), 'commit': sha, 'token': token})
+        )  # before the first file
         tmp = Path(tempfile.mkdtemp(dir=str(here.parent), prefix='.%s.new-' % here.name))  # only what this run made
         os.chmod(str(tmp), 0o755)
         (tmp / '.git').mkdir()
-        (tmp / '.git' / MADE).write_text(token)
+        textio.write_text((tmp / '.git' / MADE), token)
         kept, gone = _stage(source, sha, files, tmp, tuple(leave_out), keep_workflows, out)
         return _finish(source, sha, here, tmp, kept, gone, work, out, token)
     except BaseException:
@@ -428,7 +436,7 @@ def _finish(source, sha, here, tmp, kept, gone, work, out, token):
                 off[0],
                 attrs
                 * (
-                    'export-' in Path(tmp, '.gitattributes').read_text(errors='replace')
+                    'export-' in Path(tmp, '.gitattributes').read_text(errors='replace', encoding='utf-8')
                     if Path(tmp, '.gitattributes').is_file()
                     else 0
                 ),

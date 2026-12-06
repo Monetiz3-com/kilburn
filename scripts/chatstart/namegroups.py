@@ -25,6 +25,7 @@ LABELS = {
     'people': 'words that look like people or companies',
 }
 WHOLE = ('rare', 'people')  # the groups said name by name
+SHOWN = 12  # names said of a group: the rest are counted, and all of them are in the file
 
 
 def host_of(link):
@@ -73,12 +74,20 @@ def groups(left, repo='', files=()):
     return {k: v for k, v in got.items() if v}
 
 
+def cut(names, where=''):
+    """The first `SHOWN` names, then how many more there are (and where they all are)."""
+    more = len(names) - SHOWN
+    return ', '.join(names[:SHOWN]) + (' and %d more%s' % (more, ': all of them are in ' + where if where else '')) * (
+        more > 0
+    )
+
+
 def words(got, listed=LIST_FILE):
-    """The lines that show the groups: a count for each, the names whole where they are people or rare links."""
+    """The lines that show the groups: a count for each, and the first names where they are people or rare links."""
     out = []
     for i, (kind, names) in enumerate(got.items(), 1):
         line = '  %d. %d %s' % (i, len(names), LABELS[kind])
-        out.append(line + (': ' + ', '.join(names) if kind in WHOLE else ''))
+        out.append(line + (': ' + cut(names, listed) if kind in WHOLE else ''))
     return out + ['The whole list is in %s.' % listed]
 
 

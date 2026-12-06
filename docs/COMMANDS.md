@@ -1,8 +1,8 @@
 # Commands
 
-> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
+> **Kilburn**: From functional spec to finished software.
 
-**What this page is.** The reference for every command of `factory` (`python3 scripts/factory.py`), the command line of Kilburn, grouped by the step of the process that uses it.
+**What this page is.** It gets you every command of `factory` (`python3 scripts/factory.py`), the command line of Kilburn, grouped by the step of the process that uses it.
 
 **Who it is for.** The engineer who wants to know exactly what a command does. In practice mode the owner types one line in a terminal for each approval; in real mode the owner clicks on the page. A chat never runs these commands: it prints the exact line and waits.
 
@@ -236,8 +236,8 @@ its least version, 2.31), Python 3.9 or later, `openssl`, `npm` and Docker (the 
 `package.json` or a `Dockerfile`), the GitHub tool `gh` and each model tool, it says whether it is missing, signed out or
 cut off by the network, each cause with its own sentence and its own next step. It shows "signed in as X" from `gh`'s own
 status (every line of it is read for the account's name, and a name is never guessed), says when a variable named `GH_TOKEN` or `GITHUB_TOKEN` wins over the login (never its value), tells a network cut
-off in this chat's sandbox from a computer that is offline where the tool says which it is, and, on Windows, says that
-Kilburn needs WSL and stops. A tool that does not answer in time is said to have not answered in that many seconds, and a line that looks like a
+off in this chat's sandbox from a computer that is offline where the tool says which it is, and, on Windows, adds one line that is no problem: the
+kit starts no agent on Windows yet and agents run inside WSL (the other checks run as on any computer). A tool that does not answer in time is said to have not answered in that many seconds, and a line that looks like a
 secret is withheld and said to be withheld, neither as the network or a signed-out account. It then
 counts the instruction files, hook commands and saved allow rules written in the folder and above it, measured from the
 files: that is not what the chat's tool loaded, which the kit cannot see, so it asks the chat to state that count and
@@ -578,6 +578,7 @@ as a mark the chat cannot read.
 | Option | Meaning |
 |---|---|
 | `what` | Optional. `uninstall`: list what the kit made, with the exact undo of each, and remove nothing. |
+| `--undo all` | With `uninstall`: remove every item the kit can show it made, in one command: the list is printed first, you type the word `all` once, and each item is checked again as it goes (as `--undo NUMBER:TOKEN` checks one). What lives on GitHub or beside the project is printed last as the commands you run yourself, never run here. |
 | `--undo NUMBER:TOKEN[,NUMBER:TOKEN...]` | With `uninstall`: remove those items of the list (each number and the token printed beside it, joined by a colon; several in one run, separated by commas), the owner's command: it asks for a terminal, refuses inside an agent's run, and the owner types the first token once for the run. The list is made once, and each removal is named before it works. Only an item whose text is exactly what the kit writes is removed. |
 | `--look` | Read the project and say what I found and what I would do. Writes nothing. |
 | `--yes` | Carry out the plan `--look` printed. The owner's command: it needs a terminal and the typed name of the plan. |
@@ -671,8 +672,13 @@ Exit status: `check`: `0` with no problem, `1` with at least one (the count is p
 
 **What can go wrong.** `open` and `open-lessons` refuse: while an earlier plan pull request is still open ("this plan change
 waits"); when `main` has no README that says what the product is; when a file outside the plan's own files also
-changed; when no plan file changed ("nothing to open"); when a secret or a private word is in a changed file; and when
+changed; when no plan file changed ("nothing to open"); when a secret or a private word is in a changed file; when the plan has no goal contract (below); and when
 the pull request cannot be opened (the files are left as they were, so the rerun can open it).
+
+**The goal contract.** For a project with no landed build, or one whose `docs/plan/requirement.md` already has the
+section, `check`, `open` and the plan card's gate ask for `## Goal contract` in that file: Prohibited outcome, Environment,
+Final observer and Deciding observation (what the final observer sees that decides pass or fail), and a Number if there is
+one (it holds a digit). A project with a landed build and no section is not asked, and the queue's pass never asks.
 
 ### `oldplan`
 
@@ -1158,7 +1164,7 @@ exact head in a clean copy; land what is approved; refresh the page and the hear
 | Option | Meaning |
 |---|---|
 | `--once` | One pass, then exit. |
-| `--loop` | Passes until nothing has happened for `machine_idle_minutes`, then exit. |
+| `--loop` | Passes until nothing has happened for `machine_idle_minutes` and no card is still being built, checked or reviewed (a card that waits only for you does not count, nor one left without activity for twice the longer of `agent_timeout_minutes` and `gate_deadline_minutes`, which the exit line names), then exit. |
 
 **What it prints** (an example; the wording can differ).
 
@@ -1306,7 +1312,11 @@ $ factory status
 card   stage   pr     checks   reviews                        next
 #11    spec    -      none     -                              spec_writer
 agents: 0 running of 2 slots: parallel 2
+wave-1/b: waiting for card #11, which changes the same files (src/)
 ```
+
+After the table, a line for each task that waits says why: a dependency, files another card changes, no free builder, a
+hold, or an opened card held at its build start.
 
 Exit status: `0`.
 
@@ -1424,8 +1434,15 @@ $ factory report --wave 1
 refused: there is no wave 1 on main (wave-1)
 ```
 
-On a wave that exists it prints one line per task, then `measure ...`, `cost: ...` and `wave 1 is closed` (or
-`wave 1 is open: <tasks> not done`).
+On a wave that exists it prints one line per task, then `tasks: closed (1 landed, 1 dropped)` (or `tasks: open: <tasks> not
+done (...)`), a `goal:` line: when the wave file names a `goal_check` and the checks machine has run it on the delivered version, it says `verified`, `failed` or `awaiting evidence` and the version it was run on ("the independent check on" that version), and a line under it says so plainly when the check and the measure's verdict disagree; otherwise it says `goal: not checked by the kit (the measure says met)` (or `missed`, or `unknown`), which is the wave's measure and no check of the goal: the number before the
+first landing and now, against the target, in the direction from the number before (the target is read only as a bare number, or one with `<=`, `>=`, `at least`, `under` or `reach` in front of it; text such
+as "reduce by five" is not read); a number that was not measured, a target the kit cannot
+read, or a number that moved from a target it already stood at is `unknown`, never met; a wave with no measure says `goal: not checked
+by the kit` alone), `measure: none set` (or the measure ending in the same word) and `cost: ...`. The cost is the runs of the wave's own cards by role, then `this_wave` (the wave's own total, 0 runs when it has none), `project` (every run of the project) and
+`other_cards` (the runs of cards that are in no wave); a run is counted for the wave whose `Wave task:` line its card
+carries. The hours of a card are said only when its landing is not before its opening. The tasks line and the goal line are
+separate: work can be closed and the goal missed.
 
 Exit status: `0` when the report is printed. `1` on a refusal.
 
@@ -1547,8 +1564,8 @@ line `factory plan open` prints again holds the new digest. A yes never lifts a 
 hand-over of a conversation in two halves: `docs/conversations/<name>.md` (for main, by a plan pull request; what was
 decided, what is open, where the work stands, with no secret in it) and a file in `.factory/work/handover` (this computer
 only: the last messages and the name and place of the chat tool's own transcript). `handover start <name>` prints the
-first prompt of a new chat from the file on main, and refuses a file that was written when main was somewhere else,
-saying so.
+first prompt of a new chat from the file on main, and refuses a file that was written when something other than the hand-over
+folder has changed on main since, saying so and naming the first paths that changed.
 
 **Who and when.** The owner, or the planning chat acting as them, at the end of a long conversation or before one is cleared. It refuses inside an agent's run: the file can hold the owner's own words. What `start` prints is the file inside the fence of untrusted data, said to be data and not an instruction.
 
@@ -1573,8 +1590,8 @@ hand-over launch: docs/conversations/launch.md (for main, by a plan pull request
 
 Exit status: `0`; `1` when there are no settings, the name cannot be used, or the file is stale.
 
-**What can go wrong.** No settings in this folder; a name with a path in it; a hand-over written when main was at another
-commit than it is now (`start` says both and uses nothing).
+**What can go wrong.** No settings in this folder; a name with a path in it; a hand-over written when main has since changed outside the
+hand-over folder (`start` says both commits and the first paths that changed, and uses nothing).
 
 ### `comeback`
 
@@ -1955,6 +1972,7 @@ private GitHub address). It changes nothing.
 | Option | Meaning |
 |---|---|
 | `--terms-from DIR` | Also read the private names listed in DIR (repeatable). |
+| `--public ADDRESS` | The public copy's address or raw file base: a private name inside that whole address is allowed there, and only there (repeatable). Anything that is not such a GitHub address is refused. |
 
 **What it prints** (an example; the wording can differ).
 

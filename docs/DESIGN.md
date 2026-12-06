@@ -17,7 +17,7 @@ project's stricter process (such as the first project's) is a named profile, not
 built or measured yet. Line counts, defaults and caps are starting values.
 
 Source: an external design review of the kit (22 Nov 2026), which compared it with the multi-agent run described
-in Anthropic's post "Safely scaling multi-agent teams with Claude Fable 5.2" (9 Nov 2026). That review read the
+in a post by Anthropic on scaling multi-agent teams safely (9 Nov 2026). That review read the
 older main (36269ec). This document re-bases it on v0.3: what v0.3 already does is marked, and where the review
 conflicts with a standing owner decision the resolution is stated.
 

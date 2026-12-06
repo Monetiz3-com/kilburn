@@ -1,0 +1,1 @@
+The FAQ says the kit is ready to try on a practice project and that only real mode's container is built to stop a practice-mode agent, the comparison says again that it was tested only against stand-ins, the known issues open with what is not yet run for real, and a test refuses the old hedge phrases on the rewritten pages.

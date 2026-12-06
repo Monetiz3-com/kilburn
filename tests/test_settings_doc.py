@@ -430,7 +430,7 @@ class MapTaskLinesIsSaidAsTheLargeProjectsPageSaysIt(unittest.TestCase):
         large = ' '.join((ROOT / 'docs' / 'LARGE-PROJECTS.md').read_text().split())
         self.assertEqual(DEFAULTS['map_task_lines'], 20000)
         for page in (said, large):
-            self.assertIn('about one real unit of work in fifteen', page)
+            self.assertIn('a small share of real units of work', page)
             self.assertIn('nearly every whole subsystem', page)
         self.assertNotIn('nineteen', said)
 

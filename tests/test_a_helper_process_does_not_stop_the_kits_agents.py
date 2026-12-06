@@ -44,6 +44,66 @@ def _signals(job):
     return [('state', signal.getsignal(signal.SIGTERM) == signal.SIG_DFL)]
 
 
+def _forked_handlers(in_thread=False):
+    """The handlers a child forked under the guard holds at its first line, before any initializer of its own runs."""
+    import os
+    import signal
+    import threading
+
+    got = []
+
+    def fork():
+        r, w = os.pipe()
+        pid = os.fork()
+        if pid == 0:  # the child: report and end at once, running nothing else
+            os.close(r)
+            held = signal.pthread_sigmask(signal.SIG_BLOCK, [])
+            plain = [signal.getsignal(n) == signal.SIG_DFL and n not in held for n in (signal.SIGINT, signal.SIGTERM)]
+            os.write(w, repr(plain).encode())
+            os._exit(0)
+        os.close(w)
+        got.append(os.read(r, 100).decode())
+        os.close(r)
+        os.waitpid(pid, 0)
+
+    if in_thread:  # a pool forks its helpers from a thread of its own
+        t = threading.Thread(target=fork)
+        t.start()
+        t.join()
+    else:
+        fork()
+    return got[0]
+
+
+@unittest.skipUnless(hasattr(__import__('os'), 'fork'), 'needs fork')
+class AForkedHelperEndsByDefaultFromItsFirstLine(unittest.TestCase):
+    """A helper blocked before its pool's initializer ran still held the kit's stop handler, which runs only between
+    lines of Python: a terminate signal then did not end it, and the pool's own ending waited on it for ever."""
+
+    def test_a_child_forked_under_the_guard_holds_the_default_ending_at_once(self):
+        import signal
+
+        from sfk import adapters
+
+        with adapters.guard() as g:
+            self.assertEqual(_forked_handlers(), '[True, True]')
+            self.assertEqual(_forked_handlers(in_thread=True), '[True, True]')
+            self.assertEqual(signal.getsignal(signal.SIGTERM), g._handle)  # the kit itself still stops its agents
+            self.assertNotIn(signal.SIGTERM, signal.pthread_sigmask(signal.SIG_BLOCK, []))  # nothing left held here
+
+    def test_a_terminate_sent_while_the_fork_holds_it_ends_the_child_and_is_not_lost(self):
+        code = (
+            'import os, signal, sys; sys.path.insert(0, %r); from sfk import adapters\n'
+            'with adapters.guard():\n'
+            '    adapters._hold_before_fork()\n'  # what a fork does first, while the kit's handler is set
+            '    os.kill(os.getpid(), signal.SIGTERM)\n'  # the pool's terminate, sent before the child is plain
+            '    adapters._plain_in_child()\n'  # what the new child does at once
+            '    print("lost")\n'
+        ) % str(SCRIPTS)
+        r = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, timeout=60)
+        self.assertEqual((r.returncode, r.stdout), (-15, ''), r.stderr[-2000:])  # ended by the signal, by default
+
+
 @unittest.skipUnless(hasattr(__import__('os'), 'fork'), 'needs fork')
 class TheKitsPoolsStartPlain(unittest.TestCase):
     def test_the_code_maps_readers_end_by_default_even_under_the_guard(self):

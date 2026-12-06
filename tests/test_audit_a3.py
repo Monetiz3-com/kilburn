@@ -17,7 +17,7 @@ import fake  # noqa: F401  (puts scripts/ on the path)
 from sfk import relay, sandbox
 
 SCRIPTS = Path(__file__).resolve().parent.parent / 'scripts'
-BY_FILE = set()  # a module reached by its file and not by an import: none
+BY_FILE = {'releasing/setversion'}  # reached by its file, not by an import: the release guide runs it by its name
 _UNUSED = set()  # a module reached by its file and not by an import: none (the hook in a box imports the relay client)
 
 

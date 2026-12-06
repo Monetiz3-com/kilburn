@@ -93,19 +93,26 @@ def lint_dir(task_dir, risky=False, design=True, design_lines=10, existing=False
     task_dir = Path(task_dir)
     p = task_dir / 'task.json'
     try:
-        m = json.loads(p.read_text())
+        m = json.loads(p.read_text(encoding='utf-8'))
     except OSError as e:
         return ['%s: cannot read (%s)' % (p, e.strerror or e)]
     except ValueError as e:
         return ['%s: not valid JSON (%s)' % (p, e)]
     out = ['%s: %s' % (p, x) for x in manifest_problems(m, task_dir)]
     c = task_dir / 'contract.md'
-    if not c.is_file() or not c.read_text().strip():
+    if not c.is_file() or not c.read_text(encoding='utf-8').strip():
         out.append('%s: missing or empty (every task states its contract)' % c)
     elif risky or (isinstance(m, dict) and m.get('risk')):  # a risky task is specified in full
-        out += ['%s: %s' % (c, x) for x in risky_section_problems(c.read_text())]
+        out += ['%s: %s' % (c, x) for x in risky_section_problems(c.read_text(encoding='utf-8'))]
     if c.is_file():
-        out += ['%s: %s' % (c, x) for x in design_problems(c.read_text(), design, design_lines, existing)]
+        out += [
+            '%s: %s' % (c, x) for x in design_problems(c.read_text(encoding='utf-8'), design, design_lines, existing)
+        ]
+        from plandecide import decider
+
+        out += [
+            '%s:%s' % (c, x) for x in decider.spec_problems(c.read_text(encoding='utf-8'), task_dir)
+        ]  # its `## Acceptance` lines
     return out
 
 

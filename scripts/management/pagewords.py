@@ -14,6 +14,19 @@ CHOICE_WORDS = {
 }
 
 
+ADVICE_ACCEPT = "accept this version as it stands (the agent's request is dismissed and the version is not asked again)"
+READBACK_ACCEPT = 'accept the read-back as it stands and let the build go on (nothing was checked that it did not show)'
+
+
+def choice_word(value, state):
+    """What a choice does on a parked card: `accept` is a plan's, or a card's own when a review named no blocker."""
+    if value == 'accept' and state.get('parked_why') == 'readback':
+        return READBACK_ACCEPT
+    if value == 'accept' and state.get('parked_why') in ('advisory', 'inherited'):
+        return ADVICE_ACCEPT
+    return CHOICE_WORDS[value]
+
+
 APPROVED_SENTENCE = (
     'You approved this exact version, and it has not landed yet. Nothing more is needed from you; taking the '
     'approval back keeps it from landing. '
@@ -132,8 +145,8 @@ HONEST_LIMIT = (
 )
 PRACTICE_LINE = (
     'Practice mode does not stop an agent that sets out to read a sign-in on this machine or to approve its own work; '
-    "real mode's container is built to stop that, and it has not yet been shown on a real container "
-    'tool. Use practice mode on a practice repository only.'
+    "real mode's container is built to stop that; it is tested with scripted tools, not yet run on a real "
+    'container tool. Use practice mode on a practice repository only.'
 )
 NO_MACHINE = (
     'No machine account is named, so no mark the machine makes is believed',

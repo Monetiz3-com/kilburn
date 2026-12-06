@@ -47,7 +47,7 @@ def scheduled_workflows(root):
     """[(file, cron, runs a month)] for each timer in the repository's workflows."""
     out = []
     for path in sorted((Path(root) / '.github' / 'workflows').glob('*.y*ml')):
-        text = path.read_text(errors='replace')
+        text = path.read_text(errors='replace', encoding='utf-8')
         if re.search(r'(?<![\w.-])schedule(?![\w-])', text):  # the word, as adoption/timers.py reads it
             out += [(path.name, c.strip(), cron_runs_per_month(c)) for c in CRON.findall(text) or [UNREAD]]
     return out
@@ -111,7 +111,7 @@ def push_workflows(root, branch):
     of branches starts on every push; one that only the other trigger names is listed in the second."""
     first, later = [], []
     for path in sorted((Path(root) / '.github' / 'workflows').glob('*.y*ml')):
-        block = _on_block(path.read_text(errors='replace'))
+        block = _on_block(path.read_text(errors='replace', encoding='utf-8'))
         if block is None:
             continue
         if _starts_on(block, branch):
@@ -153,7 +153,7 @@ def timed_mergers(root):
     merge process that no label event starts."""
     found = []
     for name in sorted({n for n, _, _ in scheduled_workflows(root)}):
-        text = (Path(root) / '.github' / 'workflows' / name).read_text(errors='replace')
+        text = (Path(root) / '.github' / 'workflows' / name).read_text(errors='replace', encoding='utf-8')
         if MERGES.search(text):
             found.append((name, (re.search(r'--label[= ]\s*[\'"]?([^\'"\s]+)', text) or [0, ''])[1]))
     return found

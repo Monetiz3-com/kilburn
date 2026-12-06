@@ -3,6 +3,8 @@ could not run is said on the page ("3 messages wait: the reader could not run: w
 
 from pathlib import Path
 
+from hostos import textio
+
 FILE = '.factory/state/inbox-reader.txt'
 
 
@@ -13,13 +15,13 @@ def record(root, reason):
         path.unlink(missing_ok=True)
         return
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(' '.join(str(reason).split())[:300] + '\n')
+    textio.write_text(path, ' '.join(str(reason).split())[:300] + '\n')
 
 
 def line(root, waiting):
     """The page's sentence when messages wait for a reader that could not run, else ''."""
     try:
-        why = Path(root, FILE).read_text().strip() if root else ''
+        why = Path(root, FILE).read_text(encoding='utf-8').strip() if root else ''
     except OSError:
         return ''
     return (

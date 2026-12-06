@@ -33,7 +33,7 @@ def find_old_queue(root):
     """(label, workflow file name) of an older merge queue, read from the project's workflows: the workflow that reacts
     to a label being put on a pull request. ('', '') when none is found."""
     for wf in sorted((Path(root) / '.github' / 'workflows').glob('*.y*ml')):
-        text = wf.read_text(errors='replace')
+        text = wf.read_text(errors='replace', encoding='utf-8')
         m = (
             re.search(r"labels\.\*\.name,\s*'([^']+)'", text)
             or re.search(r"label(?:\.name)?\s*==\s*['\"]([^'\"]+)['\"]", text)
@@ -164,7 +164,9 @@ def ask_existing(a, cfg, root):
         projectqs.checks(a, root, cfg, githooks.commands(hooks) * offer + [x for x in [cfg.get('test_cmd')] if x])
     )  # the commands and names that stay green
     projectqs.environment(a, root, dict(cfg, **got))  # who set them up, the services, the database, Docker
-    empty = json.loads((setup.KIT / 'templates' / 'setup-empty.json').read_text())  # guards left empty: said once each
+    empty = json.loads(
+        (setup.KIT / 'templates' / 'setup-empty.json').read_text(encoding='utf-8')
+    )  # guards left empty: said once each
     known = ('old_queue_label', 'old_queue_workflow', 'status_creators') if quiet else ()  # the making knows them
     a.later(*lookscan.tracked_said(root, cfg))
     a.guards(*endings.empties({k: s for k, s in empty.items() if not (got.get(k) or cfg.get(k) or k in known)}))

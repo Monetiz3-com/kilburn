@@ -31,7 +31,8 @@ class AcceptanceIsSeen(unittest.TestCase):
         code, text = run(['it is good', 'export shows 3 rows'])
         self.assertEqual(code, 1, text)
         self.assertEqual(text.count('acceptance line 1 has no number and no word like shows, returns or refuses'), 1)
-        self.assertNotIn('acceptance line 2', text)
+        self.assertNotIn('acceptance line 2 has no number', text)  # line 2 is read, not refused
+        self.assertIn('1 of its 2 acceptance lines name no test, command or check (line 2)', text)  # a note for it
 
     def test_a_good_plan_passes(self):
         code, text = run(['export writes a CSV', 'the page returns 200'])

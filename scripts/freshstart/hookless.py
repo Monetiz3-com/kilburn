@@ -16,7 +16,7 @@ class Refused(FactoryError):
 
 STATE = {  # what the adapter's `hook_state()` says, in words
     'none': 'no guard is wired for its tools',
-    'standin': 'the guard for this tool is wired, shown with a stand-in, not yet shown on a real run',
+    'standin': 'the guard for this tool is wired and tested with a stand-in, not yet run against the real tool',
 }
 SAY = (
     'The %s tool does not run here: %s, and this project can reach a cloud or a server. Its commands would run '

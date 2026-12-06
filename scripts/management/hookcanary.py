@@ -9,6 +9,8 @@ import os
 import re
 from pathlib import Path
 
+from hostos import textio
+
 COLOUR = re.compile(r'\x1b\[[0-9;]*[A-Za-z]')  # a terminal's colour codes
 CALL_ID = re.compile(r'\b(?:call_id|tool_use_id)\W+([\w.-]+)')
 
@@ -77,11 +79,12 @@ def canary(run_dir, said, rec=None):
         )
     else:
         return ''
-    (Path(run_dir) / 'park.json').write_text(json.dumps({'reason': why}))
-    (Path(run_dir) / 'hook_silent.json').write_text(json.dumps({'calls': seen, 'recorded': wrote}))
+    textio.write_text((Path(run_dir) / 'park.json'), json.dumps({'reason': why}))
+    textio.write_text((Path(run_dir) / 'hook_silent.json'), json.dumps({'calls': seen, 'recorded': wrote}))
     return why
 
 
+BOTH = ('APPROVED', 'CHANGES_REQUESTED')  # a review of an account the guard does not know, whichever way it points
 WITHDRAWN = 'not counted: the guard on this run could not be seen to run'
 KEPT = 'its review could not be withdrawn on GitHub (%s): the merge job does not count it, but do not merge by hand'
 OWNERS = " by the owner's record"  # ends a line whose run's hook was not seen, while the owner's typed record stands
@@ -291,7 +294,7 @@ def judge(gh, cfg, act, d, state, why, run_dir, floor=0, root='.'):
             gh.comment(act['number'], '\n'.join(said))
         return why
     try:
-        gh.dismiss_reviews(act['number'], WITHDRAWN, login)
+        gh.dismiss_reviews(act['number'], WITHDRAWN, login, states=BOTH)
         said = 'its review on #%d is withdrawn on GitHub (%s)' % (act['number'], WITHDRAWN)
     except FactoryError as e:
         said = KEPT % str(e)[:80]
@@ -319,7 +322,7 @@ def orphaned(gh, cfg, d, f, state, root='.'):
         return ''
     login = stray[0]['user']['login']
     try:
-        gh.dismiss_reviews(pr, WITHDRAWN, login)
+        gh.dismiss_reviews(pr, WITHDRAWN, login, states=BOTH)
         said = 'it is withdrawn on GitHub'
     except FactoryError as e:
         said = KEPT % str(e)[:80]
@@ -339,7 +342,7 @@ def again(gh, state):
     if not state.get('unguarded_pr'):
         return
     try:
-        gh.dismiss_reviews(state['unguarded_pr'], WITHDRAWN, state['unguarded_who'])
+        gh.dismiss_reviews(state['unguarded_pr'], WITHDRAWN, state['unguarded_who'], states=BOTH)
     except FactoryError as e:
         say = 'its review is still standing and GitHub refuses to withdraw it (%s): choose this when it can' % e
         raise FactoryError(say) from e
@@ -371,7 +374,7 @@ def silent_words(n):
 
 def standin_words(boxed):
     """The doctor's words for a tool whose hook is wired, shown with a stand-in only, and for what closes its files."""
-    return 'wired, shown with a stand-in, not yet shown on a real run (treated as not guarded); ' + (
+    return 'wired and tested with a stand-in, not yet run against the real tool (treated as not guarded); ' + (
         "the hook's two files are mounted read-only in the container, and after each run the kit reads back "
         'whether the hook ran'
         if boxed

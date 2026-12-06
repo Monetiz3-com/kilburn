@@ -1,6 +1,7 @@
 """The same failure on several cards: one mark on the page issue holds when each card last failed in which way, so that
 a cause behind many cards is found once and not paid for by each of them. Only the factory's own account is believed."""
 
+import threading
 from datetime import timedelta
 
 from circling import words as said
@@ -10,6 +11,7 @@ from . import marks as kept
 from .common import FactoryError, fmt, now
 from .flow import _time
 
+NOTING = threading.Lock()  # the pass runs cards in threads: one note at a time, or a card's sighting is lost
 MARK = '<!-- factory-circle '
 
 
@@ -31,12 +33,13 @@ def sightings(gh, cfg, root):
 
 def note(gh, cfg, root, card, sig, text):
     """A card just failed with `sig`: remember it, and which card and when."""
-    seen = sightings(gh, cfg, root)
-    seen.setdefault(sig, {'text': text[:100], 'cards': {}})['cards'][str(card)] = fmt(now())
-    try:
-        kept.write(gh, cfg, root, MARK, seen, 'Failures seen.', {gh.login().lower()})
-    except FactoryError:  # no page issue: nowhere to keep it, and a failure to remember is never the card's failure
-        pass
+    with NOTING:
+        seen = sightings(gh, cfg, root)
+        seen.setdefault(sig, {'text': text[:100], 'cards': {}})['cards'][str(card)] = fmt(now())
+        try:
+            kept.write(gh, cfg, root, MARK, seen, 'Failures seen.', {gh.login().lower()})
+        except FactoryError:  # no page issue: nowhere to keep it, and a failure to remember is never the card's failure
+            pass
 
 
 def ours(gh, issue, mark):

@@ -139,9 +139,12 @@ class FakeRuntimeTest(unittest.TestCase):
         self.assertIn('FACTORY_RELAY=/run/factory/relay.sock', env)
         self.assertIn('HOME=/tmp/home', env)
         # git trusts exactly the box, which the runner's uid owns, and commits as the role's account
-        self.assertIn('GIT_CONFIG_COUNT=2', env)
-        self.assertIn('GIT_CONFIG_KEY_1=safe.directory', env)
-        self.assertIn('GIT_CONFIG_VALUE_1=/work', env)
+        # (the helper, then the two no-tidying settings, then the trust of /work)
+        self.assertIn('GIT_CONFIG_COUNT=4', env)
+        self.assertIn('GIT_CONFIG_KEY_1=gc.auto', env)
+        self.assertIn('GIT_CONFIG_KEY_2=maintenance.auto', env)
+        self.assertIn('GIT_CONFIG_KEY_3=safe.directory', env)
+        self.assertIn('GIT_CONFIG_VALUE_3=/work', env)
         self.assertIn('GIT_AUTHOR_NAME=bot-build', env)
         self.assertNotIn('PATH=%s' % os.environ['PATH'], env)
         self.assertEqual(

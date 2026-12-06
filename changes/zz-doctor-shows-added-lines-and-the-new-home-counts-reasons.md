@@ -1,0 +1,1 @@
+Doctor now shows the lines another project's formatter added to a skill copy it counts as current, and the report of a finished new home counts what was left out under each reason and says where every file is listed. Fixed in 0.9.3.

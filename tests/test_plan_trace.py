@@ -94,6 +94,25 @@ class TheTraceIsHeld(unittest.TestCase):
         self.assertEqual(status, 1, text)
         self.assertIn('is in more than 5 files, so it proves nothing', text)
 
+    def test_a_quote_whose_search_of_main_ran_out_of_time_is_not_a_pass(self):
+        import subprocess
+        from unittest import mock
+
+        from sfk import trace
+
+        real = trace.run
+
+        def slow(cmd, *a, **k):
+            return subprocess.CompletedProcess(cmd, 124, '', '') if cmd[:2] == ['git', 'grep'] else real(cmd, *a, **k)
+
+        bad = dict(GOOD, **{'R-1': {'touches': [{'path': 'src/billing/ledger.py', 'quote': 'import logging'}]}})
+        code = dict(CODE, **{'src/billing/ledger.py': 'import logging\n' + CODE['src/billing/ledger.py']})
+        files = {'docs/plan/trace.json': json.dumps(bad), 'docs/program/PRD.md': PRD}
+        with mock.patch.object(trace, 'run', slow):
+            status, text = pm.run_check(['src/billing/ledger.py'], {'map': 'off'}, code=code, files=files, extra=NEW)
+        self.assertEqual(status, 1, text)
+        self.assertIn('is not checked: the search of main ran out of time', text)
+
     def test_an_entry_for_a_requirement_that_does_not_exist_is_refused(self):
         code, text = check(dict(GOOD, **{'R-9': {'nothing_exists': 'x'}}))
         self.assertEqual(code, 1, text)

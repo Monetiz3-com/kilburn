@@ -26,6 +26,7 @@ import uuid
 from pathlib import Path
 
 from freshstart import codexhook, gitlink, hiding
+from hostos import account, refusal, textio
 
 from . import adapters, leftovers, relay, servers
 from .common import FactoryError, clean_env, git, room_for, run, side_of
@@ -58,6 +59,7 @@ HIDDEN_IN = (
     '/opt/factory/hidden.txt'  # the files the owner hid, one to a line, read only: the guard in the box reads it
 )
 NAMES_IN = '/opt/factory/verb-names.txt'  # the names found to hold a deploy verb: the guard in the box reads it
+PROMPT_IN = '/tmp/prompt.txt'  # a prompt file of the run, for a tool that reads its prompt from one
 KIT_IN = '/kit'  # the kit's scripts, read only: the guard's hook runs from here inside the box
 SCRIPTS = str(Path(__file__).resolve().parent.parent)
 HOST_ONLY = (
@@ -119,6 +121,8 @@ def real_work_problem(cfg):
 
 def require(cfg, contained):
     """The one guard before any agent starts (Adapter.start, relay.launcher): in real work only contained and sound."""
+    if why := refusal.agents_refused():  # first: before the early return for practice mode and this computer
+        raise FactoryError(why)
     if cfg.get('mode') != 'real' or on_this_computer(cfg):
         return
     why = real_work_problem(cfg)
@@ -150,8 +154,8 @@ def user_spec(s, uid=None, gid=None):
         if int(parts[0]) == 0:
             raise FactoryError('sandbox.user must not be root')
         return '%d:%d' % (int(parts[0]), int(parts[1]))
-    uid = os.getuid() if uid is None else uid
-    gid = os.getgid() if gid is None else gid
+    uid = account.uid() if uid is None else uid
+    gid = account.gid() if gid is None else gid
     return '65534:65534' if uid == 0 else '%d:%d' % (uid, gid)
 
 
@@ -245,8 +249,8 @@ def signin_copy(root, name, tool, copy=True, folder=''):
     src = tool.signin_source(folder)
     if copy and src is not None and src.is_file():
         try:
-            kept = without_refresh(json.loads(src.read_text()))
-            (d / tool.signin_file).write_text(json.dumps(kept))
+            kept = without_refresh(json.loads(src.read_text(encoding='utf-8')))
+            textio.write_text((d / tool.signin_file), json.dumps(kept))
             if not kept:
                 raise FactoryError(
                     'the sign-in of the %s tool holds only a stored API key, which is never copied into a run: sign '
@@ -255,7 +259,7 @@ def signin_copy(root, name, tool, copy=True, folder=''):
         except ValueError:
             pass  # not a sign-in this kit can read: nothing is copied, and doctor says the tool is not signed in
     for k, v in tool.signin_stub.items():
-        (d / k).write_text(v)
+        textio.write_text((d / k), v)
     for p in [d] + list(d.iterdir()):
         os.chmod(str(p), 0o777 if p.is_dir() else 0o666)  # another uid may own the container's user
     return d
@@ -342,7 +346,7 @@ def make_box(root, cwd, name, s):
     box.parent.mkdir(parents=True, exist_ok=True)
     room_for(cwd, box.parent, "the container's box (the files and all the history)", clone=True)  # before git begins
     git(Path(cwd), 'clone', '-q', '--no-hardlinks', '--no-local', str(cwd), str(box))
-    if user_spec(s).split(':')[0] != str(os.getuid()):
+    if user_spec(s).split(':')[0] != str(account.uid()):
         for dp, dn, fn in os.walk(str(box)):  # another uid writes it: open the box itself, not its parents
             for p in [dp] + [os.path.join(dp, x) for x in dn + fn]:
                 st = os.lstat(p)
@@ -360,7 +364,7 @@ def wrapper(cfg, root):
     s = settings(cfg)
     rt = runtime(cfg)
 
-    def wrap(argv, env, session, cwd, note):
+    def wrap(argv, env, session, cwd, note, prompt_file=None):
         name = 'factory-%s-%s' % (session.ident.agent, uuid.uuid4().hex[:8])
         box = make_box(root, cwd, name, s)
         session.workdir = str(box)  # the relay pushes what the agent committed in its box
@@ -368,12 +372,24 @@ def wrapper(cfg, root):
             c.replace(SCRIPTS, KIT_IN + '/scripts').replace(sys.executable, 'python3')
             for c in argv[argv.index('--') + 1 :]
         ]
+        cmd = [c.replace('python3 %s' % relay.CLIENT, 'python3 %s' % CLIENT_IN) for c in cmd]
+        mounts = []
+        if prompt_file:  # a tool that reads its prompt from a file: the run's own copy, read only
+            mounts.append((str(prompt_file), PROMPT_IN + ':ro'))
+            cmd = [c.replace(str(prompt_file), PROMPT_IN) for c in cmd]
+            seen, there = (
+                'python3 %s' % relay.CLIENT,
+                'python3 %s' % CLIENT_IN,
+            )  # the note names the client as in the box
+            Path(prompt_file).write_text(
+                Path(prompt_file).read_text(encoding='utf-8').replace(seen, there), encoding='utf-8'
+            )
         inner = inner_env(cfg, env, session.ident)
         inner.update(FACTORY_WORKTREE=WORK_IN, FACTORY_RUN_DIR='/tmp/run', FACTORY_KIT=KIT_IN, FACTORY_HALT_FILE='')
         inner['FACTORY_GITLINK'] = gitlink.DIR_RECORD  # the box's clone has a git folder of its own
         inner['FACTORY_HALT_VIA_RELAY'] = '1'  # the hook's, in the box
         host_env = clean_env(['DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_CONFIG', 'CONTAINER_HOST', 'XDG_RUNTIME_DIR'])
-        mounts, pass_env, folder, rec = [], [], None, []
+        pass_env, folder, rec = [], None, []
         if hidden := env.get('FACTORY_HIDDEN'):  # what the owner hid is out of the box's clone too, by the same rule
             hiding.into(box, hiding.listed(hidden), git)
             mounts.append((hidden, HIDDEN_IN + ':ro'))

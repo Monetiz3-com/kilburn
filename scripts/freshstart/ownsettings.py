@@ -257,7 +257,7 @@ def file_items(path, root=None):
         path.name == 'config.toml'
     ):  # the other tool's settings: a command it runs, a notify, a server's command or address
         try:
-            text = path.read_text(errors='replace')
+            text = path.read_text(errors='replace', encoding='utf-8')
         except OSError:
             return None
         out = [  # a multi-line array is joined into one line, shown whole or not at all

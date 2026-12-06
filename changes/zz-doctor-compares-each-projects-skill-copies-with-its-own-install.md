@@ -1,0 +1,1 @@
+Doctor no longer calls the skill copies another project installed "out of date". When two projects share one skills folder and each has its own formatter, the written text differs between them. Doctor now accepts a copy made by another project when it comes from this version's kit text and its stamp still matches. A copy that is not from the kit's current text is still reported.

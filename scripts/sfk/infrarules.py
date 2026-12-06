@@ -11,7 +11,7 @@ from pathlib import Path
 from infra import reading
 
 UNREAD = 'this plan changes something Kilburn does not know how to read: %s; a second yes is needed'
-RULES = json.loads(Path(__file__).resolve().parent.parent.joinpath('infra', 'refused.json').read_text())
+RULES = json.loads(Path(__file__).resolve().parent.parent.joinpath('infra', 'refused.json').read_text(encoding='utf-8'))
 
 
 def known():

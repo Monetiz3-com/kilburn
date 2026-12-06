@@ -131,11 +131,11 @@ class TheLargeAdoption(TheDay):
             self.tail(self.r['plan open']),
         )
 
-    def test_in_observe_mode_the_approved_card_waits_for_the_cut_over_and_the_persons_changes_are_left_alone(self):
+    def test_in_observe_mode_the_persons_changes_are_left_alone_and_the_specs_change_is_not_said_to_wait(self):
         page = self.observe_page
         self.holds(
-            '1 approved change ready; lands after the cut-over' in page,
-            'the page says an approved change waits for the cut-over',
+            'approved change ready; lands after the cut-over' not in page,
+            "the factory's own spec change is not said to wait for the cut-over (it is not the old queue's)",
             page[:800],
         )
         open_ = {p[0] for p in self.observe_prs if p[3] == 'open'}

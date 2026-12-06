@@ -63,7 +63,7 @@ class Signatures(Repo):
     def test_a_card_signature_changes_only_when_a_requirement_it_serves_changes(self):
         self.repo()
         a, b, c = (self.sig('wave-1/' + k) for k in 'ABC')
-        self.assertEqual(sorted(k for k in a if not k.startswith('task:')), ['R-1'])
+        self.assertEqual(sorted(k for k in a if not k.startswith(('task:', '_'))), ['R-1'])
         self.land(**{plan.PRD: PRD3.replace('R-2: an export of 10,000 rows', 'R-2: an export of 20,000 rows')})
         self.assertEqual(self.sig('wave-1/A'), a)
         self.assertNotEqual(self.sig('wave-1/B'), b)
@@ -116,7 +116,7 @@ class Cards(Repo):
 
     def test_changing_one_requirement_of_three_sends_back_only_the_card_that_serves_it(self):
         self.tick()  # the cards are seen under the requirements as they are
-        self.assertEqual(sorted(k for k in self.state(2)['req_sig'] if not k.startswith('task:')), ['R-2'])
+        self.assertEqual(sorted(k for k in self.state(2)['req_sig'] if not k.startswith(('task:', '_'))), ['R-2'])
         self.land(**{plan.PRD: PRD3.replace('R-2: an export of 10,000 rows', 'R-2: an export of 20,000 rows')})
         self.ran.clear()
         out = self.tick()
@@ -236,7 +236,9 @@ class OneAtATime(Repo):
             self.edit_prd('R-2: an export of 10,000 rows', 'R-2: an export of 20,000 rows')
             with self.assertRaises(FactoryError) as e:
                 plan.open_change(self.root, self.cfg, gh, 'plan', out=lambda x: None)
-        self.assertIn('plan pull request #1', str(e.exception))
+        self.assertIn(
+            'plan pull request #2', str(e.exception)
+        )  # one sequence: the card is issue 1, its pull request is 2
         self.assertEqual(len(gh.created_prs), 1)
 
 

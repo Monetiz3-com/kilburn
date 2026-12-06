@@ -83,7 +83,7 @@ def services(root):
     found = []
     for f in [Path(root) / n for n in COMPOSE] + sorted((Path(root) / '.github' / 'workflows').glob('*.y*ml')):
         try:
-            found += block_services(f.read_text(errors='replace'))
+            found += block_services(f.read_text(errors='replace', encoding='utf-8'))
         except OSError:
             continue
     return list(dict.fromkeys(found))

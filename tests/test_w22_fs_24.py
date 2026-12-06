@@ -18,6 +18,7 @@ from unittest import mock
 import _paths  # noqa: F401  (puts scripts/ on the import path)
 
 from chatstart import answers, command, precheck
+from hostos import host, procs
 
 from helpers import precheck_online
 
@@ -57,7 +58,7 @@ def stand_ins(base, **tools):
     return d
 
 
-def check(tools=None, env=None, online=True, platform=None):
+def check(tools=None, env=None, online=True, platform=None, windows=False):
     """(exit code, printed text) of the real command, with stand-in tools first and alone on the path."""
     with tempfile.TemporaryDirectory() as t:
         d = stand_ins(t, **(tools or {}))
@@ -73,6 +74,13 @@ def check(tools=None, env=None, online=True, platform=None):
         ]
         # a Mac says more of a tool whose sign-in is in the Keychain (it has tests of its own): not a Mac unless said
         patches.append(mock.patch.object(sys, 'platform', platform or 'linux'))
+        if windows:  # the one seam that says which computer this is; this one still runs the POSIX stand-in tools
+            patches += [
+                mock.patch.object(host, 'is_windows', lambda: True),
+                mock.patch.object(procs, 'new_group', lambda: {'start_new_session': True}),
+                mock.patch.object(procs, 'adopt', lambda proc: None),
+                mock.patch.object(procs, 'host', mock.Mock(is_windows=lambda: False)),
+            ]
         with contextlib.ExitStack() as stack, contextlib.redirect_stdout(out):
             for p in patches:
                 stack.enter_context(p)
@@ -119,11 +127,16 @@ class EachCauseHasItsOwnSentence(unittest.TestCase):
         _, text = check(env={precheck.TOKEN_VARIABLES[0]: 'sekret-value-1234'})
         self.assertNotIn('sekret-value-1234', text)
 
-    def test_windows_says_wsl_and_nothing_else(self):
-        code, text = check(platform='win32')
-        self.assertEqual(code, 1)
-        self.assertEqual(len(problems(text)), 1)
-        self.assertIn('needs WSL on Windows', text)
+    def test_windows_is_checked_like_any_computer_and_says_no_agent_starts(self):
+        code, text = check(windows=True)
+        self.assertEqual((code, problems(text)), (0, []), text)  # what works there is checked, and nothing is a problem
+        self.assertIn('ok: This is Windows. The kit starts no agent on Windows itself yet', text)
+        self.assertIn('run the kit inside WSL', text)
+        self.assertIn('gh is signed in as octo-owner.', text)  # the other rows are there
+        self.assertNotIn('Windows', check()[1])  # and no other computer says it
+        broken = check(windows=True, tools={'gh': None})
+        self.assertEqual(broken[0], 1)  # a missing tool is still a problem on Windows
+        self.assertIn(precheck.SAY['gh missing'], broken[1])
 
     def test_no_two_causes_share_a_sentence(self):
         said = [v for k, v in precheck.SAY.items() if k not in ('gh in', 'net ok', 'tool in')]
@@ -238,7 +251,7 @@ class TheOwnerWithNoTerminalAndTheOneAccountAreToldBeforeAccountsAreMade(unittes
             'Ask the owner for the project\'s folder, or "there is none yet"',
             'with that folder as the working folder',
             'this conversation stays in the folder you started in',
-            'not yet shown on a real run',
+            'which setting does that a real run will show',
         ):
             self.assertIn(words, page)
         self.assertIn('**Ask where the project is.**', flat('skills/flow/setup.md'))

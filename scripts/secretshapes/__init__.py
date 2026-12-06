@@ -154,7 +154,7 @@ def answers_left(path, kept=False):
 
     try:
         has = _holds(
-            Path(path).read_text(errors='replace')
+            Path(path).read_text(errors='replace', encoding='utf-8')
         )  # a file that is not text is read, and deleted, as any other
     except OSError:
         return

@@ -24,7 +24,7 @@ class TheFirstScreenOfTheReadme(unittest.TestCase):
     def test_the_not_for_line_and_the_warning_are_in_the_first_forty_lines(self):
         top = self.first_lines()
         for needle in (
-            'Beta release',
+            'Status: beta',
             'Testers wanted',
             warning.NOT_REAL,
             'strangers can open issues or pull requests',

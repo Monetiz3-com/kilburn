@@ -55,6 +55,17 @@ def report(home):
         step = rec['steps'].get(name) or {'result': 'not reached yet'}
         out.append('  %s: %s (%s)' % (name, 'done' if step.get('done') is True else 'waiting', plain(step['result'])))
     out.append('  left out of the copy: %d file(s), list hash %s' % (len(rec['left_out']), rec['left_out_hash'][:12]))
+    why_n = {}
+    for why in rec['left_out'].values():
+        why_n[why] = why_n.get(why, 0) + 1
+    for why, n in sorted(why_n.items(), key=lambda x: (-x[1], x[0])):  # the reasons, with their counts
+        out.append('    %d under: %s' % (n, plain(newhome.CAUSES.get(why, why or 'no reason kept'))))
+    rec['left_out'] and out.append("  each file and its reason: in the plan's file and in what your yes showed")
+    secrets = sorted(x for x, why in rec['left_out'].items() if why == 'secret')  # the ones the owner may add by hand
+    if secrets:
+        out.append('  left out, %s (%d files):' % (newhome.CAUSES['secret'], len(secrets)))
+        out += ['    ' + plain(x) for x in secrets]
+        out.append('  ' + newhome.KEEP_BACK)
     out += ['  not copied, uncommitted in the old folder: %s' % plain(', '.join(rec['dirty']))] * bool(rec['dirty'])
     out.append('This record is a report of what the kit did here, not a proof.')
     return out
@@ -97,6 +108,37 @@ def run(a, root, cfg, ready, runner_gh, merge_gh):
     return 1 if lines[-1].startswith(('There is no take-over', 'The record is not', 'This is not this')) else 0
 
 
+def remove_all(items, common):
+    """`fresh uninstall --undo all`: the items the kit can show it made are listed, the owner types `all` once, and
+    each is removed as `--undo` removes one (verified again, said before it goes); the rest (GitHub, the records, the
+    owner's own files) are named last as the commands the owner runs, never run here."""
+    from . import uninstall
+
+    mine = [x for x in items if x.sure and x.path is not None]
+    if not mine:
+        print('There is nothing here for the kit to remove.')
+        return 0
+    print('These %d items will be removed:' % len(mine))
+    print('\n'.join('%d. %s' % (x.slot, uninstall.say(x)) for x in mine))
+    common.owner_asks('remove all %d items listed above' % len(mine), 'all')
+    failed = 0
+    for item in mine:
+        print('Removing %s ...' % uninstall.say_what(item), flush=True)
+        try:
+            print(uninstall.undo(item), flush=True)
+        except (
+            common.FactoryError,
+            OSError,
+        ) as e:  # one that changed or the disk refuses is left, said; the rest go on
+            print('not removed: %s' % e)
+            failed += 1
+    rest = [x for x in items if x not in mine]
+    rest and print(
+        'Left for you (the kit never runs these):\n' + '\n'.join('%d. %s' % (x.slot, uninstall.say(x)) for x in rest)
+    )
+    return 1 if failed else 0
+
+
 def going_back(undo, root, cfg, gh):
     """`fresh uninstall`: the list, changing nothing, is open to anyone; `--undo NUMBER:TOKEN` removes one item and
     is the owner's: refused inside an agent's run and without a terminal, and the owner types the token."""
@@ -124,12 +166,17 @@ def going_back(undo, root, cfg, gh):
         print(
             'Nothing was removed. '
             + (
-                'To remove one item: factory fresh uninstall --undo NUMBER:TOKEN (its token is shown in brackets)'
+                'To remove one item: factory fresh uninstall --undo NUMBER:TOKEN (its token is shown in brackets); '
+                'to remove every item the kit made: factory fresh uninstall --undo all'
                 if can
                 else 'There is nothing here for the kit to remove.'
             )  # noqa: E501
         )
         return 0
+    if (
+        undo.strip() == 'all'
+    ):  # everything the kit can show it made: the list first, one typed word, each verified again
+        return remove_all(items, common)
     asked = [
         x.partition(':')[::2] for x in undo.split(',') if x.strip()
     ]  # several in one run: one look, one typed token

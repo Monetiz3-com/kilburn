@@ -1,7 +1,7 @@
 [project]
 name = "kilburn"
-version = "0.9.2"
-description = "From functional spec to finished software, built and checked by two AI models."
+version = "0.9.3"
+description = "From functional spec to finished software: a goal or a spec becomes a plan, specs and working code, built and checked by two AI model families, landed only with the owner's approval."
 readme = "README.md"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.9"

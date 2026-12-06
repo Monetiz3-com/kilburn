@@ -141,8 +141,10 @@ class Wave(unittest.TestCase):
     def test_agent_runs_and_minutes_by_role_come_from_the_records(self):
         self.three()
         rec = records.Records(Path(tempfile.mkdtemp()))
-        for role, seconds in (('builder', 120), ('builder', 180), ('reviewer', 60)):
-            rec.append('run', {'role': role, 'seconds': seconds}, run='r1', agent='x')
+        for role, seconds, card in (('builder', 120, 1), ('builder', 180, 2), ('reviewer', 60, 3)):
+            rec.append(
+                'run', {'role': role, 'seconds': seconds}, run='r1', agent='%s#%d' % (role, card)
+            )  # a run is `<role>#<card>`
         cost = self.report(records=rec)['cost']
         self.assertEqual(cost['builder'], {'runs': 2, 'minutes': 5.0})
         self.assertEqual(cost['reviewer'], {'runs': 1, 'minutes': 1.0})
@@ -197,7 +199,7 @@ class Wave(unittest.TestCase):
         self.assertEqual(
             before, (len(self.gh.comments(7)), sorted(p.name for p in (self.root / 'docs' / 'plan').iterdir()))
         )
-        self.assertIn('wave wave-1 is closed', out)
+        self.assertIn('tasks: closed (1 landed, 1 dropped, 1 carried)', out)
 
     def test_every_wait_and_its_reason_is_shown_not_only_the_last(self):
         self.card(1, 'a')
@@ -209,13 +211,13 @@ class Wave(unittest.TestCase):
         self.assertIn('  waited: the network is down', out)
         self.assertEqual(out.count('  waited: the build side is limited'), 1)
 
-    def test_the_page_data_has_a_line_per_wave_and_says_not_measured_for_minutes(self):
+    def test_the_page_data_has_a_line_per_wave_and_no_minutes(self):
         from sfk import page
 
         self.three()
         _, data = page.compute(self.root, self.cfg, self.gh, {'failing': [], 'ok': True})
         self.assertEqual(data['waves'][0]['wave'], 'wave-1')
-        self.assertEqual(data['waves'][0]['cost'], 'not measured')
+        self.assertNotIn('cost', data['waves'][0])  # the minutes are in `factory report --wave N`, not on the page
         self.assertFalse(data['waves'][0]['closed'])
 
     def test_records_with_no_runs_are_still_not_measured(self):

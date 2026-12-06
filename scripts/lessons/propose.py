@@ -20,6 +20,8 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
+from hostos import textio
+
 from sfk import leaks
 from sfk import learn as core
 from sfk.common import git
@@ -208,7 +210,7 @@ def run(root, cfg, gh, out=print, to=None):
     for line in report or ['nothing to propose: no reason has been seen on two different cards']:
         out(line)
     if to:
-        Path(to).write_text(text)
+        textio.write_text(Path(to), text)
         out('wrote the proposed lessons file to %s (open it as a pull request of kind lessons)' % to)
     else:
         out('\n' + text.rstrip('\n'))

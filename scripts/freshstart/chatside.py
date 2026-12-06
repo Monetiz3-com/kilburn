@@ -16,6 +16,9 @@ RELEASE_Q = (
     % RELEASE_TYPED
 )
 
+TYPE_YN = 'Please type y or n (n stops set-up).'  # the remote question: n refuses, and nothing is written
+TYPE_LIVE = 'Please type y or n (n says nothing goes live here; not sure counts as yes).'
+TYPE_REACH = 'Please type y or n (n says nothing here reaches a cloud or a server; not sure counts as yes).'
 DEPLOY = (
     'When a change is merged here, does anything build or go live by itself? yes, no, or not sure; not sure counts as '
     'yes'
@@ -62,7 +65,7 @@ def deploy_answer(a, root):
     def check(v):  # "not sure" is an answer: it counts as yes
         return None if 'sure' in str(v).lower() else answers.check(v)
 
-    raw = a('deploy_goes_live', DEPLOY, 'yes' if signs else 'no', check)
+    raw = a('deploy_goes_live', DEPLOY, 'yes' if signs else 'no', check, blank=TYPE_LIVE)
     said = {True: 'yes', False: 'no'}.get(answers.yes(raw), 'unsure')
     if why := answers.live_no_refused(raw, signs, 'deploy_goes_live' in a.asked):  # typed at the terminal, here
         raise FactoryError('setup: ' + why)
@@ -143,7 +146,7 @@ def settle(body, root, out, vouched=False):
 
 REACH = (
     "Can this project's own commands reach a cloud account or a server, where they could change or delete something? "
-    'yes, no, or not sure; not sure counts as yes; Enter if you do not know, and the kit decides from what it finds'
+    'yes, no, or not sure; not sure counts as yes (type one: Enter alone asks again)'
 )
 TOOL = (
     'Which tool is this chat, claude or codex? It is kept as you say it, never measured; Enter if you do not know. '
@@ -156,7 +159,13 @@ FROM_FILE = 'A "no" given in a file is kept as "not sure": type it yourself at a
 def reach_answer(a):
     """yes, no or unsure: asked in plain words. A "no" the owner did not type at a terminal (a file's) is kept as
     "not sure" and said; one typed is held until the yes to writing, where `settle` has the typed words."""
-    raw = a('destructive_reach', REACH, '', lambda v: None if not v or 'sure' in str(v).lower() else answers.check(v))
+    raw = a(
+        'destructive_reach',
+        REACH,
+        '',
+        lambda v: None if not v or 'sure' in str(v).lower() else answers.check(v),
+        blank=TYPE_REACH,
+    )
     said = {True: 'yes', False: 'no'}.get(answers.yes(raw), 'unsure' if raw else '')
     if said == 'no' and 'destructive_reach' not in a.asked:
         a.out(FROM_FILE)
@@ -192,5 +201,5 @@ def same_repository(a, root, repo):
     github = older.normal(older.address(root)).startswith('github.com/')
     a.extra.add('repo_same')
     question = older.repo_question(root, repo) if github else NOT_GITHUB % older.shown(older.address(root))
-    if not answers.yes(a('repo_same', question, 'n', answers.check)):
+    if not answers.yes(a('repo_same', question, 'n', answers.check, blank=TYPE_YN)):
         raise FactoryError('setup: you said the remote is not the repository you named: nothing was written')

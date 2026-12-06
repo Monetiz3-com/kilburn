@@ -1,0 +1,1 @@
+The README now opens with one status line (beta, not yet run on a real project, tested with scripted tools) instead of repeated warnings, gives the advice on where to run it as guidance, and says how it is tested; the sections that repeated the warnings say it once. The tests that pinned the old words check the new ones.

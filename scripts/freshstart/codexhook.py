@@ -45,7 +45,8 @@ def files(folder, py, script, seen_as=None):
 def write(folder, py, script, seen_as=None):
     """Put the hook in this run's own tool folder (never the owner's)."""
     for name, text in files(folder, py, script, seen_as).items():
-        (Path(folder) / name).write_text(text)
+        with open(Path(folder) / name, 'w', encoding='utf-8', newline='\n') as f:  # run by its file: no `hostos`
+            f.write(text)
 
 
 def translate(code, out, err):
@@ -105,7 +106,7 @@ def note(call):
     folder = os.environ.get('FACTORY_RUN_DIR')
     if folder and os.path.isdir(folder):
         path = Path(folder) / 'hook_calls.jsonl'
-        n = len(path.read_text().splitlines()) + 1 if path.is_file() else 1
+        n = len(path.read_text(encoding='utf-8').splitlines()) + 1 if path.is_file() else 1
         with open(path, 'a') as f:
             f.write(json.dumps({'id': call.get('tool_use_id') if isinstance(call, dict) else None, 'n': n}) + '\n')
 

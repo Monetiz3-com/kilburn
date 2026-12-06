@@ -25,7 +25,11 @@ from contextlib import contextmanager, suppress
 from functools import partial
 from pathlib import Path
 
+from brief import guard as brief_guard
+from brief import signature as brief_signature
+from goalcheck import passes as goal_pass
 from hiddenproof import proof as hidden
+from hostos import textio
 from infra import probe
 from kitkeeping import settingsrules
 from management import copyroom, pagewords
@@ -36,6 +40,7 @@ from protection.proposed import not_run_words
 from protection.shape import read_rules
 from readers import judging
 from readers.stdlib import STDLIB
+from rerun import decide as rerun_decide
 
 from . import (
     accounts,
@@ -97,6 +102,7 @@ CONFIG = '.factory/config.json'
 RULE_KEYS = (
     *INFRA,
     'accounts_pool',
+    'readback',
     'jobs',
     'old_queue_workflow',
     'old_agent_accounts',
@@ -155,6 +161,9 @@ RULE_KEYS = (
     'judge_settings',
     'judge_env',
     'judge_plugins',
+    'rerun',
+    'rerun_plugins',
+    'rerun_max_seconds',
     'runner_lines',
     'kit_paths',
     'plan_paths',
@@ -165,6 +174,7 @@ RULE_KEYS = (
     'wave_dir',
     'task_lines_max',
     'spec_design',
+    'plan_acceptance',
     'design_lines',
     'map',
     'map_task_lines',
@@ -295,6 +305,12 @@ def protection_problems(prot, cfg):
             out.append('others may merge too: %s' % ', '.join(others))
     return out
 
+
+# what the job says where GitHub's plan has no branch protection: the card waits, and nobody reruns a command
+NO_PLAN_LINE = (
+    "this repository's GitHub plan offers no branch protection: "
+    'a person merges the change on GitHub, or the plan is changed'
+)
 
 BLOCKS = {  # kept settings of an owner that stop the factory landing work
     'lock_branch': 'your branch is locked: nothing can land until you unlock it',
@@ -621,6 +637,35 @@ def card_of(gh, tid):
         raise
 
 
+def brief_problem(gh, cfg, root, main_sha, tid):
+    """Why the card's approvals no longer stand, or '': the runner's own check, asked here too, because this job lands
+    from the reviews and the owner's records by head and never asks the runner's decision. The reviewers were shown
+    another brief than the card has now (a trusted reply or edit after them), or the requirements the card was built
+    under are not main's now."""
+    from . import plan, queue
+
+    card = card_of(gh, tid)
+    if not card:
+        return ''
+    comments = gh.comments(card['number'])
+    kit = (gh.login(), cfg['accounts'].get('runner'))
+    now = brief_guard.current(
+        card.get('body'), flow.replied_sections(gh, cfg, comments), flow.owner_answers(cfg, comments)
+    )
+    if brief_guard.compare(brief_guard.seen(comments, kit), now) == 'moved':  # the runner's comparison, made here too
+        return brief_guard.REASON
+    stored = (flow.read_state(comments, gh.login())[1] or {}).get('req_sig')
+    marker = queue.MARK.search(card.get('body') or '')
+    if stored and marker:
+        sig = plan.requirement_signature(root, main_sha, cfg, marker.group(1))
+        mine = {k: v for k, v in stored.items() if not k.startswith('name:')}  # the runner reads those, not this job
+        if sig is not None and (moved := brief_signature.changed(mine, sig)):
+            return 'the requirement this card was built under changed on main (%s): it is checked again' % ', '.join(
+                moved
+            )
+    return ''
+
+
 def carried(gh, cfg, card, say=None):
     """The risk labels `card` carries, sorted. `say(n, text)` is told once of each removal that is ignored. A history
     that cannot be read raises: nothing is guessed lower, and the caller waits."""
@@ -810,10 +855,11 @@ def voided_on_card(gh, cfg, tid):
     return flow.voided_heads(comments, cfg['accounts'].get('runner'))
 
 
-def approvers(reviews, head, author='', carried=(), skip=()):
+def approvers(reviews, head, author='', carried=(), skip=(), **seen):
     """Accounts whose latest review of a kind approves exactly `head`, or an earlier head in `carried` (clean merges of
-    main only). `skip` names accounts whose reviews are not read (the owners, when their approval is a record)."""
-    marks = flow.latest_marked(reviews, head, carried)
+    main only). `skip` names accounts whose reviews are not read (the owners, when their approval is a record). `seen`
+    (served, changed...) is read as the runner reads it; only an approval counts, so it can change nothing here."""
+    marks = flow.latest_marked(reviews, head, carried, **seen)
     me = (author or '').lower()
     skip = {x.lower() for x in skip}
     out = Approvals()
@@ -1056,7 +1102,12 @@ def wrapper_probe(wrapper):
     home = tempfile.mkdtemp(prefix='probe-home-') if any('{home}' in a for a in wrapper) else ''
     try:
         argv = [a.replace('{work}', work).replace('{home}', home) for a in wrapper]
-        r = run(argv + shell_argv(probe.PROGRAM % token), cwd=work, env=clean_env([]), timeout=probe.SECONDS)
+        r = run(
+            argv + shell_argv(probe.PROGRAM % token, inside=bool(argv)),
+            cwd=work,
+            env=clean_env([]),
+            timeout=probe.SECONDS,
+        )
         left = [] if os.path.islink(work) else os.listdir(work)
         if r.returncode in (124, 125, 126, 127) or (r.returncode and not r.stdout):
             return say(
@@ -1108,8 +1159,9 @@ def wrapped(cmd, work, cfg, shell=True):
     when the job set one. Run by `sh -c`, or with no shell at all (the words of the command, run directly)."""
     if why := wrapper_refusal(cfg):  # no command goes behind a wrapper wider than the work, whoever asks
         raise FactoryError(why)
-    return wrapper_prefix(work, cfg) + (
-        shell_argv(cmd) if shell else cmd if isinstance(cmd, list) else command_words(cmd)
+    prefix = wrapper_prefix(work, cfg)
+    return prefix + (
+        shell_argv(cmd, inside=bool(prefix)) if shell else cmd if isinstance(cmd, list) else command_words(cmd)
     )
 
 
@@ -1140,6 +1192,71 @@ def run_cmd(cmd, work, cfg, log, shell=True, env=None):
     if made and (why := job_guard(work, made, root)):  # after every command of the change, before any read
         raise Refusal(why)
     return r.returncode
+
+
+def rerun_problem(got, files, suite=False):
+    """Why the facts of the kit's own run of `files` (rerun.decide.facts) do not show them passed, or ''."""
+    cases, codes = got['cases'], got['code']
+    if got['changed']:
+        return 'the change edits %s, which the runner loads by itself: a person decides' % ', '.join(got['changed'])
+    if not cases:
+        if suite and codes == 5:  # a suite with no test in it (the acceptance tests are left out): nothing to run
+            return ''
+        return 'it wrote no report: it ended early, or ran nothing'
+    dotted = [f[:-3].replace('/', '.') for f in files if f.endswith('.py')]
+    if lacking := [d for d in dotted if not any(k.startswith(d) for k in cases)]:
+        return 'it ran no case of %s' % ', '.join(lacking)
+    if bad := sorted(k for k, v in cases.items() if v != 'passed'):
+        return 'it did not pass %s' % ', '.join(bad[:3])
+    return (
+        ''
+        if codes == 0
+        else 'its exit status (%d) disagrees with its own report, which shows every case passed' % codes
+    )
+
+
+def rerun_check(cfg, work, main_sha, files, kind, log, omit=(), suite=False):
+    """The `rerun` setting: the kit's own second run of `files` in a fresh copy, read from a report file. '' when it
+    agrees with the first run (or is off, or the runner has no report); else the refusal. In `report` mode a refusal is
+    only written to the log."""
+    mode = cfg.get('rerun', 'report')
+    if mode == 'off':
+        return ''
+    if not kind:
+        log.append('rerun: not run, this runner has no report')
+        return ''
+    got = rerun_decide.facts(
+        run_cmd,
+        cfg,
+        work,
+        main_sha,
+        files,
+        kind,
+        log,
+        Path(work) if cfg.get('_wrapper') else Path(work).parent,
+        cfg.get('rerun_plugins') or (),
+        omit,
+    )
+    if not (why := rerun_problem(got, files, suite)):
+        return ''
+    if mode == 'report':
+        log.append('rerun: would have refused: ' + why)
+        return ''
+    return "the kit's own second run: " + why
+
+
+def rerun_suite(cfg, work, main_sha, log, took, omit):
+    """The project's own suite, run a second time (`rerun: all`), without the acceptance tests the first run left out.
+    Not run when the first run took longer than `rerun_max_seconds`, and said."""
+    kind = gateprofile.chosen(cfg).get('rerun')
+    if took > cfg.get('rerun_max_seconds', 600):
+        log.append('rerun: the suite is not run a second time: the first run took %d seconds' % took)
+        return ''
+    where = ['tests'] if kind == 'unittest' else ['.']
+    if kind == 'unittest' and not (Path(work) / 'tests').is_dir():
+        log.append('rerun: not run, there is no tests folder to find the suite in')
+        return ''
+    return rerun_check(cfg, work, main_sha, where, kind, log, omit, True)
 
 
 def judge_tars(work, main_sha, spec):
@@ -1181,7 +1298,7 @@ def canary_run(f, work, c, cfg, log):
     by_path = canary['subject'] == 'path'
     with tempfile.TemporaryDirectory(dir=str(Path(work).resolve()), prefix='.judge-') as tmp:
         init = os.path.relpath(Path(tmp) / 'init', work)
-        (Path(tmp) / 'init').write_text(canary.get('init', ''))
+        textio.write_text((Path(tmp) / 'init'), canary.get('init', ''))
         a = 1 + os.urandom(1)[0] % 40  # a body that is not one fixed line: `{a}` is what it asserts against `{b}`
         tree_write(
             work,
@@ -1222,7 +1339,10 @@ def site_listing(cfg):
     py = shutil.which('python3', path=env.get('PATH')) or 'python3'
     site = run([py, '-I', '-c', 'import sysconfig;print(sysconfig.get_paths()["purelib"])'], env=env).stdout.strip()
     here = [Path(site, n) for n in sorted(os.listdir(site))] if os.path.isdir(site) else []
-    return [(f.name, f.stat().st_size, f.name.endswith('.pth') and f.read_text(errors='replace')) for f in here]
+    return [
+        (f.name, f.stat().st_size, f.name.endswith('.pth') and f.read_text(errors='replace', encoding='utf-8'))
+        for f in here
+    ]
 
 
 def judge_run(f, work, c, cfg, log, spec=False):
@@ -1653,7 +1773,12 @@ def hidden_failures(work, rules, cfg):
             return 'hidden check %s did not run (exit %d)' % (Path(name).stem, code)
         if code != 0:
             try:
-                line = (folder / (name + '.line')).read_text(errors='replace').strip().splitlines()[0][:200]
+                line = (
+                    (folder / (name + '.line'))
+                    .read_text(errors='replace', encoding='utf-8')
+                    .strip()
+                    .splitlines()[0][:200]
+                )
             except (OSError, IndexError):
                 line = 'no description'
             failed.append('%s (%s)' % (Path(name).stem, line))
@@ -1758,7 +1883,7 @@ def own_files_problem(work, main_sha, rules, cfg, log):
         if stray:
             return 'plan change: ' + stray
         notes = []
-        bad = plan.check_cfg(work, main_sha, cfg, notes)
+        bad = plan.check_cfg(work, main_sha, cfg, notes, contract=True)  # the gate asks for the goal contract
         log.extend(NOTE + x for x in notes)
         return (
             'plan check: ' + '; '.join(bad[:5]) + (' (and %d more)' % (len(bad) - 5) if len(bad) > 5 else '')
@@ -2022,11 +2147,15 @@ def grade(work, main_sha, rules, manifests, landed, cfg, log):
             return 'the fast check failed (exit %d): fix it before the full tests run' % code
     if not rules.get('red_main_spec'):  # main's own red test cannot be this spec's fault
         gone = without_acceptance(work, cfg)
+        first = time.monotonic()
         failed = gateprofile.run_set(cfg, work, log, main_sha, all_gates=bool(rules.get('full')))
+        first = time.monotonic() - first
         if gone:  # each task's accept may run them
             git(work, 'checkout', '-q', 'HEAD', '--', *gone)
         if failed:
             return failed
+        if cfg.get('rerun') == 'all' and (bad := rerun_suite(cfg, work, main_sha, log, first, gone)):
+            return bad
     if rules['kind'] in ('spec', 'recut'):  # a landed case is never edited; it is retired by naming it
         bad = retires_problem(work, main_sha, rules, cfg) or acceptance_edits(
             work,
@@ -2102,6 +2231,8 @@ def grade(work, main_sha, rules, manifests, landed, cfg, log):
                 )
             if said != 'passed':
                 return 'acceptance test %s of task %s showed no test result: it must run' % (f, rules['id'])
+            if bad := rerun_check(cfg, work, main_sha, [f], gateprofile.chosen(c).get('rerun'), log):
+                return 'acceptance test %s of task %s: %s' % (f, rules['id'], bad)
     hidden = hidden_failures(work, rules, cfg)
     if hidden:
         return hidden
@@ -2739,8 +2870,12 @@ def land_settings(gh, cfg, root, pr, dry=False, out=print):
             "Landed by the factory merge job on the owner's approval.",
         )
     except FactoryError as e:
-        if not merged_at_head(gh, n, head):  # a lost reply: it landed
-            return '#%d settings change: merge refused by GitHub: %s' % (n, e)
+        landed = merged_at_head(gh, n, head)
+        if not landed:  # a lost reply: it landed
+            return '#%d settings change: %s' % (
+                n,
+                ('landing outcome unknown: %s' if landed is None else 'merge refused by GitHub: %s') % e,
+            )
     for rec in given:
         if ledger and not dry:
             ledger.mark(rec)
@@ -2874,6 +3009,8 @@ def process(gh, cfg, root, pr, dry=False, out=print, attempts=3):
             over = wave_limit_problems(gh, cfg, root, main_sha, mb, head, tid, rules, files)
             if over:
                 raise Refusal("out of its wave's limits: " + '; '.join(over))
+            if why := brief_problem(gh, cfg, root, main_sha, tid):
+                raise Refusal(why)
             wave = queue.MARK.search(card_of(gh, tid).get('body') or '') if rules['kind'] in ('spec', 'recut') else None
             extra = spec_risk(root, head, rules, wave and wave.group(1)) if rules['kind'] in ('spec', 'recut') else []
             # the card's own risk labels count for the spec too, whatever the spec's manifest lists
@@ -2921,8 +3058,16 @@ def process(gh, cfg, root, pr, dry=False, out=print, attempts=3):
             else:
                 retract_ready(gh, w, head, me, RETRACTED if missing else WOULD_FAIL)
             return '#%d observed: %s' % (n, seen['description'])
-        prot = gh.protection(cfg['main']) if cfg['merge_mode'] == 'job' else None
+        try:
+            prot = gh.protection(cfg['main']) if cfg['merge_mode'] == 'job' else None
+            no_plan = False
+        except FactoryError as e:  # GitHub's plan for this repository offers no protection: the job can never merge
+            if not getattr(e, 'no_protection', False):
+                raise
+            prot, no_plan = None, True
         prot_bad = protection_problems(prot, cfg) if cfg['merge_mode'] == 'job' else []
+        if no_plan:
+            prot_bad = [NO_PLAN_LINE]
         # with GitHub's up-to-date setting off, a branch behind main is not updated: the job graded it composed on
         # main's tip and merges the head as approved, so no approval is voided by a push the job made (K1)
         must_update = bool(((prot or {}).get('required_status_checks') or {}).get('strict'))
@@ -3051,6 +3196,8 @@ def process(gh, cfg, root, pr, dry=False, out=print, attempts=3):
         title = '%s (#%d)' % (pr.get('title') or tid, n)
         msg = 'Graded on main %s by the factory merge job.\n\n%s' % (main_sha[:12], '\n'.join(trailers))
         not_halted(gh, cfg, root, dry)  # a halt pressed on the page or raised elsewhere is read here
+        if not dry:  # written before the merge is asked for: a stop after it landed still owes the tree check
+            note_unchecked(root, n, head, graded_tree)
         try:
             done = w.do(
                 'squash-merge #%d at %s as %s' % (n, head[:12], ', '.join(trailers)), gh.merge_pr, n, head, title, msg
@@ -3058,6 +3205,15 @@ def process(gh, cfg, root, pr, dry=False, out=print, attempts=3):
         except FactoryError as e:
             done = merged_at_head(gh, n, head)  # the reply may have been lost after the merge was made
             if not done:
+                if refused_for_sure(e):  # a 4xx: the merge was not made, whatever the read says
+                    clear_unchecked(root, n)
+                elif done is None:  # GitHub did not say: neither refused nor landed
+                    return '#%d landing outcome unknown: %s; the next pass looks again' % (n, e)
+                else:  # an error with no answer to it, and the pull request shown open: it may be a read behind
+                    return (
+                        '#%d merge not confirmed: GitHub answered the merge with an error (%s) and shows the pull '
+                        'request open; the next pass looks again' % (n, e)
+                    )
                 own = need(())
                 if carried and own:  # it relied on carried approvals: back to review for approvals of this head
                     w.status(head, MERGE, 'failure', (flow.CARRY_REFUSED + 'GitHub refused the merge: %s' % e)[:140])
@@ -3069,22 +3225,9 @@ def process(gh, cfg, root, pr, dry=False, out=print, attempts=3):
                 return '#%d merge refused by GitHub: %s' % (n, e)
         if not dry:
             bad = tree_problem(root, cfg['main'], (done or {}).get('sha'), graded_tree)
+            clear_unchecked(root, n)  # made, whatever it found
             if bad:
-                why = '#%d: %s' % (n, bad)
-                merge_halt_file(root).parent.mkdir(parents=True, exist_ok=True)
-                merge_halt_file(root).write_text(why + '\n')
-                halts.sync(gh, cfg, root)  # and the mark on GitHub, at once
-                w.comment(
-                    n,
-                    'Factory: '
-                    + say(
-                        'A change landed and what reached main was not what had been checked',
-                        'The merge job stopped itself and nothing else lands',
-                        'Start landing again from the page once someone has looked at main',
-                    ),
-                    halted_note=True,  # the one write a halt lets out: it says the factory is halted
-                )
-                return '#%d merged, then HALTED: %s' % (n, bad)
+                return halt_for_tree(gh, cfg, root, w, n, bad)
         for rec in given:  # the owner's decision is acted on: marked once, so it acts once
             if ledger and not dry:
                 ledger.mark(rec)
@@ -3102,13 +3245,105 @@ def process(gh, cfg, root, pr, dry=False, out=print, attempts=3):
 
 def merged_at_head(gh, n, head):
     """What a merge of #n at `head` made when GitHub says it landed, whatever the reply to the request said (a lost
-    reply: the change is on main and the job was told it failed); None when it did not land or cannot be told."""
+    reply: the change is on main and the job was told it failed). Three answers: the merge (it landed), False (GitHub
+    says it did not) and None (GitHub could not be asked: unknown, never "refused")."""
     try:
         pr = gh.pr(n)
     except FactoryError:
         return None
     ok = pr.get('merged_at') and (pr.get('head') or {}).get('sha') == head
-    return {'merged': True, 'sha': pr.get('merge_commit_sha')} if ok else None
+    return {'merged': True, 'sha': pr.get('merge_commit_sha')} if ok else False
+
+
+def halt_for_tree(gh, cfg, root, w, n, bad):
+    """Stop every merge after a landing whose tree was not the graded one, say so on GitHub, and the pass's line."""
+    why = '#%d: %s' % (n, bad)
+    merge_halt_file(root).parent.mkdir(parents=True, exist_ok=True)
+    textio.write_text(merge_halt_file(root), why + '\n')
+    halts.sync(gh, cfg, root)  # and the mark on GitHub, at once
+    w.comment(
+        n,
+        'Factory: '
+        + say(
+            'A change landed and what reached main was not what had been checked',
+            'The merge job stopped itself and nothing else lands',
+            'Start landing again from the page once someone has looked at main',
+        ),
+        halted_note=True,  # the one write a halt lets out: it says the factory is halted
+    )
+    return '#%d merged, then HALTED: %s' % (n, bad)
+
+
+UNCHECKED = '.factory/landing-unchecked'
+OWED_PASSES = 10  # passes an owed check is kept while GitHub does not say, before it is given up and said
+
+
+def unchecked_dir(root):
+    return Path(root) / UNCHECKED
+
+
+def note_unchecked(root, n, head, tree, passes=0):
+    """The tree check owed for a merge about to be asked for (what reached main against what was graded) is written
+    down first, never through a link, and removed once it is made: a stop or a lost reply in between leaves it for the
+    next pass. It is on this computer only; a second computer running the job does not see it."""
+    unchecked_dir(root).mkdir(parents=True, exist_ok=True)
+    tree_write(root, '%s/%d.json' % (UNCHECKED, n), json.dumps({'head': head, 'tree': tree, 'passes': passes}))
+
+
+def clear_unchecked(root, n):
+    (unchecked_dir(root) / ('%d.json' % n)).unlink(missing_ok=True)
+
+
+def refused_for_sure(error):
+    """True when the answer to a merge is a 4xx: GitHub refused it, whatever a later read says. A 5xx, a timeout or no
+    status says nothing of whether it was made."""
+    raw = str(getattr(error, 'detail', '') or error).strip()  # the tool's own text, kept on the error
+    got = re.match(r'HTTP (\d{3})\b', raw) or re.search(
+        r'\(HTTP (\d{3})\)\s*\Z', raw
+    )  # the one it starts with, else ends with
+    return bool(got) and got.group(1)[0] == '4'
+
+
+def owed_tree_checks(gh, cfg, root, w):
+    """The pass's lines for the tree checks owed (`note_unchecked`). A pull request that landed is checked, once. One
+    GitHub shows still open is graded again, so its note is dropped. One GitHub could not be asked about stays owed, for
+    any length of outage. One it answers "not merged" and does not show open (a read behind the write) stays owed for
+    up to OWED_PASSES such answers, then is given up, said on the pull request with what to check. A note that cannot be
+    read is kept and said."""
+    out, open_now = [], None
+    for f in sorted(unchecked_dir(root).glob('*.json')):
+        try:
+            n, rec = int(f.stem), json.loads(tree_read(root, '%s/%s' % (UNCHECKED, f.name)))
+        except (OSError, ValueError, FactoryError):
+            out.append('%s: an owed tree check could not be read; it stays until a person looks' % f.name)
+            continue
+        done = merged_at_head(gh, n, rec.get('head'))
+        if done:
+            bad = tree_problem(root, cfg['main'], done.get('sha'), rec.get('tree'))
+            clear_unchecked(root, n)
+            out.append(halt_for_tree(gh, cfg, root, w, n, bad) if bad else '#%d landed; its tree is the graded one' % n)
+            continue
+        if done is None:  # GitHub could not be asked: that is no evidence, in any number of passes
+            continue
+        open_now = {p['number'] for p in gh.open_prs()} if open_now is None else open_now
+        if n in open_now:  # it did not land: it is graded again
+            clear_unchecked(root, n)
+        elif rec.get('passes', 0) + 1 >= OWED_PASSES:
+            said = (
+                '#%d may have landed, and GitHub did not say in %d passes: check that the tree of main is the '
+                'graded one (`git rev-parse origin/main^{tree}` against %s); if they differ, stop landing with '
+                '`factory halt`; the kit gave up its own check' % (n, OWED_PASSES, rec.get('tree'))
+            )
+            try:
+                w.comment(n, 'Factory: ' + said)
+            except FactoryError:  # not said where the owner reads: the note stays, and the next pass says it again
+                out.append(said + ' (it could not be posted on the pull request; the note stays)')
+                continue
+            clear_unchecked(root, n)
+            out.append(said)
+        else:
+            note_unchecked(root, n, rec.get('head'), rec.get('tree'), rec.get('passes', 0) + 1)
+    return out
 
 
 def tree_problem(root, main, sha, graded_tree):
@@ -3131,7 +3366,9 @@ def pass_once(gh, cfg, root, dry=False, out=print, only=None):
     why = merge_halted(root)
     if why:  # K1-3: a merge whose tree differed from the graded one stops every merge until a person clears it
         return ['merge job HALTED, nothing merged: %s' % why]
-    lines = []
+    lines = [] if dry else owed_tree_checks(gh, cfg, root, Writer(gh, dry, out, root))
+    if lines and (why := merge_halted(root)):  # a landing owed its check was not the graded tree
+        return lines + ['merge job HALTED, nothing merged: %s' % why]
     for pr in sorted(gh.open_prs(), key=lambda p: p['number']):
         if only is not None and pr['number'] not in only:
             continue
@@ -3443,6 +3680,11 @@ def _machine_once(gh, cfg, root, dry=False, out=print):
                 errors.append('release: %s' % e)
         elif why and not dry:
             out('release: not run: %s' % why)
+        if not dry and not merge_halted(root):  # a wave's goal checked on what was delivered: never in the queue's pass
+            try:
+                goal_pass.pass_once(gh, cfg, root, out=out)
+            except (FactoryError, OSError) as e:
+                out('goal check: %s' % e)
         if not dry:
             heartbeat.beat(gh, cfg, root, 'machine')
         try:

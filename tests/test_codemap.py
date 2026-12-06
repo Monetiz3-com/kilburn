@@ -1595,7 +1595,7 @@ class TheReaderStaysSmall(unittest.TestCase):
             )
 
         outside = sorted(
-            n for n in found if n and n not in ('sfk', 'readers', 'mapquery', 'codemap') and not standard(n)
+            n for n in found if n and n not in ('sfk', 'readers', 'mapquery', 'codemap', 'hostos') and not standard(n)
         )
         self.assertEqual(outside, [])
 

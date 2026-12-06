@@ -1,0 +1,13 @@
+# The test files that run on Windows (tests/windows.py, the `windows` job of .github/workflows/ci.yml): one module on each
+# line. A file is added when it is portable; a test that is not carries `helpers.posix_only(reason)`, so the run counts it.
+# The first run decides what is added next (the guard's tables, `test_hook`, `test_codemap`, set-up in a temporary
+# project, `fresh --look`, `doctor`, `scan`); a file that fails there for a real fault is fixed or marked, never dropped
+# unsaid.
+test_w092_locks
+test_w092_procs
+test_w092_shell
+test_w092_safeopen
+test_w092_textio
+test_w092_shims
+test_windows_ci
+test_kit_workflows

@@ -1,0 +1,1 @@
+Two lines of the security model and the first-hour guide now say exactly that a real run has not yet shown the point, and the test that refuses an old hedge phrase on the rewritten pages is checked by planting one in a copy of each page.

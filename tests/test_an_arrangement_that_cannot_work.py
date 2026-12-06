@@ -151,15 +151,70 @@ class Arrangement(unittest.TestCase):
             text.count('What you give up:'), text.count('\n1. ') + text.count('\n2. ') + text.count('\n3. ')
         )
 
-    def test_each_way_says_what_it_gives_up_for_that_way(self):
+    def test_in_practice_with_no_sign_of_a_deploy_the_typed_way_is_the_first_and_says_who_it_is_for(self):
         cfg, root = self.arrange('codex', 'yes', signs=False)
-        by = {tuple(c): ' '.join(w) for c, w in zip(ar.choices(cfg, root), ar.ways(cfg, root))}
+        ways = ar.ways(cfg, root)
+        self.assertTrue(' '.join(ways[0]).startswith('If this is a practice project with nothing real in it'))
+        self.assertGreater(len(ways), 1)  # the others are still offered, after it
+        self.assertEqual(sum('For an engineer (destructive_reach no' in ' '.join(w) for w in ways), 1)
+        self.assertTrue(all('For an engineer (' in w[-1] for w in ways))  # and each way keeps its line for an engineer
+
+    def test_in_real_mode_the_order_and_the_words_are_what_they_were(self):
+        cfg, root = self.arrange('codex', 'yes', 'real', signs=False)
+        cfg['sandbox'] = dict(
+            cfg.get('sandbox') or {}, where='this-computer'
+        )  # only the guard stands: typed is offered
+        chosen = ar.choices(cfg, root)
+        self.assertIn(('typed',), chosen)
+        ways = ar.ways(cfg, root)
+        typed = ' '.join(next(w for c, w in zip(chosen, ways) if tuple(c) == ('typed',)))
+        self.assertTrue(typed.startswith('Only if it is true:'), typed[:80])
+        self.assertNotIn('If this is a practice project', ' '.join(' '.join(w) for w in ways))
+
+    def test_with_a_file_that_looks_like_a_deploy_the_order_and_the_words_are_what_they_were(self):
+        cfg, root = self.arrange('codex', 'yes', signs=True)
+        ways = ar.ways(cfg, root)
+        self.assertNotIn('If this is a practice project', ' '.join(' '.join(w) for w in ways))
+        typed = next(' '.join(w) for c, w in zip(ar.choices(cfg, root), ways) if tuple(c) == ('typed',))
+        self.assertTrue(typed.startswith('Only if it is true:'))
+        self.assertEqual(
+            ar.choices(cfg, root)[-1], ('typed',) if ('typed',) in ar.choices(cfg, root) else ar.choices(cfg, root)[-1]
+        )
+
+    def test_the_question_says_to_type_no_for_a_practice_project_and_only_there(self):
+        for mode, hint in (('practice', True), ('real', False)):
+            with self.subTest(mode):
+                cfg, root = self.arrange('codex', 'yes', mode, signs=False)
+                asked = []
+
+                def ask(key, sentence, default, ok, _a=asked):
+                    _a.append(sentence)
+                    return 'yes'
+
+                ar.ask_reach(ask, cfg, root, {})
+                self.assertTrue(asked, mode)
+                self.assertEqual('If this is a practice project with nothing real in it, type no.' in asked[0], hint)
+                self.assertTrue(asked[0].endswith('Press Enter to keep it as yes'))
+
+    def test_a_practice_project_with_a_deploy_sign_is_not_told_to_type_no(self):
+        cfg, root = self.arrange('codex', 'yes', 'practice', signs=True)
+        asked = []
+        ar.ask_reach(lambda key, sentence, default, ok: asked.append(sentence) or 'yes', cfg, root, {})
+        self.assertTrue(asked)
+        self.assertNotIn('type no', asked[0])
+        self.assertTrue(asked[0].endswith('Press Enter to keep it as yes'))
+
+    def test_each_way_says_what_it_gives_up_for_that_way(self):
+        cfg, root = self.arrange(
+            'codex', 'yes', signs=False
+        )  # practice, and no sign of a deploy: the typed way is first
+        by = {tuple(c): ' '.join(w) for c, w in zip(ar.choices(cfg, root, typed_first=True), ar.ways(cfg, root))}
         self.assertIn('nothing; it needs docker installed', by[('box',)])
         self.assertIn('you are saying that no command of this project can change or delete anything', by[('typed',)])
         self.assertIn(
             'this project has no file that looks like a deploy: the record stands until one appears', by[('typed',)]
         )
-        self.assertTrue(by[('typed',)].startswith('Only if it is true:'))
+        self.assertTrue(by[('typed',)].startswith('If this is a practice project with nothing real in it'))
         self.assertIn('an AI whose guard has not been shown could do it', by[('typed',)])
         self.assertIn('the second pair of eyes', by[('claude',)])
         self.assertIn(
@@ -174,7 +229,7 @@ class Arrangement(unittest.TestCase):
         )  # the same way
         self.assertNotIn('prefer the one this chat is', ' '.join(by.values()))
         self.assertIn('Name Claude Code for who builds and who reviews', by[('claude',)])
-        self.assertIn('give the number of the line that begins "I found" and names the AI tools', by[('claude',)])
+        self.assertIn('give the number of the line that begins "I found" and names them', by[('claude',)])
         self.assertIn('give docker as the container program', by[('box',)])  # no container named: the way's lines
 
     def test_in_practice_with_deploy_files_a_way_adds_what_the_earlier_stop_needs(self):
@@ -526,7 +581,13 @@ class TheReachIsAskedWhereSetUpWouldStopForIt(Setup):
     TYPED = 'no, nothing here reaches a cloud'
 
     def run_(self, reply, write='y', typing=None, **answers):
-        replies = {'Allow one model family': 'y', self.QUESTION: reply, 'type its name': self.TYPED, '\nWrite': write}
+        replies = {
+            'Allow one model family': 'y',
+            'When a change': 'no',
+            self.QUESTION: reply,
+            'type its name': self.TYPED,
+            '\nWrite': write,
+        }
         asked = []
 
         def ask(prompt):
@@ -562,7 +623,9 @@ class TheReachIsAskedWhereSetUpWouldStopForIt(Setup):
         code, asked, stop = self.run_('')
         self.assertIn('No tool may run these jobs', stop)
         self.assertIn('A no written in an answers file is not that record', stop)
-        self.assertIn('Only if it is true:', stop)
+        self.assertIn(
+            '1. If this is a practice project with nothing real in it', stop
+        )  # practice, no deploy file: first
         self.assertFalse((self.root / '.factory' / 'config.json').exists())
 
     def test_a_no_the_owner_does_not_type_when_asked_for_the_words_leaves_the_stop(self):

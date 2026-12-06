@@ -14,7 +14,7 @@ from freshstart import oldids
 from sfk.common import FactoryError
 
 PLAN = (
-    '# Plan\n\n- [ ] PAY-1 Users can pay by card.\n- [x] [PAY-2](https://tracker/PAY-2) Staff can refund an order'
+    '# Plan\n\n- [ ] PAY-1 Users can pay by card.\n- [ ] [PAY-2](https://tracker/PAY-2) Staff can refund an order'
     '\n- PAY-3: Users can search the shop.\n'
 )
 PRD = 'docs/program/PRD.md'
@@ -69,7 +69,7 @@ class OldIds(Late):
         prd = Path(p, PRD).read_text()
         quote = r'from the old plan, quoted: \u201c%s\u201d \(was, in the old plan: %s\)'
         self.assertRegex(prd, r'- R-\d+: \[ \] ' + quote % (r'Users can pay by card\.', 'PAY-1'))
-        self.assertRegex(prd, r'- R-\d+: \[x\] ' + quote % ('Staff can refund an order', 'PAY-2'))
+        self.assertRegex(prd, r'- R-\d+: \[ \] ' + quote % ('Staff can refund an order', 'PAY-2'))
         self.assertRegex(prd, quote % (r'Users can search the shop\.', 'PAY-3') + r' \(spec')
         self.assertNotIn('](https://tracker', prd)
 

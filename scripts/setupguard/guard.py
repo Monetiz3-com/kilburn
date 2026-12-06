@@ -16,6 +16,8 @@ import threading
 import time
 from pathlib import Path
 
+from hostos import procs, textio
+
 from sfk.common import FactoryError, run
 from sfk.words import say
 
@@ -51,17 +53,16 @@ def _dir(root):
 
 def _alive(pid):
     try:
-        os.kill(int(pid), 0)
-    except (OSError, TypeError, ValueError) as e:
-        return isinstance(e, PermissionError)
-    return True
+        return procs.alive(int(pid))
+    except (TypeError, ValueError):
+        return False
 
 
 def _birth(pid):
     """When the process `pid` started, as the system says it, or '': a process id that now belongs to another program
     has another start time than the one the lock wrote down."""
     try:
-        return Path('/proc/%d/stat' % int(pid)).read_text().rsplit(')', 1)[1].split()[19]
+        return Path('/proc/%d/stat' % int(pid)).read_text(encoding='utf-8').rsplit(')', 1)[1].split()[19]
     except (OSError, ValueError, IndexError, TypeError):
         pass
     try:
@@ -77,7 +78,7 @@ def _when(t):
 
 def _read(path):
     try:
-        data = json.loads(Path(path).read_text())
+        data = json.loads(Path(path).read_text(encoding='utf-8'))
         return data if isinstance(data, dict) else {}
     except (OSError, ValueError):
         return {}
@@ -95,7 +96,7 @@ def _hash(data):
 def _put(path, data):
     """Written whole or not at all: a reader never sees half a marker or half a lock."""
     tmp = Path('%s.%d.tmp' % (path, os.getpid()))
-    tmp.write_text(json.dumps(data))
+    textio.write_text(tmp, json.dumps(data))
     os.replace(str(tmp), str(path))
 
 
@@ -127,7 +128,9 @@ def _known(root, p):
     return (
         rel in kit
         or rel.startswith(('.factory/config.json', '.factory/packs/project/', '.factory/work/handover/'))
-        or rel in ('.factory/lessons.md', '.git/kit-setup-digest', '.git/info/exclude', 'docs/program/PRD.md')
+        or rel
+        in ('.factory/lessons.md', '.git/kit-setup-digest', '.git/kit-made.json', '.git/refs/remotes/origin/HEAD')
+        or rel in ('.git/info/exclude', 'docs/program/PRD.md')
         or (rel.startswith('.claude/skills/') and p.name == 'SKILL.md')
     )
 
@@ -156,8 +159,8 @@ def _take(root, what, out):
     gate = path.with_name(LOCK + '.takeover')
     for _ in range(200):
         mine = Path('%s.%d.%d.tmp' % (path, os.getpid(), threading.get_ident()))
-        mine.write_text(
-            json.dumps({'pid': os.getpid(), 'birth': _birth(os.getpid()), 'started': time.time(), 'what': what})
+        textio.write_text(
+            mine, json.dumps({'pid': os.getpid(), 'birth': _birth(os.getpid()), 'started': time.time(), 'what': what})
         )
         try:
             os.link(str(mine), str(path))  # made whole, or refused because one exists
@@ -302,13 +305,14 @@ def will(path, text):
         NOW[-1].will(path, text)
 
 
-def write(path, text, keep=False):
-    """A file written outside the journal (the administrator's list) goes into the marker too."""
+def write(path, text, keep=False, yes=False):
+    """A file written outside the journal (the administrator's list) goes into the marker too. `yes`: a run that ends
+    well keeps it and one that stops takes it back (see `before`)."""
     path = Path(path)
-    before(path, path.read_text() if path.is_file() else None, keep)
+    before(path, path.read_text(encoding='utf-8') if path.is_file() else None, keep, yes)
     will(path, text)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text)
+    textio.write_text(path, text)
 
 
 def unfinished(root, now=False):
@@ -359,7 +363,7 @@ def _back(root, files, head=None, started=None, strict=True):
             elif e['old'] is None:
                 p.unlink()
             else:
-                p.write_text(e['old'])
+                textio.write_text(p, e['old'])
     for e in reversed(files):
         for d in reversed(e.get('dirs') if isinstance(e.get('dirs'), list) else []):
             if isinstance(d, str) and _inside(root, d):
@@ -517,7 +521,11 @@ def session(root, what, out=print, ask=None, answers=None):
         trail = Trail(root, what) if took else None
         if trail:
             NOW.append(trail)
-        yield trail
+        try:
+            yield trail
+        except BaseException:  # a run that stops takes back what the owner's yes wrote, whoever ran it
+            trail and undo_yes()
+            raise
     finally:
         if trail:
             NOW.pop()
@@ -542,7 +550,7 @@ def records_problem(root):
     try:
         folder.mkdir(parents=True, exist_ok=True)
         probe = folder / ('.probe-%d' % os.getpid())
-        probe.write_text('x')
+        textio.write_text(probe, 'x')
         probe.unlink()
     except OSError as e:
         return (

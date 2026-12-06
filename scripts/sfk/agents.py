@@ -3,18 +3,19 @@ of the account it acts as. The runner never trusts what an agent prints; it read
 
 import json
 import os
-import shlex
 import shutil
 import sys
 import time
 from pathlib import Path
 
+import agentguard.codeok
 import freshstart.gitlink
 import freshstart.hiding
 import freshstart.hookless
 import freshstart.runsigns
 import freshstart.sparse
 from freshstart import codexhook, deploysigns, timing
+from hostos import shell, textio
 from management import hookcanary
 
 from . import adapters, answers, common, flow, leaks, records, sandbox, servers, setupstops
@@ -48,6 +49,7 @@ ROLE_SKILLS = {
         'spec_writer': 'spec',
         'recut': 'spec',
         'builder': 'build',
+        'readback': 'readback',
         'spec_checker': 'spec-check',
         'build_checker': 'build-check',
         'plan_checker': 'plan-check',
@@ -92,7 +94,7 @@ def skills(root, cfg, role):
     for stem in ROLE_SKILLS.get(role, ()):
         rel = '%s/%s.md' % (SKILLS_DIR, stem)
         r = git(root, 'show', 'refs/remotes/origin/%s:%s' % (cfg['main'], rel), check=False)
-        text = r.stdout if r.returncode == 0 else (KIT / rel).read_text()
+        text = r.stdout if r.returncode == 0 else (KIT / rel).read_text(encoding='utf-8')
         out.append(text.replace('$KIT', '$FACTORY_KIT').strip())  # the variable the launch sets, never a file
     return '\n\n'.join(out)
 
@@ -213,7 +215,7 @@ def part_note(path):
     """The line a work area that is only a part of the project carries, for the end of an agent's prompt ('' for the
     whole project)."""
     note = Path(path) / freshstart.sparse.NOTE
-    return '\n\n' + note.read_text().strip() if note.is_file() else ''
+    return '\n\n' + note.read_text(encoding='utf-8').strip() if note.is_file() else ''
 
 
 HOOKS = Path(__file__).resolve().parent.parent / 'hooks'
@@ -310,6 +312,7 @@ def role_env(cfg, role, home=None):
         FACTORY_MAIN=cfg['main'],
         FACTORY_AGENT_RUN=role,  # the owner's commands refuse while this is set; the hook refuses any command naming it
     )
+    common.git_settings(env, *common.AGENT_GIT)  # no repacking or maintenance started in the background by its git
     # commits carry the role's account, never the identity in the machine's git config (a person's name or email)
     login = cfg['accounts'][account]
     email = (cfg.get('commit_emails') or {}).get(account) or '%s@users.noreply.github.com' % login
@@ -347,7 +350,7 @@ def sign_in_leaks(cfg, role):
                     or (
                         Path(p).is_relative_to(home)
                         and os.path.getsize(p) < 65536
-                        and leaks.scan_text(Path(p).read_text(errors='replace'), (), 'builtin')
+                        and leaks.scan_text(Path(p).read_text(errors='replace', encoding='utf-8'), (), 'builtin')
                     )
                 ):
                     out.append('~/' + os.path.relpath(p, tmp))
@@ -360,24 +363,21 @@ def sign_in_leaks(cfg, role):
     return out
 
 
-# The hook runs behind this little script: only its own answer (exit 0 with the decision printed) is passed on; an empty
-# answer, a crash or any other exit is a refusal (exit 2), never a call nobody objected to.
-GUARD = (
-    'o=$("$@"); c=$?; if [ "$c" = 0 ] && [ -n "$o" ]; then printf "%s\\n" "$o"; exit 0; fi; '
-    '[ "$c" = 2 ] || echo "factory: the guard did not answer, so the call is refused" >&2; exit 2'
-)
+GUARDED = HOOKS / 'guarded.py'  # the hook runs behind it: only the guard's own answer is passed on (see its top)
+
+
+def hook_args(rt):
+    """The flag that wires the guard's hook into a tool whose hook is set by a flag of its command (the one place it is
+    built: a launch with the relay and one without it both use it)."""
+    return ['--settings', json.dumps(hook_settings())] if rt.hook_via == 'settings' else []
 
 
 def hook_settings():
     """Claude Code settings that send every tool call through the kit's pre-tool hook. They are passed on
     the command line with --settings, so nothing in the agent's worktree can remove them. The hook starts isolated
     (`-I`: no site code, user site, PYTHONPATH or startup file of the agent's, no working folder on its path), behind
-    GUARD."""
-    cmd = '/bin/sh -c %s sh %s -I %s' % (
-        shlex.quote(GUARD),
-        shlex.quote(sys.executable or 'python3'),
-        shlex.quote(str(PRETOOL)),
-    )
+    `guarded.py`, itself behind a shell line that makes every launch failure a refusal (exit 2)."""
+    cmd = shell.guarded([sys.executable or 'python3', '-I', GUARDED, PRETOOL])
     hook = {'type': 'command', 'command': cmd, 'timeout': timing.TOOL_TIMEOUT}  # the guard answers before it
     return {'hooks': {'PreToolUse': [{'matcher': '*', 'hooks': [hook]}]}}
 
@@ -473,6 +473,9 @@ def safety_env(cfg, role, cwd, root, run_dir, task=None):
     by_name, by_path = freshstart.runsigns.refused_by_name(root, cfg, (task or {}).get('scripts') or ())
     env['FACTORY_SCRIPTS_NO'] = '\n'.join(by_name)
     env['FACTORY_FILES_NO'] = '\n'.join(by_path)
+    env['FACTORY_OWNER_HOME'] = agentguard.codeok.owner_home()
+    env['FACTORY_CODE_GUARD'] = '\n'.join(cfg.get('agent_code_guard') or [])
+    env['FACTORY_DECLARED'] = '\n'.join(agentguard.codeok.declared_commands(cfg))
     if started := servers.starts(root, cfg):  # an agent never starts a server: the hook refuses these commands
         env['FACTORY_SERVER_STARTS'] = '\n'.join(started)
     vals = {
@@ -564,7 +567,7 @@ def launch(cfg, role, text, cwd, log_dir, task=None, root=None):
     env.update(safety)
     folder_hook = rt.hook_via == 'folder' and env.get(rt.signin_dir_env)  # in a container the launcher's side does it
     if rt.hook_via == 'settings':
-        rt.cmd += ['--settings', json.dumps(hook_settings())]
+        rt.cmd += hook_args(rt)
     elif folder_hook:  # the tool's own folder of this run, not the owner's
         codexhook.write(env[rt.signin_dir_env], sys.executable or 'python3', codexhook.__file__)
     cmd = rt.cmd
@@ -574,7 +577,7 @@ def launch(cfg, role, text, cwd, log_dir, task=None, root=None):
         'hook': 'pretool' if rt.pretool_hook else 'standin' if rt.hook_via == 'folder' else 'none',
         'context': safety,
     }
-    (run_dir / 'meta.json').write_text(json.dumps(meta, sort_keys=True))
+    textio.write_text((run_dir / 'meta.json'), json.dumps(meta, sort_keys=True))
     started = time.monotonic()
     r = rt.run(text, str(cwd), env, cfg, timeout=cfg['agent_timeout_minutes'] * 60)
     if folder_hook and hookcanary.canary(run_dir, r.stdout):  # tool calls with no decision of the hook
@@ -582,10 +585,11 @@ def launch(cfg, role, text, cwd, log_dir, task=None, root=None):
     meta['seconds'] = round(time.monotonic() - started, 1)  # the cost record: minutes by role
     if tokens_of(r.stdout) is not None:  # and the tokens, where the tool reports them
         meta['tokens'] = tokens_of(r.stdout)
-    (run_dir / 'meta.json').write_text(json.dumps(meta, sort_keys=True))
+    textio.write_text((run_dir / 'meta.json'), json.dumps(meta, sort_keys=True))
     log = run_dir / 'agent.log'
-    log.write_text(
+    textio.write_text(
+        log,
         '$ %s\nexit %d\n--- prompt\n%s\n--- stdout\n%s\n--- stderr\n%s\n'
-        % (' '.join(cmd[:4]), r.returncode, text, r.stdout, r.stderr)
+        % (' '.join(cmd[:4]), r.returncode, text, r.stdout, r.stderr),
     )
     return r.returncode == 0, log

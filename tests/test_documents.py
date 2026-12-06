@@ -256,7 +256,7 @@ class WhatTheDocumentsPointTo(unittest.TestCase):
         self.assertIn(approvals.PRACTICE_LINE, text)
         self.assertIn('practice repository only', text)
         self.assertIn('container tool', text)
-        self.assertIn('has not yet been shown on a real container tool', approvals.PRACTICE_LINE)
+        self.assertIn('is tested with scripted tools, not yet run on a real container tool', approvals.PRACTICE_LINE)
 
 
 class TheFirstHourGuide(unittest.TestCase):
@@ -298,6 +298,12 @@ class TheFirstHourGuide(unittest.TestCase):
         skill = ' '.join((ROOT / 'skills' / 'flow' / 'setup.md').read_text().split())
         self.assertIn('Never ask the owner a technical question', skill)
         self.assertIn("never the owner's own sign-in", skill)
+
+    def test_the_set_up_skill_checks_the_release_version_against_the_tag_and_uses_the_commit_only_without_a_tag(self):
+        skill = ' '.join((ROOT / 'skills' / 'flow' / 'setup.md').read_text().split())
+        self.assertIn("at the release version in the owner's sentence (for example 0.9.3)", skill)
+        self.assertIn('git describe --tags --exact-match', skill)
+        self.assertIn('With no tag at HEAD (a branch build), check the commit in the sentence instead', skill)
 
     def test_what_to_send_back_says_which_outputs_hold_no_secret_and_what_never_to_send(self):
         last = ' '.join(self.text().split('\n### What to send back')[1].split('\n## ')[0].split())
@@ -424,7 +430,7 @@ class Sizes(unittest.TestCase):
 
 
 class FirstScreen(unittest.TestCase):
-    def test_the_readme_says_what_it_is_who_it_is_for_what_it_needs_and_what_is_not_proven_at_the_top(self):
+    def test_the_readme_says_what_it_is_who_it_is_for_what_it_needs_how_it_is_tested_and_its_status_at_the_top(self):
         top = '\n'.join((ROOT / 'README.md').read_text().splitlines()[:40])
         for word in (
             'Who it is for',
@@ -432,7 +438,9 @@ class FirstScreen(unittest.TestCase):
             'subscriptions',
             'two GitHub accounts',
             'No hosted runs',
-            'proven',
+            'Status: beta',
+            'has not yet run on a real project',
+            'How it is tested',
             'How to start',
         ):
             self.assertIn(word.lower(), top.lower(), word)
@@ -512,7 +520,13 @@ class TheReadmeAgreesWithTheCode(unittest.TestCase):
         self.assertEqual(mine, page[:10])
 
     def test_it_says_plainly_that_nothing_has_run_for_real(self):
-        self.assertIn('Not yet run for real', readme_section('Project status'))
+        section = ' '.join(readme_section('Project status').split())
+        self.assertIn(
+            '**Real runs.** No real model tool, real GitHub repository or cloud account has been used yet', section
+        )
+        self.assertIn('every check so far was made by models of one family', section)
+        self.assertIn('[KI-82](docs/KNOWN-ISSUES.md)', section)  # the known issue that holds the fact
+        self.assertNotIn('Not yet run for real', section)
 
 
 class TheMasterPrdAgreesWithTheCode(unittest.TestCase):

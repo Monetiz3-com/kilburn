@@ -111,7 +111,7 @@ class CapacityTest(unittest.TestCase):
         with (
             mock.patch.object(budget.Path, 'read_text', return_value=meminfo),
             mock.patch.object(budget.os, 'cpu_count', return_value=6),
-            mock.patch.object(budget.shutil, 'disk_usage', lambda p: usage(p)._replace(free=7 * 1024 * 1024 * 1024)),
+            mock.patch.object(shutil, 'disk_usage', lambda p: usage(p)._replace(free=7 * 1024 * 1024 * 1024)),
         ):
             h = budget.host(CFG, root)  # the readings, given: what this computer has is not what the test asserts
         self.assertEqual(

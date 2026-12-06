@@ -1,8 +1,8 @@
 # What each file of the core is for
 
-> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
+> **Kilburn**: From functional spec to finished software.
 
-**What this page is.** One line for each file of Kilburn's code, by the step of the process that needs it.
+**What this page is.** It gets you one line for each file of Kilburn's code, by the step of the process that needs it.
 
 **Who it is for.** The maintainer, and an engineer reading the code for the first time.
 
@@ -37,6 +37,17 @@
 - [Beside the core: the first day through a chat](#beside-the-core-the-first-day-through-a-chat)
 - [Beside the core: reports of what the factory did](#beside-the-core-reports-of-what-the-factory-did)
 - [Beside the core: reading dependency specifications](#beside-the-core-reading-dependency-specifications)
+- [Beside the core: the brief](#beside-the-core-the-brief)
+- [Beside the core: what the guard judges of an agent's code](#beside-the-core-what-the-guard-judges-of-an-agents-code)
+- [Beside the core: a review's blocker lines](#beside-the-core-a-reviews-blocker-lines)
+- [Beside the core: opening a plan change](#beside-the-core-opening-a-plan-change)
+- [Beside the core: the computer the kit runs on](#beside-the-core-the-computer-the-kit-runs-on)
+- [Beside the core: the search of names in pieces](#beside-the-core-the-search-of-names-in-pieces)
+- [Beside the core: what decides a line of a plan](#beside-the-core-what-decides-a-line-of-a-plan)
+- [Beside the core: the published version](#beside-the-core-the-published-version)
+- [Beside the core: the kit's own rerun of the tests](#beside-the-core-the-kits-own-rerun-of-the-tests)
+- [Beside the core: the builder's read-back](#beside-the-core-the-builders-read-back)
+- [Beside the core: the independent goal check](#beside-the-core-the-independent-goal-check)
 - [Beside the core: words about evidence](#beside-the-core-words-about-evidence)
 - [Beside the core: what set-up asks about the project](#beside-the-core-what-set-up-asks-about-the-project)
 - [Beside the core: proposing lessons](#beside-the-core-proposing-lessons)
@@ -56,6 +67,7 @@ In this page `factory COMMAND` is short for `python3 $KIT/scripts/factory.py COM
 - `scripts/factory.py`: the command line; every step below is a command of it.
 - `__init__.py`: marks the folder as the package; it holds the version.
 - `common.py`: the settings and their defaults, the clock, the one way to run a program, the errors every file shares.
+- `goal.py`: the verdict of a wave's goal check, `verified`, `failed` or `awaiting evidence`, from the facts of the goal's journey and of its deliberately wrong control on the delivered version.
 - `github.py`: the one way to talk to GitHub (through `gh`), for the runner and for the machine.
 - `words.py`: the three-sentence form of every message to the owner (what happened, what it means, what to do).
 - `services.py`: how a secret reaches the one outside service that needs it, and never an agent.
@@ -158,6 +170,7 @@ says) lives in the core module that reads it.
 
 - `scripts/onboarding/__init__.py`: marks the folder as the package.
 - `scripts/onboarding/wizard.py`: `factory setup`, the guided questions that write the settings.
+- `scripts/onboarding/steady.py`: a line of progress on stderr when a step takes long, then again at intervals, naming the step as it is now; `doctor`, `status` and `adopt` use it.
 - `scripts/onboarding/setup.py`: `init`, `doctor` and `protect`: the files a project needs, and whether every role can act as its account.
 - `scripts/onboarding/redwords.py`: what set-up says when the project's own tests do not pass in its proof of the gate: the cause, in plain words.
 - `scripts/onboarding/hiddenwords.py`: one plain line about the folder of hidden checks, for doctor and the page (what is in it is read by `sfk/hidden.py`).
@@ -260,6 +273,9 @@ last change, lives in the core (`functional.py`).
 - `scripts/planning/__init__.py`: marks the folder as the package.
 - `scripts/planning/trace_words.py`: what the plan's trace says in plain words, for the plan screen and the planner's brief (the check itself is `sfk/trace.py`).
 - `scripts/planning/contradiction.py`: a requirement the trace says is new, set beside what the code map finds for the words the plan searched, as a note and never a refusal.
+- `scripts/planning/goals.py`: the plan key `replaces` (what the plan check says about the links of a replacement to the task it replaces), the reasons that make a card a failed candidate of its goal, and the limit's boundary; pure, read by the queue's hold of a goal whose replans are used up.
+- `scripts/planning/landing.py`: a pull request as a card reads it, and whether its merge reached the project's own main branch (the `main` setting): GitHub's own answer, the same for the runner, the page, the health reading, the roster and the plan card.
+- `scripts/planning/wavefacts.py`: what a wave report reads besides the wave's own cards: the number its measure moves, the wave each card belongs to (by its `Wave task:` line) and what the agents' runs took.
 - `scripts/planning/idpattern.py`: puts the plan's id pattern back as it was when a command that reads a project's settings returns.
 - `scripts/planning/formatting.py`: the project's own formatter run over a file the factory writes, from the project's root: it helps write and decides nothing.
 - `scripts/planning/problemwords.py`: one problem of the plan check in plain words for the owner (which problems there are is decided in the core).
@@ -472,6 +488,7 @@ A package of its own, with a ceiling of its own: the table of token and key shap
 leave alone, and the reader of whole key blocks. What is withheld from a post and what is refused are decided in the
 core. Standard library only.
 
+- `scripts/secretshapes/strength.py`: how strong a find is (a value of a secret's shape, a secret beside its name, a credential file by its name only) and the sentence for whoever administers GitHub, strongest first, with a folder of many files named once.
 - `scripts/secretshapes/__init__.py`: the table of token shapes, the reader of a whole private key block, a token written URL-encoded or inside base64, the tracked files that hold a secret and the words about an answers file; it only finds.
 
 ## Beside the core: protecting a branch that has rules already
@@ -630,6 +647,131 @@ it found; what is refused is decided in the core. Standard library only.
 
 - `scripts/depspecs/__init__.py`: marks the folder as the package.
 - `scripts/depspecs/pyproject.py`: the dependency specs of a `pyproject.toml` read with no TOML library, or the line it cannot read (what the package limit does with that is `sfk/limits.py`).
+
+## Beside the core: the brief
+
+A package of its own, with a ceiling of its own: the task's brief as every role reads it, its signature, the note a
+risk label carries and the reader of the runner's round lines. What voids an approval and what is refused is decided in
+the core. Standard library only.
+
+- `scripts/brief/__init__.py`: marks the folder as the package.
+- `scripts/brief/text.py`: the card's sections with a code fence respected (a heading inside a fence starts none, an unclosed fence is reported) and the normal form a signature is taken of.
+- `scripts/brief/signature.py`: the signature of a brief, the id of a task from its marker, which keys of a card's signature differ from the build's (an older signature skips only what version 2 added, a risk is compared as additions only) and the words for each.
+- `scripts/brief/body.py`: the closing mark of a card's body that says it is the queue's own and unedited, and what the queue does with an open card's body when its task changes (follow it, add the new sections to one from before, or leave a person's edit).
+- `scripts/brief/rounds.py`: the ledger's round line with the rejected head (one per rejected head), the distinct heads read from it and the builds a card has had.
+- `scripts/brief/cards.py`: the cards of a plan's tasks found by the task's id, so a task moved to another wave file keeps its card.
+- `scripts/brief/labels.py`: the risk labels to add to an open card, the ones the plan dropped (add-only: they stay until an owner takes them off) and the one note about each.
+- `scripts/brief/guard.py`: the brief of the card now as a signature, the runner's record of the brief the reviewers were shown (`Factory brief: <signature> (<role>)`) and the newest one read back; the core compares the two.
+
+## Beside the core: what the guard judges of an agent's code
+
+A package of its own, with a ceiling of its own: what the guard judges of code an agent writes and runs, each kind
+refused only when the project's settings name it. Whether a command runs is decided in the core. Standard library
+only.
+
+- `scripts/agentguard/__init__.py`: marks the folder as the package.
+- `scripts/agentguard/codeok.py`: the kinds of code the guard refuses in practice mode (an inline program, a script the task wrote, a tool option that loads a file the task wrote, a container run, a script from outside the work area), whether one is turned on in `agent_code_guard`, the commands the owner declared (never refused as code) and the sentence of a refusal with its way out.
+- `scripts/agentguard/tooloptions.py`: the options of test and build tools that load a file or a module (a settings file, a plugin, a program file of awk or sed), the sentence for one the task wrote or from outside the work area, and the words that launch another command (`uv run`, `pipenv run`, `poetry run`, `conda run`) read as the command they run.
+
+## Beside the core: a review's blocker lines
+
+A package of its own, with a ceiling of its own: a review's blocker lines read as data, their words for the card and
+the page line for suggestions. What a review does to the work is decided in the core. Standard library only.
+
+- `scripts/reviewing/__init__.py`: marks the folder as the package.
+- `scripts/reviewing/blockers.py`: reads the `Blocker:` lines of a review (never in a quote or a fenced block, twenty lines at most) and judges each against what the card serves, what the pull request changes and what its checks said; returns `blocker`, `inherited` or `advisory`.
+- `scripts/reviewing/ledger.py`: the one small reader of the two lines the runner writes for this (`Factory hold: <head> <task>#<k>` and `Factory advisory: accepted <head>`); it counts nothing, and the count of rejected heads is not here.
+- `scripts/reviewing/goalcontract.py`: reads the goal contract section of `docs/plan/requirement.md` (outside fenced blocks), says what is missing and holds the one test of a placeholder value (`is_placeholder`); whether a plan is refused for it is decided in `sfk/plan.py`.
+- `scripts/reviewing/defectcard.py`: the linked defect card of an inherited defect: the key of its cause, its title and text (the reviewer's words quoted as data), how it is found again, how many are open and whether it landed or was dropped; it opens nothing and decides nothing.
+- `scripts/reviewing/followup.py`: the words for a review that names no blocker, the follow-up card's title and body (one heading for each head, ten at most) and the page line for suggestions.
+
+## Beside the core: opening a plan change
+
+A package of its own, with a ceiling of its own: the kept card of a plan change, the three-way lookup of its pull
+request, the re-attach check and the restore of the owner's files. Whether a card is closed or reused is decided in the
+core. Standard library only.
+
+- `scripts/planchange/__init__.py`: marks the folder as the package.
+- `scripts/planchange/openchange.py`: the card, the branch and the pull request of a plan change, and what is done when GitHub's answer is lost between them: a card with no record of a pull request is kept and taken on by the next run.
+
+## Beside the core: the computer the kit runs on
+
+A package of its own, with a ceiling of its own: what differs on the computer the kit runs on (locks, process trees,
+safe opens, the shell, text and paths) and the one seam that says which computer it is. Whether an agent may start is
+decided in the core. Standard library only.
+
+- `scripts/hostos/__init__.py`: marks the folder as the package.
+- `scripts/hostos/host.py`: the one place that asks which computer the kit runs on (`is_windows`); nothing else tests the platform.
+- `scripts/hostos/locks.py`: the one exclusive lock on an open file (`fcntl` on a POSIX computer, `msvcrt` on Windows); nothing else imports either.
+- `scripts/hostos/procs.py`: the process trees of the kit's children: a process group on a POSIX computer, a Job Object on Windows (ended with the runner), and the one test of whether a process is there (`os.kill(pid, 0)` ends a process on Windows).
+- `scripts/hostos/shell.py`: the shell that runs a project's commands (`/bin/sh`; on Windows the `sh.exe` beside Git for Windows) and a command line quoted for it.
+- `scripts/hostos/textio.py`: the kit's text files as UTF-8 with `\n` line ends on every computer (a write that cannot be turned into `\r\n`).
+- `scripts/hostos/safeopen.py`: a file opened as one file of its own, never a link in its place and never waiting on a pipe (`O_NOFOLLOW` and `dir_fd` on a POSIX computer; a look before and after on Windows).
+- `scripts/hostos/account.py`: the account's user and group numbers (the zero number where Windows has none), whether a file is the account's own, and its home folder by the password database.
+- `scripts/hostos/refusal.py`: the one sentence said on a Windows host by every command that would start an agent, and `agents_refused()`, which the core asks first.
+
+## Beside the core: the search of names in pieces
+
+A package of its own, with a ceiling of its own: the search of names on a large main, in pieces below git's limits.
+Which names are held and what is refused is decided in the core. Standard library only.
+
+- `scripts/namesearch/__init__.py`: marks the folder as the package.
+- `scripts/namesearch/search.py`: which files of main count (one rule for main read whole and searched by git), a pass of git over a chunk of them for a group of names, cut in two until git can finish it, and the prefilter that rules out names whose capitalised words main does not hold.
+
+## Beside the core: what decides a line of a plan
+
+A package of its own, with a ceiling of its own: the kind of decider an acceptance line names, the one placeholder
+test, a table's rows as requirements and the lookup of a name in the code map. What a check refuses is decided in the
+core. Standard library only.
+
+- `scripts/plandecide/__init__.py`: marks the folder as the package.
+- `scripts/plandecide/decider.py`: what decides an acceptance line (a test, a command in backticks, `check: <name>`): the one rule a spec's `## Acceptance` lines are refused by and a plan's lines are noted (or, when the owner says so, refused when new) by.
+- `scripts/plandecide/rows.py`: a table of a functional specification as one requirement for each row, and a table made one requirement before, kept as it was with a count of its edits, until a replan names its rows.
+- `scripts/plandecide/namelookup.py`: whether a name a spec or a trace cites is a name in the file: the code map's record first, a Python definition next, the words of the file only where the map has no answer (and it says so).
+
+## Beside the core: the published version
+
+A package of its own, with a ceiling of its own: the published version written into every place of the kit's own
+files that holds it. Whether a release may be made is decided in the core. Standard library only.
+
+- `scripts/releasing/__init__.py`: marks the folder as the package.
+- `scripts/releasing/setversion.py`: sets the version a release publishes in the code, `pyproject.toml`, `uv.lock` and every page that states it, refusing a version that is lower than the current one; with `--ceiling` it sets README's sentence about the core's ceiling to the one CONTRIBUTING.md states.
+
+## Beside the core: the kit's own rerun of the tests
+
+A package of its own, with a ceiling of its own: the kit's own rerun of the acceptance tests, the runner's report read
+from a file the kit chose and the isolated command for each runner. Whether a change may land is decided in the core.
+Standard library only.
+
+- `scripts/goalcheck/__init__.py`: marks the folder as the package.
+- `scripts/goalcheck/runs.py`: runs a wave's goal journey, or its deliberately wrong control, in a clean checkout of the delivered version through the release's own runner and returns the facts: whether it ran, its exit and the observation lines it printed.
+- `scripts/goalcheck/records.py`: the record of a goal check, one file for each wave and delivered version, written without following a link and read only for the version asked for.
+- `scripts/goalcheck/delivered.py`: the delivered version of a wave: main at the commit where the last of its tasks landed, read from git alone.
+- `scripts/goalcheck/goalread.py`: what a wave's file asks of the goal check and the state the report and the page show, from the record of the current delivered version only.
+- `scripts/goalcheck/passes.py`: the machine's pass for the goal check: runs the journey and its control once on a delivered version, asks the core for the verdict and records it.
+- `scripts/rerun/__init__.py`: marks the folder as the package.
+- `scripts/rerun/report.py`: reads the report file of a test run (junit XML, or the kit's own JSON with the mark that the run reached its end) into what each case did; a missing, linked, oversized, malformed or caseless file reads as nothing, and printed text is never read.
+- `scripts/rerun/commands.py`: the isolated command for the kit's own run of the tests in a fresh copy, per runner: the working folder kept, the project's settings and plug-ins left out, the safe `pythonpath` of main's settings carried, a report asked for at a path the kit chose.
+- `scripts/rerun/unittest_report.py`: the kit's own unittest runner for that second run; it writes its report once, at the end, so a run that ended early leaves none.
+- `scripts/rerun/decide.py`: makes the fresh copy of the graded tree from git's objects (the files the runner loads by itself taken from main), runs the isolated command through the grade's own runner and returns the facts: what the change did to those files, the exit and each case's state; the core decides whether they refuse a change.
+- `scripts/rerun/doctor.py`: tries each runner's isolated command on a stub project of each layout, so a command that fails an honest project is found at set-up.
+
+## Beside the core: the builder's read-back
+
+A package of its own, with a ceiling of its own: the builder's read-back before a build, its assumptions and the
+callers it found read as data and checked against main and the code map, and the words of what is missing. What
+holds a build and what is asked of the owner is decided in the core. Standard library only.
+
+- `scripts/readback/__init__.py`: marks the folder as the package.
+- `scripts/readback/reading.py`: reads the `ASSUMES:`, `CALLER:` and `UNRELATED:` lines a run printed (forty of each kind at most), checks each named caller against main (the file is there, the line is inside it, the file holds the name by `plandecide.namelookup`: the map answers first, the file's words where the map has none) and lists the files the code map says import the task's files that the read-back named neither way. It decides nothing.
+- `scripts/readback/words.py`: the runner's read-back comment (`Factory readback: started|ok|redo|held`, the builder's words quoted as cleaned data), the second asking's words, the owner's question for a blocking assumption, the block the build prompt and the reviewers are shown, and the reader of the runner's own lines (only those count: the builder's account never writes its own pass).
+
+## Beside the core: the independent goal check
+
+A package of its own, with a ceiling of its own: the independent goal check on the delivered version, the project's
+journey and its control run in a clean checkout, their observation lines read, and the words of what was seen. Whether
+the goal is verified, failed or awaiting evidence is decided in the core. Standard library only.
+
 
 ## Beside the core: words about evidence
 

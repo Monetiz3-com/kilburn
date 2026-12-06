@@ -14,7 +14,7 @@ from reporting import pagerender
 from test_release import script
 from test_w14_adopt import project
 
-from fake import FakeGitHub  # noqa: F401  (puts scripts/ on the path)
+from fake import REQ_MIN, FakeGitHub  # noqa: F401  (puts scripts/ on the path)
 from repo_helpers import failing_server
 from sfk import mergejob, page, release
 from sfk.common import FactoryError, git
@@ -927,7 +927,7 @@ class W17TenAPlanIsNotOpenedOnAReadmeThatSaysNothing(unittest.TestCase):
         write(t.root, {'README.md': '# Reports\n'})  # only a heading, on main
         commit_all(t.root, 'a heading only')
         git_(t.root, 'push', '-q', 'origin', 'HEAD:main')
-        write(t.root, {'docs/plan/requirement.md': '# Requirement\n'})
+        write(t.root, {'docs/plan/requirement.md': REQ_MIN})
         with self.assertRaises(FactoryError) as caught:
             plan.open_change(t.root, t.cfg, t.gh, 'plan', out=lambda x: None)
         self.assertIn('README', str(caught.exception))
@@ -977,7 +977,7 @@ class W17TenTheGuidesPathReachesAPlanPullRequest(unittest.TestCase):
         write(pc.root, {'README.md': readme})  # the owner merged that pull request
         commit_all(pc.root, 'Set up the software factory')
         git_(pc.root, 'push', '-q', 'origin', 'HEAD:main')
-        write(pc.root, {'docs/plan/requirement.md': '# Requirement\n'})
+        write(pc.root, {'docs/plan/requirement.md': REQ_MIN})
         n, _ = plan.open_change(pc.root, pc.cfg, pc.gh, 'plan', out=lambda x: None)
         self.assertEqual(len(pc.gh.created_prs), 1)
 
@@ -992,9 +992,9 @@ class W17SixtyTwoTheSecretCommandQuestionSaysWhatIfNone(unittest.TestCase):
         self.addCleanup(t.doCleanups)
         asked, original = {}, wizard.Asker.__call__
 
-        def spy(self, key, prompt, default='', check=None):
+        def spy(self, key, prompt, default='', check=None, blank=None):
             asked[key] = prompt
-            return original(self, key, prompt, default, check)
+            return original(self, key, prompt, default, check, blank)
 
         with mock.patch.object(wizard.Asker, '__call__', spy):
             t.run_(dict(test_wizard.NINE, services='aws|hosting|production|AWS_KEY'))

@@ -213,7 +213,7 @@ class OldIdsAreKeptAsWas(unittest.TestCase):
         with tempfile.TemporaryDirectory() as t:
             p = project(t)
             (p / 'plan.md').write_text(
-                '# Plan\n\n- [ ] FR-12 Users can pay by card.\n- [x] FR-13 Staff refund an order, as R-7 says.\n'
+                '# Plan\n\n- [ ] FR-12 Users can pay by card.\n- [ ] FR-13 Staff refund an order, as R-7 says.\n'
             )
             code, out = factory(p, 'oldplan', 'take', 'plan.md', '--pattern', r'FR-\d+')
             self.assertEqual(code, 0, out)

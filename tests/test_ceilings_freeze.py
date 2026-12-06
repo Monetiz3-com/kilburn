@@ -34,6 +34,19 @@ RULE = (
 )
 
 
+def plain_package():
+    """A package whose ceiling neither this tree nor main has raised: the tests below grow one and need the ceiling that
+    binds it to be the one its decided line states (an owner's raise of a package would move the line it is held to)."""
+    import test_ceilings
+
+    here = test_ceilings.raises((test_ceilings.KIT / 'CONTRIBUTING.md').read_text())
+    there = test_ceilings.raises(test_ceilings.main_contributing() or '')
+    for name in ('reporting', 'codemap', 'inbox', 'readers', 'teampack'):
+        if name not in here and name not in there:
+            return name
+    raise AssertionError('every package these tests may grow has a raised ceiling: name another')
+
+
 class Kit:
     def __init__(self, sizes, rule=RULE):
         self.root = Path(tempfile.mkdtemp())
@@ -336,7 +349,7 @@ class TheReleaseCommitOfTheRealKit(unittest.TestCase):
         """A release commit is the last commit of its branch. A commit placed on it before main has the release fails
         the first-number rule (the restated block reads as raises until main states it), and the failure says so in
         words: make the fix on the working branch and release again."""
-        copy = self.release(main_without='reporting')
+        copy = self.release(main_without=plain_package())
         self.assertEqual(_git(copy, 'commit', '-q', '--allow-empty', '-m', 'a fix on top of the release')[0], 0)
         code, said = self.both_files(copy)
         self.assertNotEqual(code, 0, said)
@@ -350,7 +363,7 @@ class TheReleaseCommitOfTheRealKit(unittest.TestCase):
         word."""
         import test_ceilings
 
-        name = 'reporting'
+        name = plain_package()
 
         def grows(copy):
             path = copy / 'CONTRIBUTING.md'

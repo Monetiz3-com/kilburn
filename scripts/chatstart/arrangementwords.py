@@ -14,6 +14,11 @@ TYPED_TITLE = (
     'Only if it is true: say yourself that no command of this project can change or delete anything in a cloud account '
     'or on a server, and that a merge here puts nothing live.'
 )
+PRACTICE_TITLE = (  # the typed way, first, for a practice project that shows no sign of a deploy
+    'If this is a practice project with nothing real in it, say yourself that no command of this project can change or '
+    'delete anything in a cloud account or on a server.'
+)
+PRACTICE_HINT = ' If this is a practice project with nothing real in it, type no.'
 WAYS = {  # key: (the way in one line, what the owner does as lines (some need the context), what is given up, engineer)
     'box': (
         "Run the project's agents in a container, where the guard is the container.",
@@ -45,8 +50,8 @@ WAYS = {  # key: (the way in one line, what the owner does as lines (some need t
     'one': (
         'Let one tool do both the building and the reviewing.',
         (
-            'When set-up lists what it decided (a numbered list, before it asks you to write), give the number of the '
-            'line that begins "I found" and names the AI tools, so that you are asked.',
+            'When set-up lists what it decided (a numbered list, before it asks you to write), tell it you want to '
+            'change the AI tools: give the number of the line that begins "I found" and names them.',
             'Name %(tool)s for who builds and who reviews.',
             'Answer yes when it asks whether one model family may do both.',
         ),
@@ -59,7 +64,7 @@ REACH = (
     'A model tool whose guard is not yet shown on a real run is allowed only where nothing this project runs can '
     'reach a cloud or a server. %s Can any command of this project, run by an AI here, change or delete something '
     'in a cloud account or on a server? Answer no only if that is not so: you are then asked to type the words, and '
-    'the record covers the exact text of the files that look like a deploy.%s Press Enter to keep it as yes'
+    'the record covers the exact text of the files that look like a deploy.%s%s Press Enter to keep it as yes'
 )
 CONTAINER = (
     'Or an engineer can prepare a container for the agents (a container program, here %s, and an image named in the '
@@ -114,7 +119,7 @@ def way(names, ctx):
     chat = [CHAT_TOOL if ctx['tool'] == ctx.get('chat') else OTHER_TOOL] if ctx.get('chat') and 'one' in keys else []
     more = {'box': not ctx['ready'], 'typed': ctx['live']}  # what a state adds to the way's own lines
     plain = ' and '.join(WAYS[k][0].rstrip('.').lower() for k in keys if k != 'typed')
-    typed = TYPED_TITLE.rstrip('.')
+    typed = (PRACTICE_TITLE if ctx.get('first') and keys == ['typed'] else TYPED_TITLE).rstrip('.')
     title = (
         typed
         if 'typed' in keys and not plain
