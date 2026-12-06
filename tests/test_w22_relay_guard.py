@@ -94,7 +94,9 @@ class InTheContainer(unittest.TestCase):
         self.assertIn('the-jobs-model', tail)
         settings = json.loads(tail[tail.index('--settings') + 1])
         hook = settings['hooks']['PreToolUse'][0]['hooks'][0]['command']
-        self.assertEqual(shlex.split(hook)[-3:], ['python3', '-I', '/kit/scripts/hooks/pretool'])  # no host path
+        self.assertEqual(
+            shlex.split(hook)[-4:], ['python3', '-I', '/kit/scripts/hooks/guarded.py', '/kit/scripts/hooks/pretool']
+        )  # no host path
         self.assertNotIn(scripts, ' '.join(tail))
         self.assertNotIn(sys.executable, ' '.join(tail))
 

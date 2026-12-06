@@ -16,7 +16,15 @@ import json
 import re
 from datetime import datetime, timedelta, timezone
 
+from brief import guard as brief_guard
+from brief import rounds as brief_rounds
+from brief import signature as brief_signature
+from brief import text as brief_text
 from circling import words as circling
+from planning.landing import delivered, pick_pr
+from readback import words as readback_words
+from reviewing import blockers, defectcard, followup
+from reviewing import ledger as seen_ledger
 
 from . import leaks, selfreport
 from .common import (  # noqa: F401  (STAGES is re-exported for the runner)
@@ -32,7 +40,7 @@ from .common import (  # noqa: F401  (STAGES is re-exported for the runner)
     now,
     side_of,
 )
-from .tasks import TASKS_DIR, unproven_of
+from .tasks import TASKS_DIR
 
 STATE_RE = re.compile(r'<!-- factory-state (\{.*?\}) -->', re.S)
 TRUST_RE = re.compile(r'FACTORY TRUST\b')  # used with match: the first line only
@@ -112,21 +120,18 @@ def spec_branch(n):
 
 
 def sections(body):
-    out, cur = {}, None
-    for ln in re.sub(r'<!--.*?-->', '', body or '', flags=re.S).splitlines():
-        m = re.match(r'^##\s+(.+?)\s*$', ln)
-        if m:
-            cur = m.group(1).strip().lower()
-            out[cur] = []
-        elif cur:
-            out[cur].append(ln)
-    text = {k: '\n'.join(v).strip() for k, v in out.items()}
-    return {k: (v if re.search(r'\w', v) else '') for k, v in text.items()}  # a bare '-' or blank is empty
+    """The card's sections, a heading inside a code fence starting none (`scripts/brief/`)."""
+    return brief_text.sections(body)
 
 
 def card_problems(issue, replies=''):
-    s = sections((issue.get('body') or '') + ('\n' + replies if replies else ''))
+    text = (issue.get('body') or '') + ('\n' + replies if replies else '')
+    s = sections(text)
     out = ['the card has no "## %s" section (or it is empty)' % k for k in REQUIRED_SECTIONS if not s.get(k.lower())]
+    if brief_text.open_fence(text):  # what follows a fence never closed is fenced: say why a section may be missing
+        out.append(
+            'the card has an open code block (a fence that is never closed): nothing after it is read as a section'
+        )
     stages = [lb for lb in label_names(issue) if lb.startswith('stage/')]
     if len(stages) > 1:
         out.append('the card has more than one stage label: %s' % ', '.join(stages))
@@ -190,6 +195,17 @@ def dead_run(comments, runner_login):
         elif void and (void.group(1) == open_ or DIED in b):  # this attempt was given back already, by whatever means
             open_, died = '', died + (DIED in b)
     return open_ if died < DIED_KEPT else ''
+
+
+def started_at(comments, runner_login, attempt):
+    """When the runner's newest `started` line for attempt `attempt` was written, or ''."""
+    for c in reversed(comments):
+        body = (c.get('body') or '').strip()
+        if (c.get('user') or {}).get('login', '').lower() == runner_login.lower() and re.match(
+            r'Factory attempt: %s \+1 \(.*\bstarted\)' % re.escape(attempt), body
+        ):
+            return c.get('created_at') or ''
+    return ''
 
 
 def read_state(comments, runner_login):
@@ -256,9 +272,10 @@ def removed_record(comments, runner_login, has_work, past_intake=False):
         # the history is there and the state is not (the state is written before the first attempt), or a branch or
         # pull request is, or the label says the runner took the card past intake
         return ['the state comment'] if (led or past_intake or (has_work and said)) else []
+    gone = ['the brief line'] * bool(state.get('brief_seen') and brief_guard.seen(comments, runner_login) is None)
     if not state.get('ledger'):
-        return []  # written before the history existed: carried over on its next write
-    return ['the attempt comments (%s)' % k for k in COUNTERS if state.get(k, 0) > led.get(k, 0)][:1]
+        return gone  # written before the history existed: carried over on its next write
+    return (['the attempt comments (%s)' % k for k in COUNTERS if state.get(k, 0) > led.get(k, 0)] + gone)[:1]
 
 
 def state_editors(gh, cid, runner_login):
@@ -515,26 +532,73 @@ def question_count(reviews, head):
     return sum(1 for x in lines if QUESTION.match(x))
 
 
-def latest_marked(reviews, head, carried=()):
+def latest_marked(reviews, head, carried=(), served=None, changed=None, into=None, **seen):
     """{(login, kind): (state, role, family)}: each account's latest APPROVED or CHANGES_REQUESTED review of each kind,
     kept only on this exact head or an earlier head in `carried` (clean merges of main only), and not dismissed. The
-    runner and
-    the merge job share it, so a check and a review by one account never erase each other."""
+    runner and the merge job share it, so a check and a review by one account never erase each other. With `served`
+    (the requirement ids the card serves) a change request of a check or a review counts as `changes` only when it names
+    a valid blocker; else it is `inherited` (a predecessor's defect) or `advisory` (reviewing.blockers). `changed` is
+    the pull request's files (None: unknown). `into` collects each judgment."""
     latest = {}
     for r in reviews:
         if r.get('state') in ('APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'):
             kind, role = review_kind(r.get('body'))
             latest[((r.get('user') or {}).get('login', '').lower(), kind)] = (r, role, review_family(r.get('body')))
-    return {
-        key: ('approved' if r['state'] == 'APPROVED' else 'changes', role, family)
-        for key, (r, role, family) in latest.items()
-        if (r.get('commit_id') == head or r.get('commit_id') in carried) and r['state'] != 'DISMISSED'
-    }
+    out = {}
+    for key, (r, role, family) in latest.items():
+        if not (r.get('commit_id') == head or r.get('commit_id') in carried) or r['state'] == 'DISMISSED':
+            continue
+        state = 'approved' if r['state'] == 'APPROVED' else 'changes'
+        if state == 'changes' and served is not None and key[1] in ('check', 'review'):
+            j = blockers.judge(r.get('body'), dict(seen, served=served, changed=changed))
+            state = 'changes' if j['state'] == 'blocker' else j['state']
+            if into is not None:
+                into[key] = j
+        out[key] = (state, role, family)
+    return out
 
 
-def review_state(reviews, head, carried=(), kind='review'):
-    """{account: 'approved' | 'changes'} for one kind of review on this head (see latest_marked)."""
-    return {who: v[0] for (who, k), v in latest_marked(reviews, head, carried).items() if k == kind}
+def review_state(reviews, head, carried=(), kind='review', **seen):
+    """{account: 'approved' | 'changes' | 'advisory' | 'inherited'} for one kind of review on this head (see
+    latest_marked)."""
+    return {who: v[0] for (who, k), v in latest_marked(reviews, head, carried, **seen).items() if k == kind}
+
+
+ODD = ('advisory', 'inherited')  # a change request with no blocker of this card's: never an approval, no round
+
+
+def reviewed(f, cfg):
+    """`f` with its review states read by the blocker rule (a card with a requirement list or none; never a plan): the
+    judgments, the remarks kept as `advisory`, the `flags` for the owner, the guarantees held as `inherited`, and the
+    owner's accepts (one filled slot for each, recorded in the runner's ledger). Run again by `decide` on the facts it
+    is given."""
+    raw = f.get('raw')
+    if not raw:
+        return f
+    got, head, carried = raw
+    into = {}
+    seen = blockers.context(f)
+    r, chk = (review_state(got, head, carried, k, into=into, **seen) for k in ('review', 'check'))
+    for kind, who in f.get('accepted', {}).get(head, ()):  # the owner's accept fills the slot a request held
+        slot = chk if kind == 'check' else r
+        who = who or (cfg['accounts'].get('reviewer') or '').lower()
+        if slot.get(who) != 'changes':
+            slot[who] = 'approved'
+    remarks = [x for j in into.values() for x in j['remarks']]
+    journeys = sum(j['journeys'] for j in into.values())
+    flags = ['%d journey%s cited, shown to the owner' % (journeys, 's' * (journeys > 1))] if journeys else []
+    off = blockers.outside([c for j in into.values() for c in j['cites']], f.get('patches') or {})
+    if off:  # a flag for the owner, not a gate: such a blocker still counts
+        flags.append('%d blocker%s a line the pull request does not change' % (off, 's cite' if off > 1 else ' cites'))
+    return dict(
+        f,
+        reviews=r,
+        check_reviews=chk,
+        advisory=list(dict.fromkeys(remarks))[: blockers.KEEP],
+        flags=flags,
+        inherited=sorted({g for j in into.values() for g in j['inherited']}),
+        defects=[d for j in into.values() if j['state'] == 'inherited' for d in j['defects']],
+    )
 
 
 def family(cfg, role):
@@ -544,39 +608,41 @@ def family(cfg, role):
     return str((model if isinstance(model, dict) else {}).get('family') or '').lower()
 
 
-def pick_pr(prs):
-    if not prs:
-        return None
-    p = sorted(prs, key=lambda x: x['number'])[-1]
-    return {
-        'number': p['number'],
-        'state': p['state'],
-        'merged': bool(p.get('merged_at')),
-        'merged_by': ((p.get('merged_by') or {}).get('login') or '').lower(),
-        'author': (p.get('user') or {}).get('login', '').lower(),
-        'head': p['head']['sha'],
-        'draft': bool(p.get('draft')),
-        'tasks': TASK_LINE.findall(p.get('body') or ''),
-        'unproven': unproven_of(p.get('body')),
-        'local': leaks.local_refs(p.get('body') or ''),
-    }
-
-
 TRUSTED = ('admin', 'maintain', 'write')
 
 
-def replied_sections(gh, cfg, comments):
-    """The required sections (Goal, Acceptance) supplied in replies by people with write access, as `## <name>` blocks;
-    only a non-empty section counts, and a later one replaces an earlier one of the same name."""
+def owner_answers(cfg, comments):
+    """The owner's answers to the card's questions, as the machine account left them on the card (part of the brief the
+    reviewers are shown): the card's own comments, so no further read."""
+    maker_ = maker(cfg)
+    return [
+        c['body']
+        for c in comments
+        if 'factory-card-note inbox/' in (c.get('body') or '')
+        and ((c.get('user') or {}).get('login') or '').lower() == maker_
+    ]
+
+
+def replied(gh, cfg, comments):
+    """The required sections (Goal, Acceptance) supplied in replies by people with write access, as `## <name>` blocks,
+    and who supplied the one that stands for each: only a non-empty section counts, and a later one replaces an earlier
+    one of the same name."""
     agents = agent_logins(cfg)
-    out = []
+    out, by = [], {}
     for c in comments:
         who = ((c.get('user') or {}).get('login') or '').lower()
         if not who or who in agents or gh.permission(who) not in TRUSTED:
             continue
         got = sections(c.get('body'))
-        out += ['## %s\n%s' % (k, got[k.lower()]) for k in REQUIRED_SECTIONS if got.get(k.lower())]
-    return '\n\n'.join(out)
+        for k in REQUIRED_SECTIONS:
+            if got.get(k.lower()):
+                out.append('## %s\n%s' % (k, got[k.lower()]))
+                by[k.lower()] = who
+    return '\n\n'.join(out), by
+
+
+def replied_sections(gh, cfg, comments):
+    return replied(gh, cfg, comments)[0]
 
 
 def outsiders(gh, cfg, n, comments, agents_count=False):
@@ -596,6 +662,38 @@ def outsiders(gh, cfg, n, comments, agents_count=False):
         if not who or gh.permission(who) not in TRUSTED or (agents_count and who in agents):
             bad.add(who or '(a deleted or unlisted account)')
     return sorted(bad)
+
+
+def defect_untrusted(gh, cfg, issue, comments, me=''):
+    """A linked defect card holds a reviewer's words: no agent reads it until a person with write access comments
+    `FACTORY TRUST`, whoever opened it (the runner's own account is no person's say)."""
+    me = (me or '').lower()
+    made = [  # the runner's own record of opening it: edits of the card's text do not reach it
+        c
+        for c in comments
+        if ((c.get('user') or {}).get('login') or '').lower() == me
+        and defectcard.MARK.search(c.get('body') or '')
+        and not state_editors(gh, c.get('id'), me)
+    ]
+    if not (defectcard.MARK.search(issue.get('body') or '') or made):
+        return []
+    agents = agent_logins(cfg) | {me}  # the runner's account opened the card: it is no person's say
+    for c in comments:
+        who = ((c.get('user') or {}).get('login') or '').lower()
+        if TRUST_RE.match(c.get('body') or '') and who not in agents and gh.permission(who) in TRUSTED:
+            return []
+    own = any(
+        TRUST_RE.match(c.get('body') or '') and ((c.get('user') or {}).get('login') or '').lower() == me
+        for c in comments
+    )
+    return [
+        "a reviewer's words (the text of a linked defect card)"
+        + (
+            '; a FACTORY TRUST from the account the runner works under does not count here: comment from a second '
+            'account with write access, or accept the risk, or drop the card'
+        )
+        * own
+    ]
 
 
 def _ours(gh, cfg, n, branch_name):
@@ -686,7 +784,7 @@ def short_manifest(kind, paths, named, risk, cfg, files, tid):
     are the paths it changes, `tid` the task). The runner and the merge job both ask this one function."""
     from .mergejob import glob_re  # the merge job's own reading of a risky path
 
-    if kind not in ('small', 'urgent') or not paths or risk:
+    if kind not in ('small', 'urgent') or not paths or risk or files is None:  # None: 300 files or more
         return False
     if sorted(files) != ['%s/%s/%s' % (TASKS_DIR, tid, x) for x in ('contract.md', 'task.json')]:
         return False
@@ -718,21 +816,27 @@ def kind_problem(f, cfg):
     return ''
 
 
-def facts(gh, cfg, issue, runner_login, on_main=None, manifest=None, carry=None, reqs=None, approved_by=None):
+def facts(
+    gh, cfg, issue, runner_login, on_main=None, manifest=None, carry=None, reqs=None, approved_by=None, consumed=None
+):
     """`on_main(task_id)`: is docs/tasks/<id>/task.json on main (without it a merged spec PR counts). `manifest(task_id,
     branch)`: that task.json from main (branch None) or a PR branch, None if absent. `carry(pr, reviews)`: the earlier
     heads whose reviews carry to the PR's head, asked only when checks pass and the merge job never reported GitHub
     refusing it on carried approvals; without it only reviews of the exact head count. `approved_by(item, head)`: did
-    the owner approve this exact version (the same reader the page asks), so the card and the page say one thing."""
+    the owner approve this exact version (the same reader the page asks), so the card and the page say one thing.
+    `consumed(issue)`: {task key: its paths} of the wave tasks the card's task depends on."""
     from . import notes, pack  # (lazily: the notes module reads the page's words)
 
     n = issue['number']
     comments = gh.comments(n)
-    replies = replied_sections(gh, cfg, comments)
+    replies, replied_by = replied(gh, cfg, comments)
+    writers = selfreport.untrusted_writers(gh, cfg, issue, comments)  # once: asked twice, it was two reads a card
     cid, state = read_state(comments, runner_login)
     tampered = state_editors(gh, cid, runner_login)
     spec_pr, pr = _ours(gh, cfg, n, spec_branch(n)), _ours(gh, cfg, n, branch(n))
     recut_pr = _ours(gh, cfg, n, recut_branch(n))
+    if recut_pr and recut_pr['merged'] and delivered(recut_pr, cfg)[0] != 'yes':
+        recut_pr['merged'] = False  # a re-cut merged into another branch narrowed nothing on the project's main
     plan_pr, plan_kind = _ours(gh, cfg, n, plan_branch(n)), 'plan'
     if not plan_pr and _ours(gh, cfg, n, lessons_branch(n)):
         plan_pr, plan_kind = _ours(gh, cfg, n, lessons_branch(n)), 'lessons'  # a lessons change takes the same path
@@ -744,7 +848,7 @@ def facts(gh, cfg, issue, runner_login, on_main=None, manifest=None, carry=None,
     if on_main is not None:
         spec_landed = bool(on_main(task_id(n)))
     else:
-        spec_landed = bool(spec_pr and spec_pr['merged'])
+        spec_landed = bool(spec_pr and spec_pr['merged'] and delivered(spec_pr, cfg)[0] == 'yes')
     # an open re-cut PR puts the card back in the spec phase, with that PR as its spec PR
     recutting = bool(recut_pr and recut_pr['state'] == 'open')
     if recutting:
@@ -753,7 +857,12 @@ def facts(gh, cfg, issue, runner_login, on_main=None, manifest=None, carry=None,
     if is_plan:  # a plan card has one pull request, on task/<n>.p, and no spec or build
         active = plan_pr
     checks, reviews, check_reviews, fail_line, fail_text = 'none', {}, {}, '', ''
-    questions, approved = 0, False
+    questions, approved, raw, conclusions, lines, files = 0, False, None, {}, {}, []
+    req = reqs(issue) if reqs is not None and not is_plan else None
+    carried_risk = risk_carried(gh, cfg, issue)  # as the merge job reads it: off only by an owner
+    paths = consumed(issue) if consumed is not None and req else {}
+    holds, accepted = seen_ledger.read(comments, runner_login)
+    patches = {}
     if active and active['state'] == 'open':
         checks = checks_state(
             gh.check_runs(active['head']),
@@ -782,9 +891,13 @@ def facts(gh, cfg, issue, runner_login, on_main=None, manifest=None, carry=None,
         if carry is not None and checks == 'pass':
             if not carry_refused(gh.statuses(active['head']), cfg['accounts'].get('merger')):
                 carried = carry(active, got)
-        reviews = review_state(got, active['head'], carried)
+        raw = (got, active['head'], carried)
         questions = question_count(got, active['head'])
-        check_reviews = review_state(got, active['head'], carried, 'check')
+        conclusions = {c.get('name'): c.get('conclusion') for c in gh.check_runs(active['head']) if c.get('conclusion')}
+        files = gh.changed_files(cfg['main'], active['head'])  # None: 300 files or more, so not known
+        if any('blocker:' in (r.get('body') or '').lower() for r in got if r.get('commit_id') == active['head']):
+            patches = gh.changed_patches(cfg['main'], active['head'])  # only to count where blockers point
+        lines = blockers.reach(gh, active['head'], got, {k[8:] for k in req or {} if k.startswith('depends:')}, files)
     m = None
     if manifest is not None:
         if spec_landed:
@@ -792,22 +905,20 @@ def facts(gh, cfg, issue, runner_login, on_main=None, manifest=None, carry=None,
         elif spec_pr and spec_pr['state'] == 'open':
             m = manifest(task_id(n), recut_branch(n) if recutting else spec_branch(n))
     machine_made = selfreport.is_machine_card(gh, issue, cfg, comments)
-    return {
+    f = {
         'number': n,
         'task': task_id(n),
         'stage': stage_of(issue),
         'problems': card_problems(issue, replies),
         'replies': replies,
-        'outsiders': selfreport.untrusted_writers(gh, cfg, issue, comments),
-        'risky': bool(set(label_names(issue)) & set(cfg['risk_labels'])),
-        'card_risk': sorted(_risk_name(x) for x in set(label_names(issue)) & set(cfg['risk_labels'])),
+        'outsiders': writers + defect_untrusted(gh, cfg, issue, comments, runner_login),
+        'risky': bool(carried_risk),
+        'card_risk': sorted(_risk_name(x) for x in carried_risk),
         'manifest_risk': _manifest_risk(m),
         'manifest_problem': ''
         if m is None or _manifest_risk(m) is not None
         else ('docs/tasks/%s/task.json: "risk" must be a list of label names' % task_id(n)),
-        'active_files': (gh.changed_files(cfg['main'], active['head']) or [])
-        if active and active['state'] == 'open'
-        else [],
+        'active_files': files if active and active['state'] == 'open' else [],
         'job_review': merge_job_review(gh, cfg, active['head']) if active and active['state'] == 'open' else None,
         'spec_landed': spec_landed,
         'spec_pr': spec_pr,
@@ -817,7 +928,7 @@ def facts(gh, cfg, issue, runner_login, on_main=None, manifest=None, carry=None,
         'kind': _urgent_only_if_machine(kind_of(issue, state), machine_made),
         'planned': bool(PLANNED.search(issue.get('body') or '')),
         'sort_kind': sort_verdict(comments, cfg),
-        'named': [] if selfreport.untrusted_writers(gh, cfg, issue, comments) else named_files(issue.get('body')),
+        'named': [] if writers else named_files(issue.get('body')),
         'main_fix': machine_made and bool(MAIN_FIX.search(issue.get('body') or '')),
         'manifest_kind': m.get('kind') if isinstance(m, dict) else None,
         'manifest_paths': [p for p in m['paths'] if isinstance(p, str)]
@@ -833,7 +944,15 @@ def facts(gh, cfg, issue, runner_login, on_main=None, manifest=None, carry=None,
             bool(spec_pr or pr or recut_pr or plan_pr),
             stage_of(issue) in ('spec', 'build', 'gate', 'review', 'human'),
         ),
-        'reqs': reqs(issue) if reqs is not None and not is_plan else None,
+        'reqs': req,
+        'reqs_read': reqs is not None and not is_plan,  # a reader was asked: its answer, None included, is the answer
+        'plan_invalid': invalid_plan(reqs, req, state) if reqs is not None and not is_plan else '',
+        'brief_sig': brief_guard.current(issue.get('body'), replies, owner_answers(cfg, comments)),
+        'replied_by': replied_by,
+        'builds_made': brief_rounds.builds(comments, runner_login),
+        'brief_seen': brief_guard.seen(
+            comments, (runner_login, cfg['accounts'].get('runner'), cfg['accounts'].get('merger'))
+        ),
         'plan_kind': plan_kind,
         'notes': int((notes.BATCH.search(issue.get('body') or '') or [0, 0])[1]),  # a notes change: how many notes
         'pack': (pack.MARK.search(issue.get('body') or '') or [0, ''])[1],  # a pack change: what it adds, in words
@@ -851,9 +970,21 @@ def facts(gh, cfg, issue, runner_login, on_main=None, manifest=None, carry=None,
         'fail_text': fail_text,
         'reviews': reviews,
         'check_reviews': check_reviews,
+        'raw': raw,
+        'check_conclusions': conclusions,
+        'consumed_paths': paths,
+        'patches': patches,
+        'file_lines': lines,
+        'holds': holds,
+        'defect_status': {k: defectcard.status(gh.issue(c)) for k, c in (state.get('defect_cards') or {}).items()},
+        'readback': readback_words.state(comments, runner_login),
+        'readback_block': readback_words.for_prompt(comments, runner_login),
+        'round_heads': {k: brief_rounds.heads(comments, runner_login, k) for k in brief_rounds.ROUND_KEYS},
+        'accepted': accepted,
         'state': dict({'fails': 0, 'rounds': 0, 'spec_fails': 0, 'spec_rounds': 0}, **state),
         'state_comment': cid,
     }
+    return reviewed(f, cfg)
 
 
 def recut_answer(f):
@@ -945,6 +1076,33 @@ def review_need(f, cfg, spec):
     return need, 'owner' in rules or 'owner' in asked or every
 
 
+def invalid_plan(reqs, req, state):
+    """Why the card's task was not found, when the wave files on main fail their own check: asked only of a card that
+    was built to a wave task (it has its signature) and whose task is not found, since the read is a git read."""
+    if req is not None or not state.get('req_sig'):
+        return ''
+    try:
+        return getattr(reqs, 'invalid', lambda: '')()
+    except FactoryError:
+        return ''
+
+
+def risk_carried(gh, cfg, issue):
+    """The risk labels the card carries, as the merge job counts them: one put on stays until an owner takes it off, and
+    a removal by anyone else is ignored. A history that cannot be read (or a card with none) is read as the labels it
+    has now, as before: only the merge job fails closed there (it raises and waits); the runner goes on for this pass
+    with what the card shows, so a missing history never stops a card from running."""
+    now = set(label_names(issue)) & set(cfg['risk_labels'])
+    if not hasattr(gh, 'label_events') or not issue.get('number'):
+        return now
+    from .mergejob import carried
+
+    try:
+        return set(carried(gh, cfg, issue))
+    except FactoryError:
+        return now
+
+
 def risk_problem(f):
     """A risk label on the card that the task manifest drops: the merge job, which reads the manifest, would then
     ask for fewer reviews than the card does."""
@@ -971,6 +1129,15 @@ def progress_key(f):
 
 def D(stage, run=None, note='', bump=None, **extra):
     return dict(stage=stage, run=run, note=note, bump=bump, **extra)
+
+
+def undelivered(f, p, cfg):
+    """The decision for a merged pull request that did not reach the project's main (None when it did): an owned wait
+    that names the branch, or a plain wait when GitHub could not say."""
+    verdict, why = delivered(p, cfg)
+    if verdict == 'yes':
+        return None
+    return D('human', note=why, say=True, hold=True) if verdict == 'no' else D(f['stage'], note=why)
 
 
 # Each side of a card keeps its own attempts and review rounds. Nothing resets them: not a push, a new head or a
@@ -1045,8 +1212,8 @@ def waiting_text(state):
     return 'waiting: %s; retry after %s' % (state.get('wait_why', 'a wait'), until)
 
 
-def out_of_attempts(st, n, cfg, side):
-    """Why `side` of card #n may not go back to its author again, or ''."""
+def out_of_attempts(st, n, cfg, side, builds=0):
+    """Why `side` of card #n may not go back to its author again, or ''. `builds`: all the builds the card has had."""
     fails, rounds, more = SIDES[side]
     extra = st.get(more, 0) + (1 if st.get('other_' + side) else 0)  # the other family's one run is on top
     if st.get(rounds, 0) >= cfg['max_review_rounds'] + extra:
@@ -1054,11 +1221,33 @@ def out_of_attempts(st, n, cfg, side):
             side,
             st[rounds],
             cfg['max_review_rounds'] + extra,
-            st.get(fails, 0),
+            max(st.get(fails, 0), builds if side == 'build' else 0),  # a re-cut gave fresh attempts, not fewer builds
         )
     if st.get(fails, 0) >= cfg['max_failures'] + extra:
-        return 'the %s side has used %d of %d attempts' % (side, st[fails], cfg['max_failures'] + extra)
+        made = builds if side == 'build' and builds > st[fails] else 0  # the runs that were given back count here
+        return 'the %s side has used %d of %d attempts%s' % (
+            side,
+            st[fails],
+            cfg['max_failures'] + extra,
+            ' (%d builds started)' % made if made else '',
+        )
     return ''
+
+
+READBACK_HELD = (
+    'the read-back named callers the code on main does not show, twice: accept the build as it is, or drop it'
+)
+
+
+def wants_readback(f, cfg):
+    """A normal build of a task with paths asks for a read-back once: not a small or urgent card, not a re-cut, and not
+    when the owner's settings say `readback: off` (a manifest is never read for it)."""
+    return bool(
+        cfg.get('readback', 'on') != 'off'
+        and f.get('kind') not in ('small', 'urgent')
+        and f.get('manifest_paths')
+        and not f['state'].get('recut_landed')
+    )
 
 
 AUTHOR = {'build': 'builder', 'spec': 'spec_writer'}  # the role that does a side's work
@@ -1079,6 +1268,8 @@ def park_reason(state, n, cfg):
         return 'it waited past its deadline for %s' % (state.get('wait_why') or 'something outside the task')
     if state.get('parked_why') == 'unguarded':
         return 'a review was made by a run that did not finish its guard check, so it is not counted'
+    if state.get('parked_why') == 'planless':
+        return 'its task is not found in the plan on main (%s)' % (state.get('wait_why') or 'moved or gone')
     if state.get('parked_why') == 'plan':
         return 'the plan was not finished after %d checked rounds' % cfg['plan_rounds_notice']
     if state.get('parked_why') == 'dropped_dep':
@@ -1097,10 +1288,12 @@ def park_reason(state, n, cfg):
 def allowed_choices(state, cfg=None):
     """The choices a parked card has, in the order offered: the one place that decides it, for the park comment, the
     page's buttons and the release refusals."""
-    if state.get('parked_why') in ('wait', 'closed', 'arrangement', 'unguarded', 'blocked'):  # none used an attempt
+    if state.get('parked_why') in ('wait', 'closed', 'arrangement', 'unguarded', 'blocked', 'planless'):  # no attempt
         return ['drop', 'retry']
     if state.get('parked_why') == 'dropped_dep':
         return ['drop', 'restore']
+    if state.get('parked_why') in ('advisory', 'inherited', 'readback'):  # no blocker, a predecessor's defect, or a
+        return ['drop', 'accept']  # read-back that named callers the code does not show
     if state.get('parked_why') == 'plan':  # a plan after six checked rounds
         if cfg is not None and cfg.get('approval_source') != 'records':
             return ['drop', 'more']  # only the owner's record can waive the checker's questions: not under `review`
@@ -1151,7 +1344,7 @@ def back(f, cfg, stage, run, bump, note='', **kw):
         return park(circling.returned(), side, stage, bump=bump, **kw)
     for k in (bump,) if isinstance(bump, str) else bump:
         st[k] = st.get(k, 0) + 1
-    why = out_of_attempts(st, f['number'], cfg, side)
+    why = out_of_attempts(st, f['number'], cfg, side, f.get('builds_made', 0))
     if why:
         return ladder_end(f, side, stage, '%s (last: %s)' % (why, note) if note else why, bump=bump, **kw)
     return D(stage, run=run, note=note, bump=bump, **kw)
@@ -1234,6 +1427,13 @@ def merge_wait(pr, cfg, here, owner=False, reviewed=True):
 
 
 def decide(f, cfg):
+    """The next step of a card. Its reviews are read by the blocker rule from the facts as given."""
+    f = reviewed(f, cfg)
+    d = _decide(f, cfg)
+    return dict(d, **{k: f[k] for k in ('advisory', 'flags') if f.get(k)})
+
+
+def _decide(f, cfg):
     cfg = kind_cfg(f.get('kind'), cfg)  # a card of an unplanned kind runs under that kind's bound
     acc = {k: (v or '').lower() for k, v in cfg['accounts'].items()}
     st, pr, sp, stage = f['state'], f['pr'], f['spec_pr'], f['stage']
@@ -1255,7 +1455,9 @@ def decide(f, cfg):
                 % (p['number'], p['merged_by'])
             )
     if pr and pr['merged']:
-        return D('done', note='PR #%d merged by %s' % (pr['number'], pr['merged_by'] or 'unknown'))
+        return undelivered(f, pr, cfg) or D(
+            'done', note='PR #%d merged by %s' % (pr['number'], pr['merged_by'] or 'unknown')
+        )
     if f.get('asked'):  # the card's own question waits for the owner: only this card waits
         return D('human', note=f['asked'], hold=True)
     if f.get('tampered'):  # nothing the card's state says can be trusted: a person decides, in words
@@ -1289,9 +1491,32 @@ def decide(f, cfg):
         if d['stage'] != 'human' and st.get('waiting'):
             d.update(waiting='', waiting_pr=0, waiting_head='')
         return d
+    if f.get('reqs_read') and f.get('reqs') is None and st.get('req_sig'):
+        why = (  # the task the card was built for is not found now: a person decides, not a guess
+            'the wave files on main fail their check (%s)' % f['plan_invalid']
+            if f.get('plan_invalid')
+            else 'the task of this card is in no wave file now (moved or gone)'
+        )
+        return park(
+            why
+            + ': put the task back or fix the plan, then choose retry; it is held again while the task is not found',
+            'build' if f['spec_landed'] else 'spec',
+            stage,
+            parked_why='planless',
+            wait_why=f.get('plan_invalid') or 'moved or gone',
+        )
     changed = requirements_changed(f)
+    if not changed and stage in ('gate', 'review', 'human') and active and active['state'] == 'open':
+        if (
+            brief_guard.compare(f.get('brief_seen'), f.get('brief_sig')) == 'moved'
+        ):  # the reviewers judged another brief
+            changed = ['brief']
     if changed:
         return reopen(f, cfg, changed)
+    if stage == 'human' and st.get('parked_why') == 'inherited' and 'landed' in (f.get('defect_status') or {}).values():
+        side = st.get('parked') or 'build'  # the defect card landed: the author goes on once, with no round counted
+        note = 'main now holds the fix for the defect this card was held for: merge main into the branch and push'
+        return D(side, run=AUTHOR[side], note=note, parked='', parked_from='', parked_why='', waiting='')
     if stage == 'human':
         if st.get('waiting') == 'merge':
             here = 'spec' if spec_phase else 'gate'
@@ -1348,7 +1573,7 @@ def decide(f, cfg):
         return D(
             'build',
             note='the re-cut landed: fresh build attempts',
-            fresh=True,
+            fresh='all' if st.get('simpler') else 'attempts',  # a machine's re-cut gives attempts; the owner's, both
             recut_landed=True,
             failed_head=head,
             failed_by='recut',
@@ -1361,7 +1586,7 @@ def decide(f, cfg):
         note = 'waiting: simpler version requested; the planning side narrows the task (it must narrow it)'
         return D(stage, run='recut', note=note, recut=True, must_narrow=True)
     side = 'spec' if spec_phase else 'build'
-    why = out_of_attempts(st, f['number'], cfg, side)
+    why = out_of_attempts(st, f['number'], cfg, side, f.get('builds_made', 0))
     if why:  # e.g. a person moved the label back without `factory release-card`
         return ladder_end(f, side, side, why)
     for p, br in ((sp, spec_branch(f['number'])), (pr, branch(f['number']))):
@@ -1397,6 +1622,12 @@ def decide(f, cfg):
         # a draft counts as a failed attempt: new commits on a draft must not repair it forever
         if pr and pr['state'] == 'open' and pr['draft']:
             return back(f, cfg, 'build', 'builder', 'fails', 'the PR is a draft; mark it ready')
+        if not pr and wants_readback(f, cfg):  # the builder says what it relies on, once, before the first build
+            rb = f['readback']
+            if rb['result'] == 'held':  # the second read-back still named callers the code does not show
+                return park(READBACK_HELD, 'build', stage, parked_why='readback', waiting='')
+            if rb['result'] != 'ok' and rb['started'] < 2:
+                return D('build', run='readback', readback=True, note='the builder says what it relies on, first')
         return D('build', run='builder')
     if stage == 'gate':
         if not pr or pr['state'] != 'open':
@@ -1459,6 +1690,67 @@ def build_ready(f, cfg, acc):
     return r.get(acc['reviewer2']) == 'approved'
 
 
+def _defect(f, head):
+    """The first inherited defect of this head, with the key of its cause, or None."""
+    for d in f.get('defects') or []:
+        task, _, k = d['id'].partition('#')
+        return dict(d, key=defectcard.key(task, k, d['file']), head=head, card=f['number'])
+    return None
+
+
+def unnamed(f, acc, head, side, stage):
+    """A change request that names no valid blocker (`advisory`) or only a predecessor's defect (`inherited`): never an
+    approval and never a round. A defect of a predecessor holds the card, once for each head and guarantee on the
+    ledger; a request with no blocker is run once more ("name one or approve"), then a person decides. None when no
+    review of this head is of either kind."""
+    r, chk = f['reviews'], f['check_reviews']
+    slots = [(a, 'check') for a in chk if chk[a] in ODD] + [(a, 'review') for a in r if r[a] in ODD]
+    if not slots:
+        return None
+    head12 = head[:12]
+    if f.get('inherited'):
+        why = 'caused by %s, found at %s' % (f['inherited'][0], head12)
+        new = (head, f['inherited'][0])
+        key = SIDES[side][1]  # a hold is one rejected head for its side, counted once as any rejected head is (P1)
+        counts = new not in f['holds'] and head not in f['round_heads'].get(key, ())
+        return park(
+            why,
+            side,
+            stage,
+            held='inherited',
+            hold=None if new in f['holds'] else new,
+            parked_why='inherited',
+            waiting='',
+            bump=key if counts else None,
+            verdict_head=head,
+            defect=_defect(f, head),
+        )
+    who, kind = slots[0]
+    if head in f['state'].get('advisory_asked', []):
+        return park(followup.NONE % (side, head12), side, stage, parked_why='advisory', waiting='')
+    prefix = 'spec_' if side == 'spec' else ''
+    if kind == 'check':
+        role = prefix + 'checker' if side == 'spec' else 'build_checker'
+    else:
+        role = prefix + 'reviewer' + ('2' if who and who == acc.get('reviewer2') else '')
+    return D(stage, run=role, note=followup.ASK, ask_head=head, waiting='')
+
+
+def accept_advisory(gh, cfg, n, agents):
+    """The owner's accept of a change request that names no blocker: the standing change requests of the AGENTS'
+    accounts (`agents`, never a person's) on pull request #n are dismissed. Returns the ledger line for each, so that
+    the runner records that this head is not asked again."""
+    latest = {}
+    for r in gh.reviews(n):
+        latest[((r.get('user') or {}).get('login', '').lower(), review_kind(r.get('body'))[0])] = r
+    out = []
+    for (who, kind), r in sorted(latest.items()):
+        if r.get('state') == 'CHANGES_REQUESTED' and who in {a.lower() for a in agents} and kind:
+            gh.dismiss_reviews(n, 'the owner accepted it as it stands', who=who, states=('CHANGES_REQUESTED',))
+            out.append(seen_ledger.accepted_line(r['commit_id'], kind, who))
+    return out
+
+
 def build_review(f, cfg, pr, acc):
     """The review stage of a build: a plain one needs the building side's approved check on this version (a
     planning-side approval alone does not land it); a risky one also needs the planning side's review."""
@@ -1476,10 +1768,15 @@ def build_review(f, cfg, pr, acc):
             failed_head=pr['head'],
             failed_by='review',
         )
+    if odd := unnamed(f, acc, pr['head'], 'build', 'review'):
+        return odd
     if build_ready(f, cfg, acc):
         return merge_wait(pr, cfg, 'review', owner)
     if not any(chk.get(a) == 'approved' for a in reviewers):
-        return D('review', run='build_checker')
+        other = {'family': 'other'} if cfg.get('plain_builds_checked_by_other_family') and not f['risky'] else {}
+        return D(
+            'review', run='build_checker', **other
+        )  # a plain build, when the setting says: the other family checks
     if not acc['reviewer2']:  # one account: its check, then its review from the other family
         return D('human', note=ONE_ACCOUNT_REFUSED) if not two_families(cfg) else D('review', run='reviewer')
     return D('review', run='reviewer2')
@@ -1519,13 +1816,26 @@ def voided_heads(comments, runner_login):
 
 
 def requirements_changed(f):
-    """The requirements this card serves whose line on main is not what the card was built under (or that are
-    retired or gone): [] while the card has no wave task or nothing changed."""
+    """The keys of what the card was built under that are not what main says now: a requirement or a field of the task
+    that differs, was added or was taken away (`brief.signature.changed`), and a name its spec cites that is gone since.
+    [] while the card has no wave task or nothing changed."""
     sig, now_ = f['state'].get('req_sig'), f.get('reqs')
     if not sig or now_ is None:
         return []
-    new = [k for k in now_ if k.startswith('name:') and k not in sig]  # a name the landed spec cites, gone since
-    return sorted([r for r, h in sig.items() if now_.get(r, 'gone') != h] + new)
+
+    def plain(d):
+        return {k: v for k, v in d.items() if not k.startswith('name:')}
+
+    names = [k for k, h in sig.items() if k.startswith('name:') and now_.get(k, 'gone') != h]
+    names += [k for k in now_ if k.startswith('name:') and k not in sig]  # a name the landed spec cites, gone since
+    return sorted(brief_signature.changed(plain(sig), plain(now_)) + names)
+
+
+def _field_words(name, f):
+    """A changed field of the task in words; its risk says which labels it names now."""
+    if name == 'risk':
+        return 'risk (now %s)' % ((f.get('reqs') or {}).get('task:risk') or 'none')
+    return name.replace('_', ' ')
 
 
 def reopen(f, cfg, changed):
@@ -1535,24 +1845,35 @@ def reopen(f, cfg, changed):
     st = f['state']
     fields = [c[5:] for c in changed if c.startswith('task:')]
     names = [c[5:] for c in changed if c.startswith('name:')]
-    reqs = [c for c in changed if not c.startswith(('task:', 'name:'))]
+    deps = [c[8:] for c in changed if c.startswith('depends:')]
+    reqs = [c for c in changed if not c.startswith(('task:', 'name:', 'depends:')) and c != 'brief']
+    brief = 'brief' in changed
+    away = [c for c in reqs if c not in (f.get('reqs') or {})]  # no longer assigned to the task: not "changed"
+    reqs = [c for c in reqs if c not in away]
     what = (
-        ([('requirement %s' % ', '.join(reqs))] if reqs else [])
-        + ([("the task's %s" % ' and '.join(fields))] if fields else [])
+        (['the brief'] if brief else [])
+        + ([('requirement %s' % ', '.join(reqs))] if reqs else [])
+        + ([("the task's %s" % ' and '.join(_field_words(x, f) for x in fields))] if fields else [])
+        + (['what it consumes of %s' % ' and '.join(deps)] if deps else [])
         + (['what its spec names is gone (%s)' % '; '.join(names[:3])] if names else [])
     )
-    note = '%s changed on main: back to the spec step, earlier approvals void' % ' and '.join(what)
+    said = ' and '.join(what) + ' changed %s' % ('after it was approved' if changed == ['brief'] else 'on main')
+    said = '; '.join(([said] if what else []) + ['%s is no longer assigned to this task' % c for c in away])
+    note = said + ': back to the spec step, earlier approvals void'
     keep = dict(req_sig=f['reqs'], reopen=True, waiting='', waiting_pr=0, waiting_head='')
+    if brief:
+        keep['brief_line'] = True  # the runner records the brief the re-cut is built to, so the reopen does not repeat
     live = f['active'] if f['active'] and f['active']['state'] == 'open' else None
     void = [live['number']] if live else []  # its reviews and the owner's records for its head
-    if f['stage'] == 'human' and st.get('parked'):
+    if f['stage'] == 'human' and st.get('parked'):  # seen, not taken as applied: it reopens when a person resumes it
+        keep.pop('req_sig'), keep.pop('brief_line', None)
         return D('human', note=note + ' (the card waits for a person)', **keep)
     if not f['spec_landed']:
         if not f['spec_pr']:
             return D('spec', note=note, **keep)
         return D('spec', run='recut' if f['recutting'] else 'spec_writer', note=note, void=void, **keep)
     if f['pr'] and f['pr']['merged']:
-        return D('done')
+        return undelivered(f, f['pr'], cfg) or D('done')
     return D('spec', run='recut', note=note, void=void, **keep)
 
 
@@ -1564,9 +1885,15 @@ def plan_step(f, cfg):
     if f['stage'] == 'human' and not st.get('waiting'):
         return D('human')  # parked, or sent to a person: `factory release-card` or a label moves it
     if not pp:
-        return D('human', note='the %s pull request is gone' % f['plan_kind'])
+        return D(
+            'human',
+            note='the %s pull request is gone: no pull request was made, run `factory plan open` again, or close this '
+            'card' % f['plan_kind'],
+        )
     if pp['merged']:
-        return D('done', note='plan PR #%d merged by %s' % (pp['number'], pp['merged_by'] or 'unknown'))
+        return undelivered(f, pp, cfg) or D(
+            'done', note='plan PR #%d merged by %s' % (pp['number'], pp['merged_by'] or 'unknown')
+        )
     if pp['state'] == 'closed':
         return D('human', note='plan PR #%d was closed without merging' % pp['number'])
     why = out_of_attempts(st, n, cfg, 'spec')
@@ -1651,6 +1978,8 @@ def spec_step(f, cfg):
     if any(r.get(a) == 'changes' for a in need) or (need and any(chk.get(a) == 'changes' for a in reviewers)):
         bump = ('spec_fails', 'spec_rounds')
         return back(f, cfg, 'spec', author, bump, 'spec changes requested', failed_head=sp['head'], failed_by='review')
+    if odd := unnamed(f, acc, sp['head'], 'spec', 'spec'):
+        return odd
     if need and not any(chk.get(a) == 'approved' for a in reviewers):
         return D('spec', run='spec_checker')  # the building side checks first, on every spec; then the planning side
     if all(r.get(a) == 'approved' for a in need):

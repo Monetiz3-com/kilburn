@@ -46,6 +46,14 @@ class OnePageGitCount(unittest.TestCase):
         self.assertLessEqual(len(calls), CEILING, 'git processes in one page pass: %d' % len(calls))
         self.assertLessEqual(len(reads), 2, 'the settings were read %d times' % len(reads))
 
+    def test_the_same_pass_with_a_limit_on_the_replans_of_a_goal_starts_no_more(self):
+        """The plan is read once for the page's holds and a goal's item; the setting costs the pass nothing."""
+        self.p = Project({'test_cmd': 'true', 'page_issue': 7, 'goal_replans_max': 2}, files=FEATURE)
+        self.p.gh.add_issue(7, 'old', labels=('factory-page',), title='Page')
+        for i in range(3):
+            self.p.pr('T%d' % (i + 1), {'src/feature%d.txt' % i: 'x\n'})
+        self.assertLessEqual(len(self.count()), CEILING)
+
     def test_without_the_memo_the_same_pass_starts_many_more(self):
         with mock.patch.object(common, 'REFTOKEN', re.compile('(?!)')):  # nothing is kept
             calls = self.count()

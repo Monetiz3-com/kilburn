@@ -1,11 +1,11 @@
 # Why it works
 
-> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
+> **Kilburn**: From functional spec to finished software.
 
-Kilburn invents very little, and this page, for an engineer or a maintainer who asks why a rule is there, shows where
-each rule comes from. Each rule it enforces is a practice that teams running coding agents, or landing code at scale,
-have published. This page names the practice, its public source, and where the kit puts it. The links were checked on 23
-November 2026.
+This page gets you where each of Kilburn's rules comes from, for an engineer or a maintainer who asks why a rule is
+there: Kilburn invents very little. Each rule it enforces is a practice that teams running coding agents, or landing
+code at scale, have published. This page names the practice, its public source, and where the kit puts it. The links
+were checked on 23 November 2026.
 
 ## Sources
 

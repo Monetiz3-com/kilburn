@@ -251,7 +251,7 @@ class TheTableIsConfirmedAndTheCostSaidFirst(Setup):
         with self.assertRaises(FactoryError) as e:
             wizard.run(
                 self.root,
-                ask=lambda p: '',
+                ask=lambda p: 'no' if 'When a change' in p else '',
                 out=self.lines.append,
                 answers=dict(FILE, project='existing', accounts_ok='n'),
                 file=True,

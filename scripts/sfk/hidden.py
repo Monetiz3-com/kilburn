@@ -10,6 +10,8 @@ text."""
 import shlex
 from pathlib import Path
 
+from hostos import shell
+
 from . import tasks
 from .common import FactoryError, git, run
 
@@ -55,7 +57,7 @@ def in_repository(root, cfg, checks):
     listed = run(['git', '-C', str(root), 'ls-tree', '-r', '--name-only', ref])
     found, wanted = [], {}
     for task, path in checks:
-        text = _squash(path.read_text(errors='replace'))
+        text = _squash(path.read_text(errors='replace', encoding='utf-8'))
         if not text:
             found.append('%s/%s (it is empty)' % (task, path.name))
         else:
@@ -96,7 +98,7 @@ def sync(root, cfg, source='', out=print):
             'refused, nothing copied: these checks are in the repository, where a builder can read them: '
             + '; '.join(clash)
         )
-    r = run(['sh', '-c', cmd.replace('{src}', shlex.quote(str(src))).replace('{dst}', shlex.quote(str(dst)))])
+    r = run(shell.argv(cmd.replace('{src}', shlex.quote(str(src))).replace('{dst}', shlex.quote(str(dst)))))
     if r.returncode != 0:
         raise FactoryError('the sync command failed (exit %d)' % r.returncode)
     out('hidden checks: %d check(s) copied' % len(checks_in(src)))

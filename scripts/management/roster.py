@@ -95,10 +95,11 @@ def finished(comments, me):
     return out
 
 
-def why_waits(gh, cfg, issue, me, held):
+def why_waits(gh, cfg, issue, me, held, root=None):
     """Why a card waits, in the words the page and `status` use, or '' when it is not waiting."""
     try:
-        f = flow.facts(gh, cfg, issue, me)
+        reqs, consumed = (runner.reqs_reader(root, cfg), runner.consumed_reader(root, cfg)) if root else (None, None)
+        f = flow.facts(gh, cfg, issue, me, reqs=reqs, consumed=consumed)  # the runner's own reading of the plan
         d = flow.decide(f, cfg)
     except FactoryError as e:
         return 'it could not be read: %s' % e
@@ -120,7 +121,7 @@ def rows(gh, cfg, root):
         done += finished(comments, me)
         if n in opened:
             out += running(root, n, comments, me)
-            why = why_waits(gh, cfg, issue, me, held)
+            why = why_waits(gh, cfg, issue, me, held, root)
             if why and not any(r['card'] == n for r in out):
                 out.append(row('waiting', n, why=why))
     out += sorted(done, key=lambda r: r['since'])[-LAST:]

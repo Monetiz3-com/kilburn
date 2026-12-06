@@ -231,6 +231,13 @@ class TheSplit(unittest.TestCase):
         self.assertEqual(fast.memory_folder('/no/such/folder', room(8 * 1024**3)), None)  # not writable
         self.assertEqual(fast.memory_folder(here, mock.Mock(side_effect=OSError)), None)  # no such folder
 
+    def test_a_temporary_folder_inside_the_real_home_moves_the_tests_projects_to_tmp(self):
+        home = os.path.realpath(tempfile.mkdtemp())  # the user's own tool settings would be in the folders above
+        self.assertEqual(fast.outside_home(os.path.join(home, 'tmp'), home), '/tmp')
+        self.assertEqual(fast.outside_home(home, home), '/tmp')
+        self.assertIsNone(fast.outside_home(home + 'x', home))  # a neighbour of the home is not inside it
+        self.assertIsNone(fast.outside_home('/var/folders/ab', home))  # a Mac's usual one: kept as it is
+
     def test_the_removal_cases_are_left_for_the_full_set(self):
         left = [t.id() for t in self.found_tests() if fast.is_slow(t)]
         self.assertTrue(any('RemovingAStepsCodeFailsTheWalkAtThatStep' in t for t in left), left)

@@ -35,10 +35,13 @@ LIMITS = {
 
 
 def status(gh, cfg, out=print, root=None):
+    from sfk import runner
+
     me = gh.login()
+    reqs, consumed = (runner.reqs_reader(root, cfg), runner.consumed_reader(root, cfg)) if root else (None, None)
     rows = []
     for issue in gh.issues(cfg['label']):
-        f = flow.facts(gh, cfg, issue, me)
+        f = flow.facts(gh, cfg, issue, me, reqs=reqs, consumed=consumed)  # the runner's own reading of the plan
         d = flow.decide(f, cfg)
         pr = next((x for x in (f['pr'], f['spec_pr'], f['plan_pr']) if x and x.get('state', 'open') == 'open'), f['pr'])
         rows.append(
@@ -64,6 +67,10 @@ def status(gh, cfg, out=print, root=None):
 
     for line in waiting.lines(gh, cfg, root) if root else ():  # the page cut nothing from the terminal
         out(line)
+    from sfk import queue
+
+    for key, why in sorted(queue.waiting_reasons(root, cfg, gh).items()) if root else ():
+        out('%s: %s' % (key, why))  # why each task that waits waits
     return rows
 
 

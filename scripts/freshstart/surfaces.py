@@ -18,7 +18,9 @@ def kits(root, path):
     """True for the kit's own map, today's or an older copy: install writes it, so it is not an old instruction file."""
     from onboarding import install  # at the call: the wizard imports this module
 
-    return install.map_state(root, {}, path, lambda: (Path(root) / path).read_text(errors='replace')) in (
+    return install.map_state(
+        root, {}, path, lambda: (Path(root) / path).read_text(errors='replace', encoding='utf-8')
+    ) in (
         'own',
         'older',
     )
@@ -85,7 +87,7 @@ def offers(root, keep_lines):
     out = {}
     for x in find(root)[0]:
         f = Path(root) / x
-        text = f.read_text(errors='replace') if f.is_file() and f.stat().st_size <= BIG else ''
+        text = f.read_text(errors='replace', encoding='utf-8') if f.is_file() and f.stat().st_size <= BIG else ''
         out[x] = grade.rules('\n'.join(text.splitlines()[:keep_lines]))
     return out
 

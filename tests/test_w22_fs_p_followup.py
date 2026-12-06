@@ -87,7 +87,9 @@ class TheComputerCheckStopsSetUp(Setup):
         with self.assertRaises(FactoryError):
             self.run_with(eof)
         asked = []
-        self.run_with(lambda p: asked.append(p) or setupsays.GO_ON if 'anyway' in p else '')
+        self.run_with(
+            lambda p: asked.append(p) or setupsays.GO_ON if 'anyway' in p else 'no' if 'When a change' in p else ''
+        )
         self.assertTrue(asked)  # the owner was asked, and what was typed let set-up go on to its questions
 
 

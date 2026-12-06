@@ -48,9 +48,11 @@ def clean(value, names):
 
 def verify(chain):
     """`factory records verify`: each problem, then the count and what this check does not see."""
-    before = chain.head.read_text() if chain.head.exists() else ''
+    before = chain.head.read_text(encoding='utf-8') if chain.head.exists() else ''
     bad = chain.verify()
-    if before and not bad and chain.head.read_text() != before:  # the repair is said here too, not on stderr alone
+    if (
+        before and not bad and chain.head.read_text(encoding='utf-8') != before
+    ):  # the repair is said here too, not on stderr alone
         print('records: head.json was one entry behind the file (a stop between the two writes): repaired')
     for b in bad:
         print('PROBLEM ' + b)
@@ -67,7 +69,7 @@ def lines(root, cfg):
     out = []
     for p in sorted(Path(root).glob('.factory/runs/*/*/run.json')):
         try:
-            out.append(('run', json.loads(p.read_text()))) if not p.is_symlink() else None
+            out.append(('run', json.loads(p.read_text(encoding='utf-8')))) if not p.is_symlink() else None
         except (OSError, ValueError):
             continue
     chain = records.Records(records.records_dir(cfg, root))

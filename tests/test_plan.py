@@ -13,9 +13,25 @@ from sfk import plan
 
 ROOT = Path(__file__).resolve().parent.parent
 
+BARE = """# Requirement
+
+Users can export a report.
+
+## Decisions made
+- CSV only.
+
+## Open questions
+None.
+"""
 REQUIREMENT = """# Requirement
 
 Users can export a report.
+
+## Goal contract
+- Prohibited outcome: an export that drops a row
+- Environment: a laptop, no network
+- Final observer: the owner opens the file in a spreadsheet
+- Deciding observation: the sheet shows every row of the report and the header
 
 ## Decisions made
 - CSV only.
@@ -127,7 +143,7 @@ class Check(unittest.TestCase):
         text = REQUIREMENT.replace('None.', 'Should exports include deleted rows?')
         out = self.problems(plan_dir(**{'docs/plan/requirement.md': text}))
         self.assertEqual(len(out), 1)
-        self.assertIn('docs/plan/requirement.md:9:', out[0])
+        self.assertIn('docs/plan/requirement.md:15:', out[0])
         self.assertIn('open question', out[0])
 
     def test_an_unfinished_marker_is_named_in_any_of_the_three(self):

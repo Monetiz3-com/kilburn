@@ -27,11 +27,23 @@ class TheChoicesPutToAPerson(unittest.TestCase):
             ),
         )
 
-    def test_a_pull_request_closed_by_hand(self):
+    def test_a_pull_request_closed_says_by_whom_when_the_runner_recorded_it(self):
+        self.assertEqual(
+            choicewords.choices_text(1, {'parked_why': 'closed', 'closed_why': 'closed by sam'}, dict(CFG, **{})),
+            (
+                'A pull request of this card was closed by sam. You choose:\n'
+                '- Drop it for now. The card is closed as dropped and nothing more is spent on it. Cards that need '
+                'it wait. (choose it on the page)\n'
+                '- Try again. The card builds again on a new pull request; no attempt was used. (choose it on the '
+                'page)'
+            ),
+        )
+
+    def test_a_pull_request_closed_with_no_record_is_only_said_closed(self):
         self.assertEqual(
             choicewords.choices_text(1, {'parked_why': 'closed'}, dict(CFG, **{})),
             (
-                'A pull request of this card was closed by hand. You choose:\n'
+                'A pull request of this card was closed. You choose:\n'
                 '- Drop it for now. The card is closed as dropped and nothing more is spent on it. Cards that need '
                 'it wait. (choose it on the page)\n'
                 '- Try again. The card builds again on a new pull request; no attempt was used. (choose it on the '

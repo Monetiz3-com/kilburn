@@ -14,7 +14,7 @@ def listed(cfg, root):
     names = set()
     for path in store.files() if store else ():
         try:
-            names.add(json.loads(path.read_text())['item'])
+            names.add(json.loads(path.read_text(encoding='utf-8'))['item'])
         except (OSError, ValueError, KeyError, TypeError):
             continue
     out = []

@@ -4,6 +4,7 @@ Real children and real signals; each case waits on a state a child wrote, never 
 the kit did not start is never touched."""
 
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -336,6 +337,51 @@ class ChildrenEndWithTheirCaller(unittest.TestCase):
         self.assertEqual((done.returncode, done.stdout, done.stderr), (3, 'out\n', 'err\n'))
         self.assertEqual(common.run(['no-such-command-here']).returncode, 127)
         self.assertEqual(common.run(['cat'], stdin='fed').stdout, 'fed')
+
+
+class NoWaitHoldsASignal(unittest.TestCase):
+    """A wait with no time limit never blocks in the system's wait. Python acts on a signal only between its own steps,
+    and a wait in the system that began just after a signal came holds it until the command ends: the caller's stop or
+    exception then waits for as long as the command runs (seen on a hosted runner, and made certain by delaying the
+    system's wait). So the kit never asks for a wait without a limit, for a command or for an agent's turn."""
+
+    def untimed_waits(self, call):
+        seen, real = [], subprocess.Popen.wait
+
+        def wait(proc, timeout=None):
+            seen.append(timeout)
+            return real(proc, timeout)
+
+        with mock.patch.object(subprocess.Popen, 'wait', wait):
+            result = call()
+        return seen.count(None), result
+
+    def test_a_project_command_with_no_time_limit(self):
+        untimed, r = self.untimed_waits(lambda: common.run(['sh', '-c', 'sleep 0.3; echo done; exit 3'], timeout=None))
+        self.assertEqual(untimed, 0)
+        self.assertEqual((r.returncode, r.stdout), (3, 'done\n'))  # the command's own ending, as before
+
+    def test_an_agent_turn_with_no_time_limit(self):
+        work = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, str(work), True)
+        agent = 'import sys, time; time.sleep(0.3); print("done"); sys.exit(3)'
+        command = [sys.executable, '-c', agent, '{prompt}']
+        rt = adapters.for_model({'family': 'scripted', 'runtime': 'other', 'command': command, 'prompt': 'arg'})
+        env = {'PATH': os.environ['PATH']}
+        untimed, r = self.untimed_waits(lambda: rt.run('go', str(work), env, {}, timeout=None))
+        self.assertEqual(untimed, 0)
+        self.assertEqual((r.returncode, r.stdout.strip()), (3, 'done'))
+
+    def test_the_runner_own_waits_are_not_touched(self):
+        """A test that replaces `time.sleep` to count the runner's waits sees only them, not the kit's look at a
+        command."""
+        with mock.patch('time.sleep', side_effect=AssertionError('the wait for a command slept through time.sleep')):
+            self.assertEqual(common.run(['sh', '-c', 'sleep 0.2'], timeout=None).returncode, 0)
+
+    def test_the_pause_works_where_select_takes_only_sockets(self):
+        """Windows: `select` with no sockets is an error there, so the pause is not a `select`."""
+        with mock.patch('select.select', side_effect=OSError(22, 'select on Windows takes sockets only')):
+            self.assertEqual(common.run(['sh', '-c', 'sleep 0.2'], timeout=None).returncode, 0)
 
 
 if __name__ == '__main__':

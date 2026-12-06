@@ -7,10 +7,7 @@ import socket
 import uuid
 from pathlib import Path
 
-try:
-    import fcntl
-except ImportError:  # a computer with no file locks: the replace is still whole
-    fcntl = None
+from hostos import locks, textio
 
 from sfk import words
 from sfk.common import FactoryError, SettingsRefused
@@ -36,7 +33,7 @@ def _ids(root):
     if p.is_dir():
         raise FactoryError("%s is a folder, not the file that holds this folder's runner id: remove it" % p)
     try:
-        lines = [x.strip() for x in p.read_text().splitlines() if x.strip()]
+        lines = [x.strip() for x in p.read_text(encoding='utf-8').splitlines() if x.strip()]
     except OSError:
         return '', '', []
     ident, _, place = lines[0].partition(' ') if lines else ('', '', '')
@@ -60,15 +57,15 @@ def clone_id(root):
     p = Path(root) / RUNNER_ID
     p.parent.mkdir(parents=True, exist_ok=True)
     with open(str(p) + '.lock', 'a') as lock:
-        if fcntl:
-            fcntl.flock(lock, fcntl.LOCK_EX)
+        if locks.AVAILABLE:  # a computer with no file locks: the replace is still whole
+            locks.lock(lock)
         ident, place, before = _ids(root)  # another first read may have made it while this one waited
         if ident and place == here:
             return ident
         new = uuid.uuid4().hex[:12]
         text = '\n'.join([new + ' ' + here] + list(dict.fromkeys(([ident] if ident else []) + before)))
         tmp = '%s.%s' % (p, new)
-        Path(tmp).write_text(text + '\n')
+        textio.write_text(Path(tmp), text + '\n')
         os.replace(tmp, p)
         return new
 

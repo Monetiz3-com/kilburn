@@ -5,6 +5,7 @@ the relay, not only the one that runs on the host."""
 
 import os
 import subprocess
+import sys
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -101,6 +102,23 @@ class TheBox(unittest.TestCase):
         self.assertEqual(Path(listed[0].split(':')[0]).read_text().split('\n'), HIDDEN)
         env = [a[i + 1] for i in range(len(a)) if a[i] == '-e']
         self.assertIn('FACTORY_HIDDEN=' + sandbox.HIDDEN_IN, env)  # not the host's path, which the box cannot read
+
+    @needs_sockets
+    def test_a_tool_that_reads_its_prompt_from_a_file_is_given_it_in_the_box_read_only(self):
+        model = {
+            'family': 'scripted', 'runtime': 'command', 'prompt': 'file',
+            'command': [sys.executable, '/x/agent.py', '--prompt-file', '{prompt_file}'],
+        }  # fmt: skip
+        with mock.patch.object(agents, 'model_for', return_value=model):
+            self.launch()
+        a = self.args('run')
+        mounts = [a[i + 1] for i in range(len(a)) if a[i] == '-v']
+        mine = [m for m in mounts if m.endswith(sandbox.PROMPT_IN + ':ro')]
+        self.assertEqual(len(mine), 1, mounts)  # read only
+        self.assertGreater(a.index(mine[0]), a.index('--tmpfs'))  # after the /tmp it sits in, so it is not hidden
+        tail = a[a.index('--') + 1 :]
+        self.assertIn(sandbox.PROMPT_IN, tail)  # the box's path in the command, not the host's
+        self.assertNotIn(mine[0].split(':')[0], tail)
 
     @needs_sockets
     def test_a_clone_whose_stat_records_are_stale_still_has_the_hidden_files_out(self):

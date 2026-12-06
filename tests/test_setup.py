@@ -85,7 +85,7 @@ class Protect(unittest.TestCase):
 GH = r"""
 case "$*" in
   *"api -X GET user"*) case "$GH_TOKEN" in b*) echo '{"login":"bot-build"}';; r*) echo '{"login":"bot-review"}';;
-                       *) echo '{"login":"wrong"}';; esac ;;
+                       '') echo '{"login":"runner-person"}';; *) echo '{"login":"wrong"}';; esac ;;
   *"/protection"*) echo 'PROTECTION' ;;
   *"page=1"*) printf '[{"number":1},{"number":2,"pull_request":{"url":"https://h.io/repos/a/w/pulls/2"}}]\n' ;;
   *) echo "unexpected $*" >&2; exit 1 ;;
@@ -124,6 +124,7 @@ class Doctor(unittest.TestCase):
                 'FACTORY_BUILDER_TOKEN': 'b1',
                 'FACTORY_REVIEWER_TOKEN': 'r1',
                 'FACTORY_REVIEWER2_TOKEN': 'x',
+                'GH_TOKEN': '',  # gh's own sign-in, as on a computer signed in as the runner
             },
         )
         p.start()
@@ -137,6 +138,7 @@ class Doctor(unittest.TestCase):
         )  # a practice project: its
         self.assertEqual(bad, 1, lines)  # approvals may be of practice strength; reviewer2's token is someone else's
         self.assertTrue(any('reviewer2 account' in ln and 'not bot-review2' in ln for ln in lines))
+        self.assertFalse(any('command line tool is signed in as' in ln for ln in lines))  # gh is the runner's
         self.assertTrue(any('ok      builder acts as bot-build' in ln for ln in lines))
 
     def test_doctor_says_which_rule_gives_a_risky_card_its_two_looks(self):

@@ -1023,7 +1023,7 @@ class TheReviewsThatCount(unittest.TestCase):
         self.assertEqual(self.counted([self.review(10)], [self.line(10, who='ci-bot')], me='someone'), [])
         self.assertEqual(self.counted([self.review(10)], [self.line(10, who='the-owner')]), [])
 
-    def dismissals(self, reviews, who):
+    def dismissals(self, reviews, who, **kw):
         """The ids the real `dismiss_reviews` asks GitHub to dismiss, against an API that refuses what it refuses."""
         from sfk import github
         from sfk.common import FactoryError
@@ -1041,7 +1041,7 @@ class TheReviewsThatCount(unittest.TestCase):
             asked.append(i)
 
         gh.api = api
-        gh.dismiss_reviews(1, 'm', who)
+        gh.dismiss_reviews(1, 'm', who, **kw)
         return asked
 
     def test_the_real_dismissal_asks_only_for_what_github_accepts_and_only_for_the_account(self):
@@ -1052,9 +1052,13 @@ class TheReviewsThatCount(unittest.TestCase):
             self.review(4, who='other'),
             self.review(5, 'CHANGES_REQUESTED'),
         ]
-        self.assertEqual(self.dismissals(rows, 'rev'), [3, 5])
-        self.assertEqual(self.dismissals(rows, 'REV'), [3, 5])
-        self.assertEqual(self.dismissals(rows, None), [3, 4, 5])
+        both = dict(states=('APPROVED', 'CHANGES_REQUESTED'))
+        self.assertEqual(self.dismissals(rows, 'rev', **both), [3, 5])
+        self.assertEqual(self.dismissals(rows, 'REV', **both), [3, 5])
+        self.assertEqual(self.dismissals(rows, None, **both), [3, 4, 5])
+        self.assertEqual(self.dismissals(rows, 'rev'), [3])  # the default is approvals: a block is not taken off
+        self.assertEqual(self.dismissals(rows, None), [3, 4])
+        self.assertEqual(self.dismissals(rows, 'rev', states=('CHANGES_REQUESTED',)), [5])
 
     def test_the_real_dismissal_reads_a_deleted_accounts_review_without_stopping(self):
         rows = [dict(self.review(1), user=None), self.review(3)]

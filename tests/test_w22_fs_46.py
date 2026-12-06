@@ -428,7 +428,7 @@ class CodexHook(unittest.TestCase):
         cfg = dict(self.cfg, destructive_reach='yes')
         codex = adapters.for_model({'family': 'codex', 'runtime': 'codex'})
         said = agents.hookless_start(cfg, codex)
-        self.assertIn('wired, shown with a stand-in, not yet shown on a real run', said)
+        self.assertIn('wired and tested with a stand-in, not yet run against the real tool', said)
         self.assertNotIn('no guard wired', said)
         self.assertIn(
             'no guard is wired',
@@ -481,7 +481,7 @@ class CodexHook(unittest.TestCase):
         self.assertEqual(states, {'command': 'none', 'claude-code': 'proven', 'codex': 'standin'})
         self.assertFalse(adapters.RUNTIMES['codex'].pretool_hook)  # not guarded until a real run says otherwise
         line = setup.runtime_line('secondary', {'family': 'codex', 'runtime': 'codex'}, 0)
-        self.assertIn('wired, shown with a stand-in, not yet shown on a real run', line)
+        self.assertIn('wired and tested with a stand-in, not yet run against the real tool', line)
         self.assertIn(
             'outside a container, a command is caught for the patterns, braces and search programs the guard knows; '
             "other search programs and any program that builds a path are not, and the tool's sign-in file can be read "

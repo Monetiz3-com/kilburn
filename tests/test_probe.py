@@ -210,7 +210,7 @@ class TheProbeRefusesWhatIsWiderThanTheWork(unittest.TestCase):
             mergejob.wrapper_refusal(cfg_with(text))
         argv, kw = seen[0]
         token = argv[-1].split('nonce ')[1].split('"')[0].strip()
-        self.assertEqual(argv[-3:], ['sh', '-c', probe.PROGRAM % token])  # nothing from the settings is in it
+        self.assertEqual(argv[-2:], ['-c', probe.PROGRAM % token])  # nothing from the settings is in it
         self.assertEqual({k for k in kw['env'] if not k.startswith('LC_')} - probe_env_names(), set())  # base only
         self.assertFalse(os.path.exists(kw['cwd']))  # the probe's folder is gone
 

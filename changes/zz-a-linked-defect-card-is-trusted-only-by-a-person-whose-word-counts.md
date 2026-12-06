@@ -1,0 +1,5 @@
+A defect card the runner opens for an inherited defect now carries its mark in the runner's own creation comment as well as in its text, so a person editing the text to remove the mark no longer makes the card trusted. No agent reads the card until a person with write access comments `FACTORY TRUST`; the runner's own account, an agent, or a person without write access cannot clear it. A creation comment that someone else edited is not taken as the source of the mark.
+
+A linked defect card counts as landed only when the runner closed it at `done`; a card closed by hand is read as dropped, so the card that waits on it is not sent back for a fix main does not hold. The file name in the card's "Paths" line is cleaned like the reviewer's words. This work is fixed in 0.9.3.
+
+When the account the runner works under comments `FACTORY TRUST` on a linked defect card, the card's held note now says it does not count and names the two ways forward: comment from a second account with write access, or accept the risk or drop the card. `docs/FORMATS.md` says the same.

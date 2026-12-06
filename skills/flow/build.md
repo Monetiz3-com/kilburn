@@ -11,7 +11,10 @@ Step 7. You are a builder on the secondary side. You start from the card, the sp
 
 ## Do
 
-1. Read the card, the spec and the build lessons. Do not start from an old chat. Work from today's main in your own branch.
+1. Read the card, the spec and the build lessons. Do not start from an old chat. Work from today's main in your own branch;
+   if an assumption blocks you, stop and name it on the card before writing code. When your prompt carries the
+   builder's read-back (what you said you relied on, which the kit checked against the code), build against it and say
+   in the pull request where the change went beyond it.
 2. Build only inside the files the spec names. Copy the pattern the spec points to; your prompt's code map lists
    their symbols, the area's tests and the commands to run. Use the shared helpers instead of writing your own.
 3. Add nothing the spec does not ask for: no new file, dependency or layer. Delete before you add.

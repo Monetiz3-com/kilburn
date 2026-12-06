@@ -137,6 +137,14 @@ def keep_branch(root):
         ref = 'refs/remotes/origin/' + name
         common.git(root, 'fetch', '-q', 'origin', check=False)
         if ref_ok(root, ref):
+            from setupguard import guard  # a set-up that is refused puts the pointer back, a good one keeps it
+
+            where = common.git(
+                root, 'rev-parse', '--path-format=absolute', '--git-path', 'refs/remotes/origin/HEAD', check=False
+            ).stdout.strip()
+            pointer = Path(where)
+            guard.before(pointer, pointer.read_text(encoding='utf-8') if pointer.is_file() else None, yes=True)
+            guard.will(pointer, 'ref: %s\n' % ref)
             common.git(root, 'symbolic-ref', 'refs/remotes/origin/HEAD', ref, check=False)
 
 
@@ -337,6 +345,12 @@ def checkout_name(root):
     return hashlib.sha256(json.dumps([listed.stdout, seen]).encode()).hexdigest()
 
 
+def _records_out(result, own):
+    """`result` without the kit's own records under the approval store (`own`, a folder of the project or nothing)."""
+    gone = lambda p: p.startswith(own) and bool(lists.RECORD.fullmatch(Path(p).name))  # noqa: E731
+    return [x for x in result[0] if not gone(x)], {k: v for k, v in result[1].items() if not gone(k)}
+
+
 def _scan_files(root, cfg, new=False):
     """(the signs and the places not read, the text of each sign), read once for the tip it read."""
     if ONCE and ONCE[0] is not None:
@@ -346,21 +360,22 @@ def _scan_files(root, cfg, new=False):
     unread = list(unread)  # the memo of `tree` is not added to
     tip = common.git(root, 'rev-parse', ref, check=False).stdout.strip() if ref else checkout_name(root)
     TIPS[str(root)] = tip if ref else ''
-    key = (str(root), tip, str((cfg or {}).get('approval_store')), tuple(unread))  # what is read is what the tree holds
-    if tip and CACHE and CACHE[0][0] == key:
+    key = (str(root), tip, tuple(unread))  # what is read is what the tree holds: the settings do not change it
+    top = root.resolve()
+    store = Path(str((cfg or {}).get('approval_store') or '/nowhere')).resolve()
+    own = str(store.relative_to(top)) + '/' if store.is_relative_to(top) and store != top else '\0'
+    if tip and (hit := next((c[1] for c in CACHE if c[0] == key), None)):
+        shown = _records_out(hit, own)  # the kit's own records under the store are left out of what is shown
         signkinds.SEEN.clear()
-        signkinds.SEEN.update(CACHE[0][1][1])
-        return CACHE[0][1]
+        signkinds.SEEN.update(shown[1])
+        return shown
     names, more, git_ok = _listed(root, ref)
     LISTED[str(root)] = set(names)  # every file the read could see: a recorded file that is still here is not removed
     unread += more
     kit = Path(__file__).resolve().parents[2]
-    top, store = root.resolve(), Path(str((cfg or {}).get('approval_store') or '/nowhere')).resolve()
     rel = str(kit.relative_to(top)) + '/' if kit.is_relative_to(top) and kit != top else None
     here = (rel,) if rel and not any(n.startswith(rel) for n in names) else ()  # the running kit, untracked
-    own = str(store.relative_to(top)) + '/' if store.is_relative_to(top) and store != top else '\0'
     names = [n for n in names if not n.startswith(here or '\0')]
-    names = [n for n in names if not (n.startswith(own) and lists.RECORD.fullmatch(Path(n).name))]
     names = [n for n in names if not _inert(n)]  # the kit's own plan files can run nothing
     mine = [n for n in names if _kit(n)]  # the kit's own files: data while their text says so
     names = [n for n in names if not _kit(n)]
@@ -426,7 +441,9 @@ def _scan_files(root, cfg, new=False):
     signkinds.SEEN.update(shown, **values)
     result = signkinds.ordered(found | set(values)) + sorted(set(unread)) + more, dict(shown, **values)
     failed = any(str(x).startswith(lists.FAILED_READ) for x in result[0])  # a failed read is read again
-    CACHE[:] = [(key, result)] * bool(tip and not failed)  # a read that hit the cap is as it will be: kept
+    # a read that hit the cap is as it will be: kept; four reads are kept, so that asking with other settings is no read
+    CACHE[:] = ([(key, result)] + [c for c in CACHE if c[0] != key])[:4] if tip and not failed else CACHE
+    result = _records_out(result, own)
     ONCE[:] = [result] * len(ONCE)
     return result
 

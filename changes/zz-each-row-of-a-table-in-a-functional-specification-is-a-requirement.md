@@ -1,0 +1,6 @@
+# Each row of a table in a functional specification is a requirement of its own
+
+- `factory plan ids` cuts a table with a header and a rule line into one requirement for each row, written as `Tier: Silver | Discount: 2%` so a row reads alone; the header is no requirement. Editing one row changes that row's requirement only, and a row put first keeps the ids of the others. A table with no rule line, one column or no body row stays one unit, as before.
+- A table made into one requirement before this stays as it was, so nothing reopens at the upgrade: its line is kept byte for byte, its rows are new requirements marked `row of R-n`, and the plan check counts a row as served by the tasks that name its table, asks no trace for it and says once: `R-5 was split into R-6 to R-8: name them when you next replan`. A table that no task cites is retired at once.
+- The first change to such a table, a row edited, added or deleted or its header changed, adds `; edits 1` to its line (a second one `; edits 2`): the cards of its tasks reopen once, whatever the number of rows changed, and running `factory plan ids` again changes nothing. A replan that names the rows in its tasks retires the table's requirement and the rows lose the mark.
+- The count `factory plan ids` prints is the rows now, not the tables; the limit `plan_requirements_max` counts them too.

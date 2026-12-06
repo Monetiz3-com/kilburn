@@ -2333,7 +2333,7 @@ class PlanAndLessonsPRs(unittest.TestCase):
         p.pr('1.p', dict(self.PLAN, **{'docs/plan/requirement.md': text}))
         out = p.run()[0][0]
         self.assertIn('grade failed: plan check:', out)
-        self.assertIn('docs/plan/requirement.md:9:', out)
+        self.assertIn('docs/plan/requirement.md:15:', out)
 
     def test_a_plan_may_add_one_pointer_line_at_the_top_of_an_old_status_document_and_nothing_else_there(self):
         from sfk import plan as plan_mod

@@ -164,7 +164,7 @@ class SaidInWords(unittest.TestCase):
         setup.mode_lines(dict(fake.CFG, mode='practice'), out.append)
         text = ' '.join(out)
         self.assertIn(approvals.PRACTICE_LINE, text)
-        self.assertIn('has not yet been shown on a real container tool', approvals.PRACTICE_LINE)
+        self.assertIn('is tested with scripted tools, not yet run on a real container tool', approvals.PRACTICE_LINE)
         self.assertIn('practice repository only', approvals.PRACTICE_LINE)
 
     def test_the_standing_line_keeps_its_meaning_in_doctor_and_on_the_page(self):

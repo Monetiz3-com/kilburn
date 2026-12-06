@@ -116,7 +116,8 @@ class NoFixtureCallsTheInstalledPytest(unittest.TestCase):
             'test_w21_real_runners.py',
             'test_w21_other_pytests.py',
             'test_w21_judge_doctor.py',
-        )  # the last three: two run the real ones, the doctor's holds the words it says and a stand-in python3
+            'test_t092_real_runners.py',
+        )  # the last four: three run the real ones, the doctor's holds the words it says and a stand-in python3
         self.assertEqual({k: v for k, v in mine.items() if v and k not in text_only}, {})
 
 

@@ -33,7 +33,7 @@ class TheRemoteIsAskedForEveryAddress(Setup):
         sh('git', 'remote', 'set-url', 'origin', url, cwd=self.root)
 
     def question(self):
-        return [q for q in self.asked if 'the address you mean' in q or 'same repository' in q]
+        return [q for q in self.asked if 'the address you mean' in q or 'the repository you mean' in q]
 
     def test_every_address_that_is_not_github_is_asked_with_the_plain_warning_and_the_address_in_full(self):
         for url in ADDRESSES:
@@ -59,7 +59,7 @@ class TheRemoteIsAskedForEveryAddress(Setup):
 
     def test_a_github_address_keeps_the_question_that_names_the_repository(self):
         self.remote('https://github.com/acme/widgets.git')
-        self.by_hand([('same repository', 'y'), ('When a change', 'no'), ('Write it', 'y'), ('Send the', 'n')])
+        self.by_hand([('the repository you mean', 'y'), ('When a change', 'no'), ('Write it', 'y'), ('Send the', 'n')])
         self.assertEqual(len(self.question()), 1)
         self.assertNotIn('not a GitHub address', self.question()[0])
 

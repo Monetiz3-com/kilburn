@@ -1,0 +1,1 @@
+After the account changed since an infrastructure plan, the kit no longer only says "make the change again": it makes the new plan itself against the account as it is now, keeps it for its apply and puts it on the change's pull request for you to read and press. Your old yes does not cover it. Where no new plan can be made, the old sentence stands. Fixed in 0.9.3.

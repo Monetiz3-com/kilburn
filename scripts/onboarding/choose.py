@@ -83,6 +83,10 @@ def run(root, cfg, builder, place, ask=input, out=print):
             )
         ) from None
     body['sandbox'] = dict(body.get('sandbox') or {}, where=place)
-    publish.open_settings_pr(builder, cfg['main'], [(rel, json.dumps(older.restamp(body), indent=2) + '\n')], out)
+    if not publish.open_settings_pr(
+        builder, cfg['main'], [(rel, json.dumps(older.restamp(body), indent=2) + '\n')], out
+    ):
+        out('main already holds this choice: there is nothing to merge.')
+        return 0
     out('Approve it on the page. Until you do, nothing changes.')
     return 0

@@ -1,8 +1,8 @@
 # Your first hour: one practice card, from nothing to landed
 
-> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
+> **Kilburn**: From functional spec to finished software.
 
-This page gets you one practice card taken from nothing to landed on `main`, in about an hour (we have not measured this on a real first day; expect about an hour, and more if a step needs a fix), with Kilburn set up on a practice repository. It is for anyone who wants to watch Kilburn run on a repository with nothing real in it before using it on a project: a chat does the typing and you approve.
+This page gets you one practice card taken from nothing to landed on `main`, in about an hour for the run itself, once the accounts, their keys and the repository exist (we have not measured this on a real first day; expect about an hour, more if a step needs a fix, and several hours the first time for the accounts), with Kilburn set up on a practice repository. It is for anyone who wants to watch Kilburn run on a repository with nothing real in it before using it on a project: a chat does the typing and you approve.
 
 ## Before you start
 
@@ -11,12 +11,16 @@ You need five things, and time:
 - Two model tools, Claude Code ([its install page](https://code.claude.com/docs/en/setup)) and Codex
   ([its repository](https://github.com/openai/codex)), installed and signed in on a subscription you
   already have.
-- Two GitHub accounts for the agents (a builder account and a reviewing account), each with its own e-mail address (two addresses
-  besides yours) and a fine-grained token. Your own GitHub login lands the work.
+- GitHub accounts for the agents. This run uses two accounts in all: your own login (account two: it reviews, lands the work and is the runner's sign-in) and one more account (account one, the builder), which needs its own e-mail address; each has a fine-grained token. The kit's default is three in all (a builder account and a reviewing account besides your own login, which then only lands the work), the stronger arrangement; the read-out below says what two loses.
 - A GitHub organisation you administer (a free one is enough) and a new practice repository in it, with a README so
-  that `main` exists.
+  that `main` exists. Not a repository under your personal account: the extra account's fine-grained token can reach only
+  its own repositories and those of an organisation it belongs to.
 - A Mac or Linux computer (on Windows, WSL) with a terminal, Python 3.9 or newer, `git` 2.31 or newer (2.38 or newer
   keeps an approval across a merge of `main`), `openssl`, and the GitHub command line `gh` signed in as you.
+  Keep the kit and the project in folders of the login you run them from: on a computer with more than one login,
+  a project in another login's folder is refused by git ("dubious ownership") when a model tool works in it, and the
+  files the factory makes there belong to you, not to that login. Clone the project from GitHub into your own folder
+  instead: everything the factory does reaches GitHub, and the other login's copy gets it with a pull.
 - About an hour for the run itself once the accounts exist (the first time, several hours with the accounts: see below), and nothing real in the repository: you will delete the tokens at the end.
 
 How to get each is in "Things this guide takes for granted" below; nothing else is asked for later.
@@ -32,36 +36,28 @@ glossary](HOW-IT-WORKS.md#glossary).
 
 ### Read this out first: what you need, how long, and the fewest accounts
 
-A chat that sets this up reads this to you before anything is made, in this order. It starts by running `factory precheck`,
+A chat that sets this up reads this to you before anything is made, in this order. It starts by running `factory precheck` (it contacts github.com once to see that the network answers),
 which says for git, the GitHub tool and each model tool whether it is missing, signed out or cut off by the network, each
 with its own sentence and its own next step.
 
 1. **What you need.** The five things above. `factory precheck` shows which you already have.
 2. **How long.** The hour is the run itself, once the accounts exist. Making two more GitHub accounts (each with an e-mail
    check, two-factor sign-in, an invitation to accept and a token) takes several hours the first time. That is an
-   estimate: it is not yet shown on a real run.
-3. **The fewest accounts the kit accepts.** Two accounts at least; three is stronger. With three, your own login lands the
-   work and two more accounts act as the builder and the reviewing account. With two (`accounts_pool: two`, see
-   [TWO-ACCOUNTS.md](TWO-ACCOUNTS.md)), one account builds and the other reviews and lands, and the factory's reviews are
-   posted under its name; the separation rests on the keys' powers, which Kilburn tests before it starts and again when
-   a key changes. The kit refuses one account in all roles, so a path with a single account is not built. What this smallest set loses, against real work: the agents run as you on this computer,
-   and a chat that can use your computer can type an approval for you, so an approval is only as safe as the chat; it
-   is for a practice repository, not a real project. What it keeps: every step of the flow, the guard on the agents and
-   the checks on the exact version. With no extra account at all, `python3 scripts/factory.py demo` walks the whole flow
-   against stand-ins.
-4. **The chores, once, in this order, for each of the two accounts.** The chat reads each out and waits: (a) make the
+   estimate, and a real first day will settle it.
+3. **The accounts: two, as this run uses, or three.** This run uses two GitHub accounts: your own login and one more. The extra account is account one, the builder; your own login is account two, which reviews, lands the work and is the runner's sign-in. Set-up asks "Use two GitHub accounts, not three?": answer `y` (it sets `accounts_pool: two`; see [TWO-ACCOUNTS.md](TWO-ACCOUNTS.md)). The kit accepts two only in practice mode: real work refuses it with "setup: with two accounts, real work needs an account for account two that is not the one you sign in with …" and needs a third identity. With three, your own login lands the work and two more accounts act as the builder and the reviewing account. With two, the factory's reviews are posted under your own login's name, and the separation between reviewing and landing rests on the keys' powers, which Kilburn tests before it starts and again when a key changes. The kit refuses one account in all roles, so a path with a single account is not built. What two loses, against real work: the reviewing agent and the account that lands work act as you on GitHub, a GitHub review from your own login never counts as your approval (you approve on the page or with the typed command), the agents run as you on this computer, and a chat that can use your computer can type an approval for you, so an approval is only as safe as the chat; it is for a practice repository, not a real project. What it keeps: every step of the flow, the guard on the agents and the checks on the exact version. With no extra account at all, `python3 scripts/factory.py demo` walks the whole flow against stand-ins.
+4. **The chores, once, in this order, for each account you make** (one in the two-account case, two in the three-account case). The chat reads each out and waits: (a) make the
    account at github.com with its own e-mail address; (b) open the e-mail GitHub sent and click its link; (c) turn on
-   two-factor sign-in (Settings, Password and authentication); (d) from your account, invite it to the practice
-   repository (Settings, Collaborators) and, signed in as it, accept the invitation; (e) make its fine-grained token
+   two-factor sign-in (Settings, Password and authentication); (d) from your account, invite it to the organisation and give it Write access on the practice
+   repository, and, signed in as it, accept the invitation (the token page then offers the organisation); (e) make its fine-grained token
    (the permissions are under "Things this guide takes for granted" below) and copy it when GitHub shows it, because GitHub
    shows it once; (f) keep it where only you read it, never in the chat; (g) note its expiry date: when the token
-   ends, make a new one. GitHub moves its menus now and then; if a name here is not where it says, search the settings page.
+   ends, make a new one. In the two-account case your own login needs no new account, but it needs a token of its own for reviewing: step 3 says which. GitHub moves its menus now and then; if a name here is not where it says, search the settings page.
 
 ### About this run
 
-This is the guide for the first real run. It uses a practice repository, never a real project, because nothing in the
-kit has met real model tools or a real GitHub yet (see [what only a real run can show](REAL-RUN.md)).
-If a step says something you did not expect, stop there: that is what the run is for, and the list in the README says what
+This is the guide for the first real run. It uses a practice repository, never a real project, because the kit has so far
+run against scripted model tools and an in-memory GitHub, and this run is the first to meet real ones (see [what only a real run can show](REAL-RUN.md)).
+If a step says something you did not expect, stop there: that is what the run is for, and the section "What to send back" at the end of this page says what
 to write down.
 
 If you only want to watch the flow with nothing real behind it, run `python3 scripts/factory.py demo` instead; it takes
@@ -79,7 +75,7 @@ none. [What each mode needs](../README.md#what-you-need) says what real work nee
 
 ### How this guide works
 
-After the installs and sign-ins below, you do not type factory commands. You open the planning tool (Codex) in a new
+After the installs and sign-ins below, the chat runs the factory commands for you, except the few that are yours to type (listed below). You open the planning tool (Codex) in a new
 empty folder, give it the practice project's path, and talk to it. ([The same commands, by hand](#the-same-commands-by-hand) lists them, to run yourself if you prefer;
 [the quick start](QUICKSTART.md) runs them by hand.) The planning chat is the tool you open here. Set-up's own list
 later names the agents the runner starts: by default Claude Code writes and builds and Codex reviews, so neither judges
@@ -89,18 +85,26 @@ time:
 
 1. the GitHub repository (owner/name), only when the folder has no GitHub address of its own (a git remote named
    `origin`): this question has no default, and after three empty answers set-up stops;
-2. the GitHub name of the account the building AI uses (set-up says why there are two accounts, and that they may
-   already exist);
-3. the GitHub name of the second account, for the reviewing AI;
-4. the name you will approve under (such as `owner`);
-5. practice or real work (this run: practice), asked with where the agents run and each with what it means: a real
+2. names that must never appear in anything it posts (a name, a company, a client), or none;
+3. which tool this chat is, `claude` or `codex` (kept as you say it, never measured);
+4. the GitHub name of the account the building AI uses: the extra account, account one (set-up says why there are two accounts, and that they may already exist);
+5. the GitHub name of the second account, the one the reviewing AI uses: with two accounts, your own login again, the same account that lands work; with three, the third account;
+6. "Use two GitHub accounts, not three?" (the default is `n`): answer `y` if you have exactly two accounts, as this run does, and `n` if you have three. If you answer `n` and the reviewing login is the one that lands work, set-up stops with "that login already has another role: each role needs its own account, so give a different login";
+7. the name you will approve under: press Enter to take your own login;
+8. practice or real work (this run: practice), asked with where the agents run and each with what it means: a real
    project with no account of its own to land work is told that real work waits, never steered into practice as the safe choice;
-6. for a new project whose README does not yet say what it is for, one sentence about it (set-up decides from the
-   repository whether it is new; a repository with code is not asked).
+9. "When a change is merged here, does anything build or go live by itself?" (`yes`, `no` or `not sure`; not sure counts as yes), and "Can any command of this project, run by an AI here, change or delete something in a cloud account or on a server?" For a practice project with nothing real in it, answer `n`, then type the words it gives you: pressing Enter keeps yes, which ends set-up with a refusal whose ways out are written for an engineer;
+10. for a new project whose README does not yet say what it is for, one sentence about it (set-up decides from the
+   repository whether it is new; a repository with code is not asked);
+11. at "Write it", the phrases you type yourself: "no, nothing goes live here" and, if it asks, "no, nothing here reaches a cloud".
+
+Two accounts are read from your sign-in and not asked: the account that lands work and the GitHub name you are signed in with on this computer (the runner's own sign-in) are both your own login. Only when set-up cannot read your sign-in does it ask them, the account that lands work just before the building AI's account and your sign-in just after the two-accounts question: give your own login to both. A second reviewer for risky changes is not asked either: there is none, so an owner approves instead.
+
+The repository question (is this the repository you mean) asks until you type `y` or `n`, and `n` stops set-up. The chat fills in `factory precheck --loaded FILES,HOOKS,RULES` (how many instruction files, hooks and allow rules its tool loaded, as it states them) and `--tool claude` or `--tool codex` itself; you do not type them.
 
 A project whose settings do not say which tool this chat is has every plan check refused: say which tool this chat is: answer the set-up question for it (or give `tool` as claude or codex in the answers file) and run set-up again so the settings hold it as chat_family; `factory precheck --tool claude` or `--tool codex` only shows what the kit says of that tool and records nothing; or allow one family on both sides. Open Codex, the planning side, as the chat: that is the default. A chat in Claude Code works too, and then Claude writes the plan and Codex checks it.
 
-What to expect from the Codex chat: with Codex's `workspace-write` sandbox it may block the network for the chat, so its `gh` and `git push` calls may each ask you to approve them. That has not been seen on a real run yet, and the first real card will show it. Approving each of those calls is fine: they are the chat's own, not the agents'.
+What to expect from the Codex chat: with Codex's `workspace-write` sandbox it may block the network for the chat, so its `gh` and `git push` calls may each ask you to approve them. Whether it does is for your first real card to show. Approving each of those calls is fine: they are the chat's own, not the agents'.
 
 Set-up says, with its first questions, that practice mode needs two GitHub accounts at least (three is stronger: a builder, a reviewing account and one that
 lands work; the setting `accounts_pool` says which, and [TWO-ACCOUNTS.md](TWO-ACCOUNTS.md) says how two work) and that `factory demo` needs none; approving needs a terminal window on your computer, so with none, practice mode is not left.
@@ -110,11 +114,14 @@ whether to carry on just to see what it would do, keeping nothing: answer `n`, f
 repository) and start again. It asks for your own GitHub login only if it finds no sign-in, and whether the repository holds work to keep only if
 it has no code and a long history. Two more come only if they arise: whether one model family may do both sides, and
 whether to accept a gate whose tests did not catch the planted fault. Before it writes anything it shows a numbered list of what it found and what it
-will do (type a line's number to be asked about it instead), then asks two yes-or-no questions: write the settings,
-and send them.
+will do (type a line's number to be asked about it instead), then asks "Is this table right (y/n)" about the table of who runs what (answer `y`), then "Write it" (type `yes`), and, if you said that nothing goes live and that nothing reaches a cloud, asks you to type those two sentences exactly as shown; then it asks whether to send the settings (`yes`). At the three questions "is this the repository you mean", "does anything build or go live by itself" and "can the project's own commands reach a cloud account or a server", pressing Enter alone does nothing: it says "Please type y or n" with what a no does there (for the repository, "Please type y or n (n stops set-up)."; for the other two, that n says nothing goes live here, or nothing here reaches a cloud or a server, and that not sure counts as yes) and asks again. Type `yes`, `no` or, for the last two, `not sure`; not sure counts as yes.
 
-Three things stay in your own hands: merging the settings pull request on GitHub, approving on the page (you copy one
-line into your own terminal), and starting and stopping the two loops. Never ask the chat to do them.
+Some things stay in your own hands: running set-up's last line and typing its yes (the chat hands you the line), merging the settings pull request on GitHub, approving on the page (you copy one
+line into your own terminal), giving a yes to names, and starting and stopping the two loops. Never ask the chat to do them.
+
+You will have three terminals open: the one you start the chat from (step 3) and the two loop terminals (step 5
+sets up the first, step 7 the second). On a Mac, also run `claude setup-token` once yourself and set its token in the two loop terminals (step 1's
+note and step 5 say how): without it the agents cannot use Claude Code's sign-in.
 
 **The assistant you chat with acts as you.** It is not one of the factory's agents, and the factory's guard (the check
 that watches each agent's tool calls) does not watch it. Approve by running the one line yourself; never ask the chat to
@@ -144,7 +151,7 @@ sign-in or of the approval folder, a pattern that could name one, the owner's co
 runs, or a path it builds up from pieces, gets past a guard that reads commands.
 
 Practice mode does not stop an agent that sets out to read a sign-in on this machine or to approve its own work;
-real mode's container is built to stop that, and it has not yet been shown on a real container tool. Use practice mode on a practice repository only.
+real mode's container is built to stop that; it is tested with scripted tools, not yet run on a real container tool. Use practice mode on a practice repository only.
 
 When you choose real work, set-up says that Kilburn has not yet run on a real project and asks you to type your own yes to "I understand this has not run for real". It asks once for a project and keeps the yes in its settings (`real_understood`); a no keeps the project in practice mode, and a settings file copied from another project that already holds the key skips the question.
 
@@ -213,16 +220,16 @@ a real account yet). Leave both for after this first hour.
   answer.
 - **The organisation and the repository.** On github.com, "+" then "New organization" makes a free organisation (GitHub
   offers "only the merge account may push to `main`" on organisation repositories only); then "+" then "New repository"
-  inside it, tick "Add a README file", and keep it private.
-- **The two agent accounts.** Each is a separate GitHub account and needs its own e-mail address. Invite each to the
+  inside it, tick "Add a README file", and keep it private. On a free organisation GitHub does not offer branch protection on a private repository. If the protect step of step 5 says that this private repository's GitHub plan does not offer branch protection, choose one: make the repository public (nothing real is in it), or move its organisation to a paid GitHub plan, then run the protect step again. Until then the factory merges nothing by itself, because it needs the protection for that: each change waits for you to merge it, and nothing on GitHub stops anyone merging or pushing to main without the factory's checks.
+- **The agent accounts.** The builder is a separate GitHub account and needs its own e-mail address (in the three-account case so does the reviewing account). Invite each to the
   organisation (Organization, People, Invite member) and give it Write access on the practice repository (Settings,
   Collaborators and teams). GitHub does not let an account approve its own pull request, and the kit refuses to treat an
   agent account as you.
-- **Their tokens.** Sign in as each agent account in turn and make a fine-grained personal access token (Settings,
+- **Their tokens.** Sign in as the builder account (and, in the three-account case, as the reviewing account in turn) and make a fine-grained personal access token (Settings,
   Developer settings, Personal access tokens, Fine-grained tokens): owner = the organisation, this one repository only,
   contents read and write, pull requests read and write, issues read and write, and an expiry of a week or less. An
   organisation may have to allow fine-grained tokens first (Organization settings, Personal access tokens); if the token
-  page does not offer your organisation, that is why. Keep the tokens where only you read them.
+  page does not offer your organisation, that is why. The reviewing key is narrower than this: with two accounts, step 3 gives its permissions, and you make it under your own login. Keep the tokens where only you read them.
 - **`gh auth status` must say you are logged in as yourself:** the runner uses your own login for what the kit reads and
   the page it writes, and your login is the account that lands work in this run. That is allowed in practice only: real mode refuses it
   (set-up and `doctor` say so), because the machine must never hold your sign-in. If it prints "Failed to log in to
@@ -257,7 +264,7 @@ when a card waits for it. Once, in your own terminal, run `claude setup-token`; 
 runs, `export CLAUDE_CODE_OAUTH_TOKEN=<the token>` (type it there, never into a chat). An agent is given that token and
 nothing else of your sign-in. Codex keeps its sign-in in `~/.codex/auth.json` unless it is set to keep it in the
 Keychain: if the check says so, make the line `cli_auth_credentials_store = "file"` the one in `~/.codex/config.toml`
-and run `codex login` again (not yet shown on a real run).
+and run `codex login` again (a real run has not yet shown this).
 
 ## 2. Get the kit and the practice repository
 
@@ -275,16 +282,19 @@ must say you are logged in as yourself.
 
 ## 3. Give each account its token
 
-In the terminal you will start the planning tool from (a new empty folder, not the practice project's), put each agent
-account's token in place of the three dots; the chat you start there has these tokens and no other terminal does:
+In the terminal you will start the planning tool from (a new empty folder, not the practice project's), put the two tokens in place of the three dots; at this point only this terminal has these tokens:
 
 ```bash
 export FACTORY_BUILDER_TOKEN=...
 export FACTORY_REVIEWER_TOKEN=...
 ```
 
-You should see nothing printed. The merge token is kept out of this terminal; step 5 sets it in the loop terminals
-(). Nothing writes a token to a file; never type one into the chat.
+You should see nothing printed. The merge token is kept out of this terminal; step 5 sets it in the two loop terminals.
+Nothing writes a token to a file; never type one into the chat. A token typed on an `export` line is kept in your
+shell's history; to keep it out, type `read -rs FACTORY_BUILDER_TOKEN && export FACTORY_BUILDER_TOKEN` instead and
+paste the token at the silent prompt (the same for each token).
+
+**With two accounts, which this run uses.** `FACTORY_BUILDER_TOKEN` is made under account one, the extra account, for this repository only: Contents read and write, Pull requests read and write, Issues read and write, Metadata read. `FACTORY_REVIEWER_TOKEN` is made under your own login (account two) as a new fine-grained token for this repository only, with Contents read, Pull requests read and write, Issues read and Metadata read, and nothing else: it is not `gh auth token`, which has your login's full power and which the reviewing key must not have. Kilburn tries the reviewing key before any agent starts and stops with "the reviewing key can do more than review" if it is wider. The landing key is `FACTORY_MERGE_TOKEN`, set only in the two loop terminals of step 5 and never in this terminal; it must be a different token from the reviewing key (the kit refuses one token for both: "the landing key is also the reviewer key: make a key of its own for landing"). For this practice run `export FACTORY_MERGE_TOKEN=$(gh auth token)` is fine: it is your own login's token. The narrow alternative is a fine-grained token under your own login for this repository only, with Contents read and write, Pull requests read and write, Issues read and write, Commit statuses read and write, Administration read, Checks read, Actions read and Metadata read. Which permission each call needs is GitHub's word, and a real run has not yet shown it ([REAL-RUN.md](REAL-RUN.md)).
 
 **Notes: the tokens.** The first is the builder account's token and the second the reviewer account's. Set them in the
 terminal you start the planning tool from (set-up opens its pull request as the builder) and in each terminal of
@@ -297,8 +307,10 @@ Start the planning tool (`codex`) in a new empty folder (the one of step 3), and
 project's path spelled out (what `echo $KIT` prints, and where you cloned `practice`):
 
 ```text
-Read /path/to/kilburn/skills/flow/setup.md and follow it to set up the factory for the project at /path/to/practice.
+Read /path/to/kilburn/skills/flow/setup.md and follow it to set up the factory for the project at /path/to/practice. The kit is release RELEASE.
 ```
+
+Put the release you cloned in place of RELEASE: `git -C $KIT describe --tags --exact-match` prints it. The chat checks that release against the tag of the kit's folder; a copy built from a branch has no tag, and then you give the commit instead (`git -C $KIT rev-parse HEAD` prints it) and the chat checks that.
 
 You should see it ask you the questions above, one at a time, then show a numbered list of what it found and will do
 and wait for your yes. Answer **practice**. If it refuses, it leaves no file behind: tell it what it printed and it
@@ -307,9 +319,7 @@ asks again.
 **Notes: what set-up asks and does.** The factory's skills are not installed yet (step 5 does that), which is why the
 chat is pointed at the set-up skill by its path. It reads the repository itself (`your-org/practice`, with only a
 README, is a new project). For this run: the two agents' logins (the builder and the reviewing account; the account that
-lands work is your own GitHub login); the name you approve under: `owner`, or any name that is not one of the
-agent accounts (set-up refuses an agent account's name, even your own login if you gave it to an agent, and says
-why); **practice**; one sentence about the practice project (it goes in its README). Everything else (the test
+lands work is your own GitHub login); the name you approve under: press Enter to take your own login (set-up refuses an agent account's name, and says why; with two accounts your own login is the reviewing account and the account that lands work, which is allowed); **practice**; one sentence about the practice project (it goes in its README). Everything else (the test
 command, the format command, services, time limits, where the checks run, model names, how many cards at once,
 the starter language) it takes from the repository or leaves at its default. Its list names the files it would
 write and the files of the project's own it would change and why. What only whoever administers GitHub can do is
@@ -321,7 +331,7 @@ one sentence each. It keeps your approval records in a folder beside the project
 
 If the project already has its own file at `docs/program/PRD.md`, set-up stops there first and shows the two marker
 lines it would add to it, one after the other. It asks you, at your own terminal, under which heading they go (press
-Enter for the end of the file) and then for one typed `yes`; the chat cannot type it. It writes only those two lines
+Enter for the end of the file) and then for one typed `yes`; the chat is told never to type it. It writes only those two lines
 (a last line with no line end gets one, and it says so), keeps the file's line ends, and takes them back if a later
 stage of set-up refuses. It refuses, and writes nothing, when the file is a link or has a second name, when only one of
 the two markers is in it already, or when the heading you name is not there, is there twice, or is inside a fenced
@@ -344,8 +354,11 @@ export KIT=/path/to/kilburn
 export FACTORY_BUILDER_TOKEN=...
 export FACTORY_REVIEWER_TOKEN=...
 export FACTORY_MERGE_TOKEN=$(gh auth token)
+export CLAUDE_CODE_OAUTH_TOKEN=...
 python3 $KIT/scripts/factory.py doctor
 ```
+
+On a Mac, `CLAUDE_CODE_OAUTH_TOKEN` is the token `claude setup-token` printed (step 1's note); elsewhere leave that line out.
 
 You should see three plain sentences and no line that starts with PROBLEM, except the expected ones in
 the notes under this step. A line that says a token is not set means that terminal lacks the exports of step 3.
@@ -353,7 +366,7 @@ the notes under this step. A line that says a token is not set means that termin
 **Notes: merging, the skills and `doctor`.** The chat never merges the settings pull request. It sets the branch
 protection (`protect` shows what it would do first; `protect --apply` does it, the owners file by a pull request) and installs the skills (`install --tool claude-code`, `install --tool codex`): set-up
 first, then install, so a project's own instruction file is left alone. **Where install puts things:** folders named
-`factory-flow-...` (eighteen for each tool). For Codex they go to `~/.codex/skills`, which every project on this
+`factory-flow-...` (one for each skill of the kit, for each tool). For Codex they go to `~/.codex/skills`, which every project on this
 computer reads. For Claude Code they go to `.claude/skills` in the project (to `~/.claude/skills`, also shared, for a
 project that already has its own instruction file). A short map goes into `CLAUDE.md` and `AGENTS.md` of a new
 project. None of this is committed or part of a pull request: the kit's skill folders
@@ -381,7 +394,7 @@ know which of them are private; it only shows what looks like a name, so that yo
 the project's files on `main` is not asked again, and nor is one of the kit's own words standing alone (such as
 "Plan"), so a first small plan may ask nothing; a plan with one new name will. If it asks, nothing is posted until you
 type, at your own terminal, the line the chat gives you: `factory names --yes DIGEST`, where DIGEST is a short code the chat gives you. The kit shows the
-names once more and waits for you to type `yes`. A yes to names is yours to give: a chat has no terminal, and an
+names once more and waits for you to type `yes`. A yes to names is yours to give: the chat is told never to give it, and an
 agent's run is refused. A name on your own private list is refused whatever you type; add the words you want kept out
 with `factory precheck --private-names "Name, Other Name"`.
 
@@ -404,13 +417,12 @@ python3 $KIT/scripts/factory.py machine --loop
 
 You should see each write what it did. To see where every card stands, run `python3 $KIT/scripts/factory.py status`
 in any terminal with those exports: one line per open card (its stage, pull request, checks, reviews and what it
-waits for), then the agent slots in use. If `machine --loop` stopped after `machine_idle_minutes` (15) quiet minutes,
-start it again with the same command; keep the computer awake (see the notes below).
+waits for), then the agent slots in use. `machine --loop` ends with "machine: idle for N minutes, exiting" (N is `machine_idle_minutes`) only when nothing has happened for that long and no card is still being built, checked or reviewed. A card that waits only for you (your approval, an answer) does not keep it running, so start it again with the same command after you act; a long build or review does not stop it. keep the computer awake (see the notes below).
 
 **Notes: the loops.** `run` starts the agents on cards and `machine --loop` tests and lands what you approved and
 refreshes the page; the page is written by the machine loop, so start it before you look for the plan item. A Mac
 that goes to sleep stops both loops: keep it awake while they run (System Settings, then the lock screen or battery
-page, or run `caffeinate -d` in a third window and leave it open). `python3 $KIT/scripts/factory.py status` prints
+page, or run `caffeinate -d` in another window and leave it open). `python3 $KIT/scripts/factory.py status` prints
 an `agents:` line that says how many cards the runner will work at once and what limits it; if it says none, stop
 there and send that line back. The machine runs code from pull requests as you; for anything but a practice
 repository, give it a container (set `FACTORY_GRADE_WRAPPER` to a container command prefix, see
@@ -418,7 +430,7 @@ repository, give it a container (set `FACTORY_GRADE_WRAPPER` to a container comm
 
 ## 8. Approve on the page and watch one card land
 
-Open the pinned page issue on the repository's Issues tab and refresh it as the loops run. On a practice project the
+Open the pinned issue called "Factory status page" on the repository's Issues tab (if it is not pinned, search the Issues for that title) and refresh it as the loops run. On a practice project the
 page prints, beside each item that waits for you, one command (`approve-local`: it records your approval on this
 computer); type it yourself, as it is, into the terminal where you set `KIT`, in the folder `practice`:
 
@@ -438,6 +450,19 @@ checked), and then wait for you. Its first lines say what is stopped and why, th
 cards, each with a word for where it stands. Do not ask the chat to run the approval line (see "The assistant you
 chat with acts as you"). Run it from the project folder; the item and the version are the two words the page
 prints after `--item` and `--version`.
+
+### A second tiny wave, then the report
+
+Once the first card has landed, ask the planning chat for a second tiny wave on the same practice repository: one more
+trivial task, planned, approved and landed the same way. The run is two waves, not one, so that the report can be told
+the waves apart; the second wave adds time to the hour, and we have not measured how much. Then run
+`python3 $KIT/scripts/factory.py report --wave 1` and the same with `--wave 2`, and keep both outputs. The second
+wave's file also needs `limits` and a `measure`, or the plan check refuses it: `limits` holds the whole numbers
+`new_files` and `new_packages` (whole numbers, none allowed), and `measure` holds a `name`, the `command` that prints a number
+(for example the count of the repository's tests) and a `target`. Ask the chat to write them, so that the report shows
+a number before and after. Write down the minutes you spent yourself on each wave and each step
+where you had to recover something: the kit counts the agents' minutes, not yours. [The real-run list](REAL-RUN.md) says,
+in its last items, what each report should show and what you would see if it is wrong.
 
 ## 9. How to stop everything
 
@@ -459,7 +484,7 @@ is the one `gh` holds; leave it.
 - A **parked** card needs a person; the page says why in one sentence. Tell the chat, or send the sentence back.
 - A **refusal** from `run`, `machine` or the chat is the kit declining on purpose and saying why, not a crash. Ask
   the chat to run `doctor`, then send both outputs back.
-- A loop that stopped after `machine_idle_minutes` (15) quiet minutes is not a fault: start it again.
+- `machine --loop` ending with "machine: idle for N minutes, exiting" is not a fault: nothing had happened for that long and no card was in the build, the checks or a review. Start it again after you have acted.
 - Stuck for more than a few minutes on a step? Stop there and send back what you have: that is what this run is for.
 
 ### What to send back
@@ -475,6 +500,7 @@ edit view and copy the raw text):
 4. For each item of [the real-run list](REAL-RUN.md) that you could check, one line: what
    you saw, and whether it matched what the list says you would see if it were wrong.
 5. How long each step took, as a rough figure, and where you waited.
+6. The two reports, `report --wave 1` and `report --wave 2`, and the minutes you wrote down for each wave.
 
 **No secrets.** Never send a token, the contents of a sign-in file, or any file from your home folder. The three outputs
 above never hold one: `doctor` names a variable (`FACTORY_BUILDER_TOKEN is not set`), never its value; the page is
@@ -525,6 +551,5 @@ The machine loop opens the card once the plan lands; `python3 $KIT/scripts/facto
 
 Three words in the questions need a gloss: "starter language" is the language of the small starter project; "test
 command" is the command that runs your tests (`-` means none); and in "where the checks run", `practice` there is a place,
-not the practice mode above, so take the default. Leave outside services, extra risky paths, the format command and the
-summary command empty. Set-up first, then install: install leaves a project's own instruction file alone unless the
+not the practice mode above, so take the default. Set-up answers the other settings (outside services, risky paths, the format command, the test command and the like) from what it finds in the project, says them in its summary, and asks about one only when it finds nothing usable or when you name its line in the numbered list. Set-up first, then install: install leaves a project's own instruction file alone unless the
 project said otherwise. `plan check` refuses a plan that is unfinished or has an open question and says which line.

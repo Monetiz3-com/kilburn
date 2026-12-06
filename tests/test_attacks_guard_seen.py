@@ -39,7 +39,9 @@ class TheGuardLine(unittest.TestCase):
     def test_a_tool_with_no_proven_hook_is_not_counted_whatever_was_seen(self):
         self.event(self.tmp, 'block')
         bare = [x for x in self.lines(Path(self.tmp)) if 'runs on codex' in x]
-        self.assertIn('not yet shown on a real run', bare[0])  # wired, shown with a stand-in: not counted as guarded
+        self.assertIn(
+            'not yet run against the real tool', bare[0]
+        )  # wired, tested with a stand-in: not counted as guarded
         self.assertNotIn('has stopped', bare[0])
 
     def test_a_recorded_block_makes_it_seen_working(self):

@@ -142,7 +142,7 @@ def _make_targets(root):
     (an assignment, `export`, `include`, `define`, a special target, `$(shell`), or a `::` rule."""
     names = [n for n in os.listdir(root) if n in ('GNUmakefile', 'makefile', 'Makefile')]
     out = [n for n in names if not (root / n).resolve().is_relative_to(root.resolve())]  # a link out: not read, counted
-    text = ''.join((root / n).read_text(errors='replace') for n in names if n not in out)
+    text = ''.join((root / n).read_text(errors='replace', encoding='utf-8') for n in names if n not in out)
     plain = len(names) < 2 and all(re.match(PLAIN, x) for x in text.splitlines() if x.strip())
     found = {}
     for k in SCRIPTS:
@@ -160,7 +160,7 @@ def _scripts(root):
     if not (root / 'package.json').is_file():
         return {}, False
     try:
-        data = json.loads((root / 'package.json').read_text())
+        data = json.loads((root / 'package.json').read_text(encoding='utf-8'))
     except (OSError, ValueError, RecursionError, MemoryError):  # a file nested without end is one that does not parse
         return {}, True
     got = data.get('scripts') if isinstance(data, dict) else 0
@@ -174,7 +174,11 @@ def _named(root):
     makes, wrap = _make_targets(root), _wrappers(root)
     shell = any(  # a settings file that is a link out of the project is not read: it counts as a setting
         not (root / n).resolve().is_relative_to(root.resolve())
-        or re.search('script[-_]?shell|node[-_]options|onload[-_]script', (root / n).read_text(errors='replace'), re.I)
+        or re.search(
+            'script[-_]?shell|node[-_]options|onload[-_]script',
+            (root / n).read_text(errors='replace', encoding='utf-8'),
+            re.I,
+        )
         for n in SHELLS
         if (root / n).is_file()
     )
@@ -183,7 +187,7 @@ def _named(root):
         'make ' + k for k in makes
     ]
     for path in sorted((root / '.github' / 'workflows').glob('*.y*ml')):
-        own += [c for c in _run_lines(path.read_text(errors='replace')) if CHECK.search(c)]
+        own += [c for c in _run_lines(path.read_text(errors='replace', encoding='utf-8')) if CHECK.search(c)]
     for c in own + ['package.json'] * bad:
         yield c, _ok(c, {} if shell else scripts, makes, wrap, (), root)
 

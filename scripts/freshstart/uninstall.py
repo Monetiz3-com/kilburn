@@ -18,10 +18,11 @@ from collections import namedtuple
 from pathlib import Path
 
 from chatstart import filesafe
+from hostos import textio
 from onboarding import install, publish, setup, wizard
 from setupguard import guard
 
-from sfk import approvals, halts, plan
+from sfk import approvals, flow, halts, plan
 from sfk.common import FactoryError, config_path, run
 
 from . import grade, older, outside
@@ -72,8 +73,9 @@ MACHINE = (  # what the runner writes by itself in `.factory`: removed whole unl
 )  # fmt: skip
 RUN_FILE = re.compile(r'(?:meta\.json|run\.json|agent\.log|hidden[\w.-]*\.txt|verb-names\.txt)')  # a run's own files
 UNREAD_ON_GITHUB = (  # what set-up makes on GitHub, said even when GitHub was not asked
-    'GitHub was not looked at: set-up makes there the page issue, the labels, the factory/ branches and refs, the '
-    "protection of the main branch and the owners' file proposal (CODEOWNERS), and the cards a run opens"
+    'GitHub was not looked at: set-up makes there the page issue, the labels, the task, plan and lessons branches and '
+    "the settings branch, the protection of the main branch and the owners' file proposal (CODEOWNERS), and the cards "
+    'a run opens'
 )
 PROGRESS_EVERY = 3  # seconds between the lines that say a long look is still going
 PUSHED = re.compile(r'pushed-[0-9a-f]{6,}')  # the note a push leaves in `.factory/state`: the repository's address
@@ -114,7 +116,11 @@ def runners(rel, f):
     if top == 'signin':  # `signin/NAME/FILE`: a copy of a tool's sign-in and its stand-in, by the names the kit writes
         return len(parts) == 3 and name in signin_names()
     if top == 'slots':
-        return len(parts) == 2 and f.stat().st_size <= 64 and f.read_text(errors='replace').strip().isdigit()
+        return (
+            len(parts) == 2
+            and f.stat().st_size <= 64
+            and f.read_text(errors='replace', encoding='utf-8').strip().isdigit()
+        )
     if top in ('relay', 'boxes'):
         return f.suffix in ('.json', '.jsonl')
     return parts[:2] == ['state', 'map'] and f.suffix in ('.md', '.json')
@@ -186,7 +192,9 @@ def build(root, cfg, home, gh, why, watch):
 
     def made(rel, text=None):
         n, p = next(slots), root / rel
-        if p.is_file() and (older.written_here(root, json.loads(p.read_text())) if text is None else exact(rel, text)):
+        if p.is_file() and (
+            older.written_here(root, json.loads(p.read_text(encoding='utf-8'))) if text is None else exact(rel, text)
+        ):
             add(n, 'project', rel, 'rm ' + q(str(p)), True, p, root)
         elif p.is_file() and (text is None or rel in wrote or rel == setup.CARD_TEMPLATE):  # the kit wrote it first
             kept(n, 'project', '%s is not exactly what the kit wrote (yours now): it stays' % shown(rel))
@@ -202,16 +210,16 @@ def build(root, cfg, home, gh, why, watch):
     made(str(config_path(root).relative_to(root)))
     made(setup.CARD_TEMPLATE, setup.card_template(cfg.get('label') or ''))
     for src, dst in wizard.PLAN_TEMPLATES:
-        made(dst, (setup.KIT / 'templates' / 'plan' / src).read_text())
+        made(dst, (setup.KIT / 'templates' / 'plan' / src).read_text(encoding='utf-8'))
     for folder in sorted((setup.KIT / 'templates' / 'starter').glob('*')):
         for f in sorted(p for p in folder.rglob('*') if p.is_file()):
-            made(str(f.relative_to(folder)), f.read_text())
+            made(str(f.relative_to(folder)), f.read_text(encoding='utf-8'))
     made('.factory/lessons.md', wizard.LESSONS_TEMPLATE)
     made('.factory/packs/project/pack.json', grade.PACK_META)  # the rules the owner said yes to, and their folder
     rules = [  # a file that begins as the kit's rules do: the kit's own only when its bytes are what it wrote
         f
         for f in sorted((root / '.factory' / 'packs' / 'project' / 'conventions').glob('*.md'))
-        if f.read_text().startswith(grade.RULES_HEAD)
+        if f.read_text(encoding='utf-8').startswith(grade.RULES_HEAD)
     ]
     mine = [f for f in rules if exact(str(f.relative_to(root)))]
     n = next(slots)
@@ -226,7 +234,7 @@ def build(root, cfg, home, gh, why, watch):
     from chatstart import handoff  # at the call: chatstart reads this package
 
     note, n = handoff.where(root), next(slots)  # the note for tomorrow: the kit's own, only as the kit wrote it
-    if note.is_file() and note.read_text().startswith(handoff.MARK):
+    if note.is_file() and note.read_text(encoding='utf-8').startswith(handoff.MARK):
         rel = note.relative_to(
             Path(root).resolve()
         )  # the note's path is the resolved one: the project may be behind a link
@@ -235,7 +243,7 @@ def build(root, cfg, home, gh, why, watch):
         else:
             kept(n, 'project', 'the note for tomorrow, %s: it is not exactly what the kit wrote' % rel)
     n = next(slots)
-    lines = (root / '.gitignore').read_text().splitlines() if (root / '.gitignore').is_file() else []
+    lines = (root / '.gitignore').read_text(encoding='utf-8').splitlines() if (root / '.gitignore').is_file() else []
     if '.gitignore' in wrote and (mine := [x for x in plan.IGNORE if x in lines]):  # which of them were yours: unknown
         add(n, 'project', '.gitignore', '', False, look='.gitignore, the lines ' + ', '.join(mine))
     n, r = next(slots), run(['git', 'rev-parse', '--git-path', 'info/exclude'], cwd=str(root))
@@ -244,14 +252,16 @@ def build(root, cfg, home, gh, why, watch):
     if (
         hidden
         and hidden.is_file()
-        and (mine := list(dict.fromkeys(x for x in hidden.read_text().splitlines() if x in added)))
+        and (mine := list(dict.fromkeys(x for x in hidden.read_text(encoding='utf-8').splitlines() if x in added)))
     ):  # noqa: E501
         what, undo = '.git/info/exclude, the lines ' + ', '.join(mine), 'remove those lines from %s' % q(str(hidden))
         add(n, 'project', what, undo, True, hidden, hidden.parent, lines=mine)
     n = next(slots)  # the lines the kit added to files that are the project's own, and the files it helped make
     prd = root / plan.PRD
     marks = (plan.REQ_BEGIN, plan.REQ_END)
-    have = prd.read_text(errors='replace').splitlines() if prd.is_file() and not prd.is_symlink() else []
+    have = (
+        prd.read_text(errors='replace', encoding='utf-8').splitlines() if prd.is_file() and not prd.is_symlink() else []
+    )
     if all(have.count(x) == 1 for x in marks) and not any(i.what == plan.PRD for i in out):
         what = '%s, the two marker lines %s and %s' % (plan.PRD, *marks)
         if record.get('master_markers'):  # the requirement lines between them stay: they are the plan
@@ -265,7 +275,11 @@ def build(root, cfg, home, gh, why, watch):
         kept(n, 'project', 'the requirement lines between them are your plan now: they stay')
     n = next(slots)
     readme = root / 'README.md'
-    mine = readme.read_text(errors='replace').splitlines() if readme.is_file() and not readme.is_symlink() else []
+    mine = (
+        readme.read_text(errors='replace', encoding='utf-8').splitlines()
+        if readme.is_file() and not readme.is_symlink()
+        else []
+    )
     if outside.OWNER_BEGIN in mine and outside.OWNER_END in mine:
         kept(
             n,
@@ -372,7 +386,7 @@ def build(root, cfg, home, gh, why, watch):
         add(n, 'project', what, 'run set-up again: it offers to take back exactly these files', True)
     n, second = next(slots), []
     for hooks in sorted((root / '.factory').rglob('hooks.json')):  # the second tool's hook, in a run's own tool folder
-        if 'codexhook.py' in hooks.read_text():
+        if 'codexhook.py' in hooks.read_text(encoding='utf-8'):
             second += [f for f in (hooks, hooks.with_name('config.toml')) if f.is_file()]
     group(n, 'project', "the second tool's hook files", second, root)
     table = dict(install.INSTALL_TARGETS, **(cfg.get('install_targets') or {}))
@@ -383,7 +397,7 @@ def build(root, cfg, home, gh, why, watch):
         written = install.shapes(root, cfg, folder=folder)  # what install writes at each path, through the formatter
         where = 'home' if raw.startswith('~') else 'project'
         for p in sorted(folder.glob('*/SKILL.md')):
-            text = p.read_text()
+            text = p.read_text(encoding='utf-8')
             if not (m := install.STAMP.search(text)):  # no stamp: a skill of yours, never listed
                 continue
             if m.group(2) and m.group(2) != install.project_name(root, cfg):  # a shared folder: another project's set
@@ -466,12 +480,16 @@ def build(root, cfg, home, gh, why, watch):
             add(n, 'project', '.factory/', 'rmdir ' + q(str(base)), True, base, root)
     n = next(slots)
     names = run(
-        ['git', 'for-each-ref', '--format=%(refname:short)', 'refs/heads/factory/'], cwd=str(root)
+        ['git', 'for-each-ref', '--format=%(refname:short)', *('refs/heads/' + x for x in BRANCH_AREAS)], cwd=str(root)
     ).stdout.split()
-    if names:  # the branches a card leaves here: said, with the command to delete them, never run
-        many = "git branch --list 'factory/*' | xargs git branch -d"
-        gone = 'git branch -d ' + ' '.join(q(x) for x in names) if len(names) <= 5 else many
-        add(n, 'project', 'the local task branches (%d)' % len(names), gone, False)
+    mine, other = kit_branches(gh, names, kit_logins(cfg, gh))
+    if mine:  # the branches a card leaves here: said, with the command to delete them, never run
+        many = "git branch --list 'task/*' 'plan/*' 'lessons/*' | xargs git branch -d"
+        gone = 'git branch -d ' + ' '.join(q(x) for x in mine) if len(mine) <= 5 else many
+        what = 'the local task branches (%d)%s' % (len(mine), '; GitHub was not asked' * (gh is None))
+        add(n, 'project', what, gone, False)
+    if other:
+        kept(n, 'project', "%d local branch(es) are named like the kit's but are not shown to be: not listed" % other)
     for n, (where, texts) in sorted(kept_by.items()):  # what is kept: with the item of its number, or alone
         same = [i for i, x in enumerate(out) if x.slot == n]
         if same:
@@ -480,6 +498,32 @@ def build(root, cfg, home, gh, why, watch):
             add(n, where, 'kept: ' + '; '.join(texts), '', False, look='kept')
     tick('GitHub')
     return out + github(root, cfg, gh, record, repo, main, slots, why, watch)
+
+
+BRANCH_AREAS = ('task/', 'plan/', 'lessons/', 'factory/setup')  # where the kit's branches are (`flow.FACTORY_BRANCH`)
+MOST_ASKED = 100  # branches of one listing whose pull requests are asked: the rest are named, not listed to delete
+
+
+def kit_logins(cfg, gh):
+    """The accounts that are the kit's: the signed-in one and those the settings name (the queue reads cards so)."""
+    mine = [gh.login() if gh else '', *(str(x) for x in (cfg.get('accounts') or {}).values())]
+    return {x.lower() for x in mine if x}
+
+
+def kit_branches(gh, names, logins):
+    """(the branches named as the kit's that a pull request of the kit's accounts came from, how many are named so but
+    not shown to be the kit's): a branch of the owner's may be named like the kit's, and is never listed to delete."""
+    named, mine = [x for x in names if flow.is_factory_branch(x)], []
+    if gh is None:  # GitHub could not be asked: the kit's naming is all there is to go on
+        return named, 0
+    for x in named[:MOST_ASKED]:
+        try:
+            prs = gh.prs_for_branch(x)
+        except FactoryError:
+            continue
+        if any(((p.get('user') or {}).get('login') or '').lower() in logins for p in prs or [] if isinstance(p, dict)):
+            mine.append(x)
+    return mine, len(named) - len(mine)
 
 
 def github(root, cfg, gh, record, repo, main, slots, why='', watch=lambda _: None):
@@ -497,7 +541,10 @@ def github(root, cfg, gh, record, repo, main, slots, why='', watch=lambda _: Non
     if pages:
         page = [i for i in gh.issues_all('factory-page') if i['number'] == pages]
         sure = bool(page and '<!-- factory-page -->' in (page[0].get('body') or ''))
-        add(n, 'the page issue #%s' % pages, 'gh issue close %s -R %s' % (pages, repo), sure)
+        close = 'gh issue close %s -R %s' % (pages, repo)
+        add(
+            n, 'the page issue #%s' % pages, close if sure else '', sure, look=('gh issue view %s' % pages) * (not sure)
+        )
     watch('GitHub: the labels')
     labels, n = asked(gh, 'labels?per_page=100', True), next(slots)  # set-up records the page issue's number only
     ours = {x[0] for x in publish.LABELS} | set(cfg.get('risk_labels') or [])
@@ -506,6 +553,12 @@ def github(root, cfg, gh, record, repo, main, slots, why='', watch=lambda _: Non
     mine and add(n, what, '', look='gh label list -R ' + repo)
     watch('GitHub: the open cards')
     cards, n = [c for c in gh.issues(cfg.get('label') or 'factory') if c['number'] != pages], next(slots)
+    ours = kit_logins(cfg, gh)  # anyone can label an issue: only the kit's accounts' are the kit's (as `queue.opened`)
+    strangers = [c for c in cards if ((c.get('user') or {}).get('login') or '').lower() not in ours]
+    cards = [c for c in cards if c not in strangers]
+    if strangers:
+        what = "%d open issue(s) carry the card label, not opened by the kit's accounts" % len(strangers)
+        add(next(slots), what, '', look='gh issue list -R %s --label %s' % (repo, cfg.get('label') or 'factory'))
     if cards:
         nums = [c['number'] for c in cards]
         label = cfg.get('label') or 'factory'
@@ -514,14 +567,19 @@ def github(root, cfg, gh, record, repo, main, slots, why='', watch=lambda _: Non
         close = ' ; '.join('gh issue close %d -R %s' % (x, repo) for x in nums) if len(nums) <= 5 else many
         add(n, 'the open cards (%d)' % len(nums), close)
     watch('GitHub: the task branches')
-    refs, n = asked(gh, 'git/matching-refs/heads/factory/', True), next(slots)
-    names = [x['ref'][len('refs/heads/') :] for x in refs or [] if isinstance(x, dict) and x.get('ref')]
-    names = [x for x in names if x != publish.BRANCH]
+    n, names = next(slots), []
+    for area in BRANCH_AREAS:
+        refs = asked(gh, 'git/matching-refs/heads/' + area, True)
+        names += [x['ref'][len('refs/heads/') :] for x in refs or [] if isinstance(x, dict) and x.get('ref')]
+    names, other = kit_branches(gh, [x for x in names if x != publish.BRANCH], ours)
     if names:
-        many = "git ls-remote --heads origin 'factory/*' | cut -f2 | sed 's|refs/heads/||'"
+        many = "git ls-remote --heads origin 'task/*' 'plan/*' 'lessons/*' | cut -f2 | sed 's|refs/heads/||'"
         many += ' | xargs git push origin --delete'
         gone = 'git push origin --delete ' + ' '.join(q(x) for x in names) if len(names) <= 5 else many
         add(n, 'the task branches (%d)' % len(names), gone)
+    if other:
+        what = "%d branch(es) on GitHub are named like the kit's, with no pull request of its accounts" % other
+        add(next(slots), what, '', look='git ls-remote --heads origin')
     watch('GitHub: the protection of the main branch')
     n, have, prot = next(slots), gh.protection(main), record.get('protection')
     if have is not None and isinstance(prot, dict) and prot.get('branch') == main:
@@ -574,8 +632,10 @@ def say(item):
     if item.look.startswith('unread'):
         return '%s: %s (%s)' % (item.where, item.what, item.look[len('unread: ') :])
     if item.undo:
-        if item.path:  # the kit does it: a long command is one that takes all of its paths
+        if isinstance(item.path, (list, tuple)):  # a group the kit undoes: a long command is one taking all its paths
             undo = item.undo if len(item.undo) <= 240 else 'it takes them all (%d paths)' % len(item.path)
+        elif item.path:  # one path the kit undoes: its whole command, however long the folder's name
+            undo = item.undo
         else:  # said for the owner to run: the whole command, cut only past a screen
             undo = item.undo if len(item.undo) <= 1500 else item.undo[:1497] + '...'
         done = ('Undo: %s' if item.path else 'Undo by hand, the kit does not do this one: %s') % undo
@@ -653,8 +713,8 @@ def remove(item, watch):
                 gone = (p.parent.parent / MADE, set(item.lines))  # what the kit added is no longer there to be taken
                 if p.name == 'exclude':
                     record = made_record_at(gone[0])
-                    gone[0].write_text(
-                        json.dumps(dict(record, exclude=sorted(set(record.get('exclude') or []) - gone[1])))
+                    textio.write_text(
+                        gone[0], json.dumps(dict(record, exclude=sorted(set(record.get('exclude') or []) - gone[1])))
                     )
                 else:
                     note_made(item.base, 'master_markers', False)

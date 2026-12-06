@@ -10,6 +10,8 @@ import os
 import re
 from pathlib import Path
 
+from hostos import textio
+
 from sfk import __version__, leftovers
 from sfk.common import fmt, now
 
@@ -36,7 +38,7 @@ def _write(path, rec):
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix('.tmp')
-        tmp.write_text(json.dumps(rec, sort_keys=True))
+        textio.write_text(tmp, json.dumps(rec, sort_keys=True))
         os.replace(tmp, path)
     except OSError:
         pass
@@ -85,7 +87,7 @@ def read(root, card):
     out = []
     for p in sorted((Path(root) / '.factory' / 'runs' / str(card)).glob('*/run.json')):
         try:
-            out.append(json.loads(p.read_text()))
+            out.append(json.loads(p.read_text(encoding='utf-8')))
         except (OSError, ValueError):
             continue
     return sorted(out, key=lambda r: r.get('started', ''))

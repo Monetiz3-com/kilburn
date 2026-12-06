@@ -30,6 +30,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from hostos import account, textio
 from management.pagewords import HONEST_LIMIT, PRACTICE_LINE
 
 from .common import RECORD_VALUES, FactoryError, fmt, now, owner_barred, refuse_inside_agent, run, shell_argv
@@ -53,6 +54,7 @@ ITEM_KINDS = (
     'halt',
     'batch',
     'hold',
+    'goal',
     'finding',
     'merged',
     'main',
@@ -149,7 +151,7 @@ def signature_problem(rec, cfg):
         return 'the signature is not base64'
     with tempfile.TemporaryDirectory() as tmp:
         (Path(tmp) / 'sig').write_bytes(raw)
-        (Path(tmp) / 'msg').write_text(signed_text(rec))
+        textio.write_text((Path(tmp) / 'msg'), signed_text(rec))
         r = run(
             [
                 'openssl',
@@ -227,7 +229,7 @@ class Store:
             os.chmod(tmp, 0o444)
             os.link(tmp, str(final))  # fails if the name exists: a record is never replaced
         except FileExistsError:
-            if final.read_text() != text:
+            if final.read_text(encoding='utf-8') != text:
                 raise FactoryError('approval record %s exists with different content; not replaced' % name) from None
         except OSError as e:
             raise FactoryError(NO_LINKS + ' (%s)' % e) from None
@@ -336,7 +338,7 @@ def make_key(store_dir):
     f.parent.mkdir(parents=True, exist_ok=True)
     if not f.exists():
         os.close(os.open(str(f), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))
-        f.write_text(secrets.token_hex(32))
+        textio.write_text(f, secrets.token_hex(32))
 
 
 def keyed(cfg, root):
@@ -421,7 +423,11 @@ def write_local(cfg, root, item, version, value, who=''):
     if why:
         raise FactoryError(why)
     page = Path(root) / '.factory' / 'page.json'  # the page's own list says which version each item waits on
-    rows = {w['item']: w for w in json.loads(page.read_text() or '{}').get('waiting', [])} if page.is_file() else {}
+    rows = (
+        {w['item']: w for w in json.loads(page.read_text(encoding='utf-8') or '{}').get('waiting', [])}
+        if page.is_file()
+        else {}
+    )
     full = rows.get(item, {}).get('version', '')
     if not (full and (version == full or len(version) >= 12 and full.startswith(version))):  # all of it, or 12 or more
         now_on = (
@@ -528,7 +534,7 @@ def read(store, applied, cfg, items):
         try:
             if path.stat().st_size > MAX_BYTES:
                 raise ValueError('record is larger than %d bytes' % MAX_BYTES)
-            rec = json.loads(path.read_text())
+            rec = json.loads(path.read_text(encoding='utf-8'))
         except (OSError, ValueError) as e:
             refused.append((path.name, 'not valid JSON (%s)' % e))
             continue
@@ -580,7 +586,7 @@ def records_of(store, cfg, name):
     cfg = store.cfg or cfg
     for path in store.files():
         try:
-            rec = json.loads(path.read_text())
+            rec = json.loads(path.read_text(encoding='utf-8'))
             if rec.get('item') == name and not refusal(
                 path, rec, cfg, {name: {'version': rec['version'], 'values': list(VALUES)}}
             ):
@@ -595,7 +601,7 @@ def versions_of(store, name):
     out = set()
     for path in store.files():
         try:
-            rec = json.loads(path.read_text())
+            rec = json.loads(path.read_text(encoding='utf-8'))
             if rec['item'] == name and isinstance(rec['version'], str):
                 out.add(rec['version'])
         except (OSError, ValueError, KeyError, TypeError):
@@ -620,7 +626,7 @@ def stale(folder, prefix):
     """Remove the kit's own leftovers of a killed run (`prefix*`, made by this account, over a day old) in `folder`."""
     for p in Path(folder).glob(prefix + '*'):
         try:
-            if p.stat().st_uid == os.getuid() and time.time() - p.stat().st_mtime > 86400:
+            if account.owns(p.stat()) and time.time() - p.stat().st_mtime > 86400:
                 shutil.rmtree(p, ignore_errors=True) if p.is_dir() else p.unlink()
         except OSError:
             pass
@@ -669,7 +675,7 @@ def sync(cfg, store):
     stale(store.dir, '.new-')
     memo, key = store.dir / KEY_MEMO, str(cfg.get('approval_public_key') or '')
     try:
-        known = json.loads(memo.read_text())
+        known = json.loads(memo.read_text(encoding='utf-8'))
         known = known['files'] if known.get('key') == key + str(os.stat(key).st_mtime_ns if key else '') else {}
     except (OSError, ValueError, AttributeError, KeyError):
         known = {}
@@ -712,7 +718,7 @@ def sync(cfg, store):
     finally:
         shutil.rmtree(fresh, ignore_errors=True)
     try:
-        memo.write_text(json.dumps({'key': key + str(os.stat(key).st_mtime_ns if key else ''), 'files': known}))
+        textio.write_text(memo, json.dumps({'key': key + str(os.stat(key).st_mtime_ns if key else ''), 'files': known}))
     except OSError:
         pass  # the memo is only a saving
     said = [

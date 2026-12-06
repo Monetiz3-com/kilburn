@@ -103,7 +103,7 @@ def few_and_small(root, keep_lines):
         return (
             f.is_file()
             and f.stat().st_size <= surfaces.BIG
-            and len(f.read_text(errors='replace').splitlines()) <= keep_lines
+            and len(f.read_text(errors='replace', encoding='utf-8').splitlines()) <= keep_lines
         )
 
     return bool(files) and not other and all(small(x) for x in files)

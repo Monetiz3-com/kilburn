@@ -112,6 +112,25 @@ def record_openings(gh, cfg, n, before):
             )
 
 
+def unrecorded_factory_prs(gh, cfg, n):
+    """The pull requests on card #n's spec, build and recut branches that a factory account opened and that no record of
+    the runner names: a listing, for the core to choose from."""
+    from sfk import flow as f
+
+    return [
+        pr
+        for branch in (f.spec_branch(n), f.branch(n), f.recut_branch(n))
+        for pr in gh.prs_for_branch(branch)
+        if ((pr.get('user') or {}).get('login') or '').lower() in accounts(cfg, gh.login())
+        and not recorded_opening(gh, pr, cfg)
+    ]
+
+
+def record_opening(gh, n, number):
+    """The runner's record, on card #n, that pull request #number is one it opened."""
+    gh.comment(n, 'Factory: opened pull request #%d for this card.\n\n%s%d -->' % (number, OPENED, number))
+
+
 def refuse_foreign_branch(gh, cfg, branch):
     """The factory pushes only to a `task/<id>` branch it created: never main, never a person's branch."""
     if not flow.is_factory_branch(branch):
@@ -920,7 +939,7 @@ def write(root, cfg, gh, facts=None):
     path = Path(root) / AS_IS
     text = json.dumps(stored(facts or as_is(root, cfg, gh)), indent=1, sort_keys=True) + '\n'
     text = formatted(root, cfg, AS_IS, text)
-    if path.exists() and path.read_text() == text:
+    if path.exists() and path.read_text(encoding='utf-8') == text:
         return False
     filesafe.put(root, path, text)
     return True
@@ -1053,7 +1072,7 @@ def run(root, cfg, gh, out=print, builder=None):
             'adopt: I could not tell which test tool the project uses, so its gate runs as the profile %s says'
             % cfg['gate_profile']
         )
-    mine = (Path(root) / AS_IS).read_text()
+    mine = (Path(root) / AS_IS).read_text(encoding='utf-8')
     on_main = tasks.show(root, 'refs/remotes/origin/' + cfg['main'], AS_IS)
     extra = [(AS_IS, mine)] if mine != on_main else []  # the facts reach main in the same pull request, not by hand
     if (changes or extra) and builder is not None:

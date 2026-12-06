@@ -43,7 +43,7 @@ def member_tools(folder):
     out = []
     for member in sorted(buildtools.module_dirs(folder))[:MEMBERS]:
         try:
-            pkg = json.loads((Path(folder) / member / 'package.json').read_text())
+            pkg = json.loads((Path(folder) / member / 'package.json').read_text(encoding='utf-8'))
         except (OSError, ValueError):
             continue
         for key in ('dependencies', 'devDependencies'):
@@ -56,7 +56,9 @@ def of(folder):
     """The program that runs the project's scripts: the one its package file names (`packageManager`), else the one
     whose lock file is there, else npm."""
     try:
-        named = str(json.loads((Path(folder) / 'package.json').read_text()).get('packageManager') or '').split('@')[0]
+        named = str(
+            json.loads((Path(folder) / 'package.json').read_text(encoding='utf-8')).get('packageManager') or ''
+        ).split('@')[0]
     except (OSError, ValueError, AttributeError, RecursionError, MemoryError):
         named = ''
     return (

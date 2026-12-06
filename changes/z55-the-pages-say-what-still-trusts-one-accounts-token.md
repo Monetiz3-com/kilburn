@@ -1,0 +1,1 @@
+The security model and the known issues say what still trusts one account's token: the line that names a review's family, and the required factory checks, which GitHub accepts from any account with write access while only the merge job and the status page look at who posted them; the full fix is the GitHub App in 0.10.0.

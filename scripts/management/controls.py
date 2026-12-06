@@ -27,7 +27,7 @@ def _read(cfg, root):
     out = []
     for path in store.files() if store else []:
         try:
-            rec = json.loads(path.read_text())
+            rec = json.loads(path.read_text(encoding='utf-8'))
             item = rec['item']
             if not item.startswith('control/'):
                 continue

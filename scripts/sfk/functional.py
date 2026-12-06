@@ -19,7 +19,7 @@ def acknowledged(path):
     """The hashes of the parts of the document at `path` that `<name>.not-requirements.json` beside it says are not
     requirements: {"parts": [{"hash": ..., "why": the reason in words}]}; a part with no reason is not said."""
     try:
-        said = json.loads(path.with_suffix('.' + NOT_REQUIREMENTS).read_text())['parts']
+        said = json.loads(path.with_suffix('.' + NOT_REQUIREMENTS).read_text(encoding='utf-8'))['parts']
         return {x['hash'] for x in said if x.get('why')}
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return set()
@@ -32,7 +32,7 @@ def problems(root):
     out = []
     for p in sorted((Path(root) / DIR).glob('*.md')):
         try:
-            made = json.loads(p.with_suffix('.ids.json').read_text()).get('document')
+            made = json.loads(p.with_suffix('.ids.json').read_text(encoding='utf-8')).get('document')
         except (OSError, ValueError, AttributeError):
             made = None
         if made != document_hash(p):
@@ -41,7 +41,7 @@ def problems(root):
                 '%s:1: the document changed since its requirement ids were made: run `factory plan ids %s`' % (rel, rel)
             )
         said = acknowledged(p)  # computed from the document and its own file, never from what the sidecar says
-        for first, last, why, h in requirement_ids.left_out(p.read_text()):
+        for first, last, why, h in requirement_ids.left_out(p.read_text(encoding='utf-8')):
             if h not in said:
                 out.append(
                     '%s:%d: lines %d to %d were not made into a requirement (%s): '

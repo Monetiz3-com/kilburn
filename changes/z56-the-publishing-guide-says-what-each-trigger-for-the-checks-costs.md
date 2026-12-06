@@ -1,0 +1,1 @@
+The publishing guide says what each choice of trigger for the checks costs (by hand, a pull request trigger, a push trigger, and why not the pull_request_target one), and the known issue says so; the shipped workflow stays by hand only and read only.

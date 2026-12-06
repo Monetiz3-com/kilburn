@@ -57,6 +57,42 @@ class ASignInOrALimit(unittest.TestCase):
         self.assertNotIn('signed out', item)
         self.assertNotIn('2026-11-22T', item)  # no raw time stamp
 
+    def test_a_usage_limit_with_no_time_says_the_retry_interval_how_long_it_has_waited_and_when_a_person_is_asked(self):
+        self.tick_with('Claude usage limit reached')
+        (item,) = [x for x in self.first() if 'usage limit' in x]
+        self.assertIn('has used up its usage limit since 12:00', item)  # 10:00 UTC on a computer two hours ahead
+        self.assertIn('the tool gave no time, so the factory asks again every 30 minutes', item)
+        self.assertIn('a card that has waited 12 hours is handed to you', item)
+
+    def test_a_usage_limit_that_gave_its_reset_time_says_the_tool_said_it(self):
+        self.tick_with('Claude usage limit reached|1795343400')  # 2026-11-22T10:30:00Z
+        (item,) = [x for x in self.first() if 'usage limit' in x]
+        self.assertIn('the tool said when its limit resets', item)
+        self.assertNotIn('the tool gave no time', item)
+
+    def test_a_reset_time_that_is_already_past_is_not_the_time_the_factory_waits_for(self):
+        self.tick_with('Claude usage limit reached|1795339200')  # 2026-11-22T09:20:00Z, before the clock of this test
+        (item,) = [x for x in self.first() if 'usage limit' in x]
+        self.assertIn('the tool gave no time, so the factory asks again every 30 minutes', item)
+        self.assertNotIn('the tool said when its limit resets', item)
+
+    def test_a_deadline_is_said_in_hours_when_they_are_whole_and_in_minutes_otherwise(self):
+        from reporting import pagenotes
+
+        for minutes, said in (
+            (720, '12 hours'),
+            (60, '1 hour'),
+            (90, '90 minutes'),
+            (45, '45 minutes'),
+            (1, '1 minute'),
+        ):
+            self.assertEqual(pagenotes.deadline_said(minutes), said)
+        self.cfg['wait_deadline_minutes'] = 45
+        self.tick_with('Claude usage limit reached')
+        (item,) = [x for x in self.first() if 'usage limit' in x]
+        self.assertIn('a card that has waited 45 minutes is handed to you', item)
+        self.assertNotIn('0 hours', item)
+
 
 if __name__ == '__main__':
     unittest.main()

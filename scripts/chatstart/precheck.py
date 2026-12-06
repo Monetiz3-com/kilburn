@@ -12,6 +12,8 @@ import stat
 import sys
 from pathlib import Path
 
+from hostos import host, refusal, safeopen
+
 from . import skillclash
 
 MIN_GIT = (2, 31)
@@ -26,11 +28,7 @@ TOOLS = (
     ('Claude Code', 'claude', ['claude', 'auth', 'status'], 'https://code.claude.com/docs/en/setup', 'claude'),
     ('Codex', 'codex', ['codex', 'login', 'status'], 'https://github.com/openai/codex', 'codex login'),
 )
-WINDOWS = (
-    'This is Windows. Kilburn needs WSL on Windows: open the Start menu, type "wsl" and open Ubuntu (if it is missing, '
-    'run `wsl --install` in PowerShell as administrator and restart), then run Claude Code or Codex from there. '
-    'Nothing further is checked here. Not yet shown on a real run.'
-)
+WINDOWS = 'This is Windows. ' + refusal.AGENTS  # said as a row that is no problem: the checks below run as anywhere
 
 
 INSTRUCTION_FILES = (
@@ -52,7 +50,7 @@ def above(root, home=None):
 def read_settings(path):
     """The settings file as a dict, or None when it cannot be read (not text, not JSON, not an object)."""
     try:
-        got = json.loads(path.read_text())
+        got = json.loads(path.read_text(encoding='utf-8'))
     except (OSError, ValueError):
         return None
     return got if isinstance(got, dict) else None
@@ -84,7 +82,7 @@ def file_rows(d, part='all'):
             rows.append((f, 0, 0, 0, True) if got is None else (f, 0) + settings_counts(got) + (False,))
         rdir = d / '.codex' / 'rules'
         for f in sorted(rdir.glob('*.rules')) if rdir.is_dir() else ():
-            rules = len(re.findall(r'(?m)^\s*prefix_rule\(', f.read_text(errors='replace')))
+            rules = len(re.findall(r'(?m)^\s*prefix_rule\(', f.read_text(errors='replace', encoding='utf-8')))
             rows.append((f, 0, 0, rules, False))
     return rows
 
@@ -273,9 +271,10 @@ def ask(argv, env):
     from sfk import leaks
     from sfk.common import run
 
-    if not shutil.which(argv[0], path=env.get('PATH')):
+    found = shutil.which(argv[0], path=env.get('PATH'))  # the one the search path finds (on Windows a `.cmd` shim too)
+    if not found:
         return None, '', [], ''
-    r = run(argv, env=env, timeout=LIMIT)
+    r = run([found, *argv[1:]], env=env, timeout=LIMIT)
     if r.returncode == 124:
         return 124, '', [], 'timeout'
     lines = [x.strip() for x in ((r.stderr or '') + '\n' + (r.stdout or '')).splitlines() if x.strip()]
@@ -388,10 +387,9 @@ def odd(name, command, note):
 
 def computer(root, env, platform=None, python=None, online=None):
     """The check as rows (name, state, sentence); state is ok, missing, signed out, network or other."""
+    windows = platform.startswith('win') if platform else host.is_windows()
     platform, python = platform or sys.platform, tuple((python or sys.version_info)[:2])
-    if platform.startswith('win'):
-        return [('system', 'other', WINDOWS)]
-    rows = []
+    rows = [('system', 'ok', WINDOWS)] if windows else []
     if python < (3, 9):
         rows.append(('python', 'other', SAY['python'] % python))
     code, said, _, note = ask(['git', '--version'], env)
@@ -669,7 +667,7 @@ def config_refusal(kit):
     if not gitdir.is_dir():
         return KIT_SAY['not a clone']
     try:
-        beyond = config_keys_beyond((gitdir / 'config').read_text(errors='replace'))
+        beyond = config_keys_beyond((gitdir / 'config').read_text(errors='replace', encoding='utf-8'))
     except OSError:
         return KIT_SAY['no config']
     if not beyond:
@@ -788,31 +786,25 @@ def plain_lines(folder, name):
     waiting, a plain file by its own descriptor, read up to a stated size: the four properties the box's record is read
     with."""
     try:
-        base = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | getattr(os, 'O_NOFOLLOW', 0))
+        fd = safeopen.open_in(folder, name)
     except FileNotFoundError:
         return []
     except OSError:
         return 'plain'
     try:
-        fd = os.open(name, os.O_RDONLY | os.O_NONBLOCK | getattr(os, 'O_NOFOLLOW', 0), dir_fd=base)
-        try:
-            data = b''
-            if not stat.S_ISREG(os.fstat(fd).st_mode):
-                return 'plain'
-            while len(data) <= MAX_BYTES:
-                chunk = os.read(fd, 65536)
-                if not chunk:
-                    return data.decode('utf-8', 'replace').splitlines()
-                data += chunk
-            return 'large'
-        finally:
-            os.close(fd)
-    except FileNotFoundError:
-        return []
+        data = b''
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            return 'plain'
+        while len(data) <= MAX_BYTES:
+            chunk = os.read(fd, 65536)
+            if not chunk:
+                return data.decode('utf-8', 'replace').splitlines()
+            data += chunk
+        return 'large'
     except OSError:
         return 'plain'
     finally:
-        os.close(base)
+        os.close(fd)
 
 
 def reported(root, now=None):
@@ -862,23 +854,18 @@ def record_reported(root, names, now=None):
         got = LINE.fullmatch(x)
         if got and (got.group(1), got.group(3)) == (today, said):
             return 'again'
-    flags = os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NONBLOCK | getattr(os, 'O_NOFOLLOW', 0)
     try:
-        base = os.open(str(folder), os.O_RDONLY | os.O_DIRECTORY | getattr(os, 'O_NOFOLLOW', 0))
+        fd = safeopen.open_in(str(folder), Path(REPORTED).name, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
         try:
-            fd = os.open(Path(REPORTED).name, flags, 0o600, dir_fd=base)
-            try:
-                os.write(
-                    fd,
-                    (
-                        'reported by the chat on %s UTC: the owner said go on to: %s\n'
-                        % (moment.strftime('%Y-%m-%d %H:%M'), said)
-                    ).encode(),
-                )
-            finally:
-                os.close(fd)
+            os.write(
+                fd,
+                (
+                    'reported by the chat on %s UTC: the owner said go on to: %s\n'
+                    % (moment.strftime('%Y-%m-%d %H:%M'), said)
+                ).encode(),
+            )
         finally:
-            os.close(base)
+            os.close(fd)
     except OSError:
         return 'link'
     return 'kept'

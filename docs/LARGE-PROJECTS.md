@@ -1,12 +1,12 @@
 # When the project is too large to read
 
-> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
+> **Kilburn**: From functional spec to finished software.
 
 An agent reads what fits in its context, and on a project too large to read whole it guesses about the code it cannot
 see: it breaks a caller it never saw, or writes a second copy of something that already exists. Kilburn answers with a
 code map, a record of the project's areas, files, names, imports and tests that a program reads from one commit. The
 agents that write and build a task are given the part of the map it touches, and the plan check uses the map to refuse a
-task that names files that do not exist or covers more code than one builder can read. This page explains how the map is
+task that names files that do not exist or covers more code than one builder can read. This page gets you how the map is
 built and used, and what was measured, for an engineer who wants to know how it works; to bring a project you already
 have, start with [bringing an existing project](EXISTING-PROJECTS.md), which says what to do day by day.
 
@@ -193,8 +193,8 @@ measurement (the last two parts).
   and the map on disk was a small fraction of the checkout.
 - A second clone of the project gave the same map, byte for byte.
 - No odd file crashed it.
-- Of 60 files checked by hand, no import pointed at the wrong file.
-- For the ten most imported files, the counts of who imports them agreed with a plain search within 14%, wherever the
+- Of the files checked by hand, no import pointed at the wrong file.
+- For the ten most imported files, the counts of who imports them agreed closely with a plain search, wherever the
   file's name was not shared with another file.
 
 **What did not hold, and what has changed since.** Seven of the faults found on that run were fixed,
@@ -235,15 +235,15 @@ second clone gave the same map, byte for byte.
 - A copy is counted once; in every pair of a document folder and the source checked, the source was taken as the
   original.
 - Lock files and generated files are out of the count of code.
-- The two kinds of missed import are now followed: of 60 files checked by hand, none had an import missed or pointed
+- The two kinds of missed import are now followed: of the files checked by hand, none had an import missed or pointed
   at the wrong file.
-- Tests are judged by rule: of 15 files the map calls tested and 15 it calls untested, all were right when checked by
-  hand.
+- Tests are judged by rule: of the files the map calls tested and of those it calls untested that were checked by
+  hand, all were right.
 - No warning from a language's own tools about a project's file is printed: the screen shows only the map's own plain
   messages.
 - The prompt slice names only the task's own tests, never cuts a path, never goes over its limit, and marks a file too
   large for one sitting.
-- The default limit of 20,000 lines of code refuses about one real unit of work in fifteen, and nearly every whole
+- The default limit of 20,000 lines of code refuses a small share of real units of work, and nearly every whole
   subsystem.
 - The plan check handled each of the four cases of a file a task creates.
 

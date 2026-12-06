@@ -145,7 +145,9 @@ class ARefusedPlanShowsItsReason(unittest.TestCase):
         text = self.c.tm.PlanAndLessonsPRs.PLAN['docs/plan/requirement.md'].replace('None.', 'Who pays for the export?')
         row = self.row({'docs/plan/requirement.md': text})
         self.assertIn('The check of the plan failed', row['blocker'])
-        self.assertIn('plan check: docs/plan/requirement.md:9: open question: Who pays for the export?', row['blocker'])
+        self.assertIn(
+            'plan check: docs/plan/requirement.md:15: open question: Who pays for the export?', row['blocker']
+        )
         self.assertIn('open question: Who pays for the export?', self.body)  # and on the page itself, not withheld
         self.assertNotIn('#1 main', row['blocker'])  # without the merge job's own framing
         self.assertNotIn('the grade failed', row['blocker'])  # not the empty stand-in

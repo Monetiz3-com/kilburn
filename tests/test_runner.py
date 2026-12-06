@@ -17,7 +17,7 @@ import _paths  # noqa: F401
 
 from management import choicewords
 
-from fake import CFG, FakeGitHub
+from fake import BLOCKER, CFG, FakeGitHub
 from helpers import repo_with_origin
 from repo_helpers import commit_all, git_
 from sfk import adapters, agents, flow, mergejob, runner
@@ -373,7 +373,10 @@ class RunnerTest(unittest.TestCase):
             pr = self.gh.prs[-1]
             v = next(verdicts)
             self.gh.review(
-                pr, 'bot-review', v, body='Factory check: build_checker\n' + (attack if v != 'APPROVED' else '')
+                pr,
+                'bot-review',
+                v,
+                body='Factory check: build_checker\n' + (BLOCKER + '\n' + attack if v != 'APPROVED' else ''),
             )
             if v != 'APPROVED':
                 self.gh.review_comments_[pr['number']] = [
@@ -542,7 +545,8 @@ class RunnerTest(unittest.TestCase):
         w = World(self.gh)
         verdicts = iter(['CHANGES_REQUESTED', 'APPROVED'])
         w.behave['build_checker'] = lambda t: (
-            self.gh.review(self.gh.prs[-1], 'bot-review', next(verdicts), 'Factory check: build_checker\nx') or True
+            self.gh.review(self.gh.prs[-1], 'bot-review', next(verdicts), 'Factory check: build_checker\n' + BLOCKER)
+            or True
         )
         self.ticks(w)
         self.assertEqual(w.ran, ['builder', 'build_checker', 'builder', 'build_checker'])
@@ -566,7 +570,8 @@ class RunnerTest(unittest.TestCase):
                 pr,
                 'bot-review',
                 v,
-                body='Factory check: build_checker\n' + ('The CSV has no header row.' if v != 'APPROVED' else ''),
+                body='Factory check: build_checker\n'
+                + (BLOCKER + '\nThe CSV has no header row.' if v != 'APPROVED' else ''),
             )
             if v != 'APPROVED':
                 self.gh.review_comments_[pr['number']] = [
@@ -599,7 +604,7 @@ class RunnerTest(unittest.TestCase):
                 'source': 'review',
                 'author': 'bot-review',
                 'state': 'changes requested',
-                'text': 'Factory check: build_checker\nThe CSV has no header row.',
+                'text': 'Factory check: build_checker\n' + BLOCKER + '\nThe CSV has no header row.',
             },
             data['items'],
         )
@@ -665,7 +670,9 @@ class RunnerTest(unittest.TestCase):
         self.gh.land_spec(1)
         w = World(self.gh)
         w.behave['build_checker'] = lambda t: (
-            self.gh.review(self.gh.prs[-1], 'bot-review', 'CHANGES_REQUESTED', 'Factory check: build_checker\nfix')
+            self.gh.review(
+                self.gh.prs[-1], 'bot-review', 'CHANGES_REQUESTED', 'Factory check: build_checker\n' + BLOCKER
+            )
             or True
         )
         self.ticks(w, 20)
@@ -710,7 +717,9 @@ class RunnerTest(unittest.TestCase):
         self.gh.land_spec(1)
         w = World(self.gh)
         w.behave['build_checker'] = lambda t: (
-            self.gh.review(self.gh.prs[-1], 'bot-review', 'CHANGES_REQUESTED', 'Factory check: build_checker\nfix')
+            self.gh.review(
+                self.gh.prs[-1], 'bot-review', 'CHANGES_REQUESTED', 'Factory check: build_checker\n' + BLOCKER
+            )
             or True
         )
         self.ticks(w, 20)

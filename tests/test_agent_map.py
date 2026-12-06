@@ -153,14 +153,21 @@ class TheAgentsGetTheMap(unittest.TestCase):
     def test_documents_and_data_are_one_count_line_and_a_huge_folder_is_cut_fast(self):
         import time
 
+        other = type(self)(self._testMethodName)  # the same pass on the small folder, in a world of its own: what
+        other.setUp()  # the machine costs
+        self.addCleanup(other.doCleanups)
+        start = time.monotonic()
+        other.prompts(map='on', map_prompt_lines=40)
+        small = time.monotonic() - start
         SIZE[0], DOCS[0] = 50000, 50000
         self.addCleanup(SIZE.__setitem__, 0, len(FILES))
         self.addCleanup(DOCS.__setitem__, 0, 0)
         start = time.monotonic()
         text = self.prompts(map='on', map_prompt_lines=40)['builder']
         self.assertLess(
-            time.monotonic() - start, 60
-        )  # a wide bound: the cut took tenths of a second, the quadratic loop minutes (a busy Mac: 22 s)
+            time.monotonic() - start - small, 20, (time.monotonic() - start, small)
+        )  # a wide bound on what the huge folder adds: the cut took tenths of a second, the quadratic loop minutes; a
+        # slow machine's own cost of the pass (a hosted macOS runner took 20.2 s for the whole of it) is not the cut's
         self.assertNotIn('.md (', text)  # no row for a document
         lines = text.split('Code map (computed')[1].split('\n\n')[0].split('\n')
         self.assertEqual(len(lines), 40, lines[:3])

@@ -10,12 +10,26 @@ MARKS = ['<PUBLIC-' + x + '>' for x in ('REPOSITORY-' + 'ADDRESS', 'RAW-' + 'BAS
 
 # What each listed note says before the release. They are made-up figures that the listed patterns match, so that a
 # released tree (whose notes are cleaned) can be put back to the state the pattern is for.
-FIGURES = {
-    'changes/docs-c-large-projects-ruling.md': 'is only "about 2 million lines of code"',
-    'changes/w19-what-the-reader-did-on-a-large-project.md': 'on a private project of 2 million lines of code:',
-    'changes/docs-c-large-projects-measured.md': '(5 seconds cold, 2 to rebuild,',
-    'changes/w19-m7-the-page-never-builds-the-map.md': 'takes about two seconds and 5 MB',
-    'changes/w21-publish-check-refuses-a-size.md': 'a figure such as 2M',
+FIGURES = {  # keyed by the replacement words, which a note may have for more than one figure
+    'is only called "a large private project"': 'is only "about 2 million lines of code"',
+    'on a large private project:': 'on a private project of 2 million lines of code:',
+    '(a cold build and a rebuild,': '(5 seconds cold, 2 to rebuild,',
+    'is quick and light on memory': 'takes about two seconds and 5 MB',
+    'a figure that ends in a capital M': 'a figure such as 2M',
+    'Of the files checked by hand, no import': 'Of 7 files checked by hand, no import',
+    'agreed closely with a plain search': 'agreed with a plain search within 9%',
+    'of the files checked by hand, none': 'of 7 files checked by hand, none',
+    'of the files the map calls tested and of those it calls untested that were checked by': (
+        'of 3 files the map calls tested and 3 it calls untested,'
+    ),
+    'a small share of real units of work': 'about one real unit of work in ten',
+    'a very large folder took minutes': 'a folder of\nfifty thousand files took minutes',
+    'of the files checked by hand no import': 'of 7 files checked by hand no import',
+    'lets nearly all of them through': 'lets nine in ten through',
+    'none wrong in the files read by hand;': 'none wrong in 7 files read by hand;',
+    'the files the map\ncalls tested and those it calls untested': (
+        '3 files the map calls tested and 3 it calls untested'
+    ),
 }
 
 
@@ -40,7 +54,15 @@ def before_the_release(item, text):
     if re.search(item['old'], text):
         return text
     assert item['new'] in text, item['note']
-    return text.replace(item['new'], FIGURES[item['note']], 1)
+    return text.replace(item['new'], FIGURES[item['new']], 1)
+
+
+def notes_before_the_release(listed, read):
+    """{note: its text before the release} for the listed items: a note with several figures gets each one back."""
+    texts = {}
+    for item in listed:
+        texts[item['note']] = before_the_release(item, texts.get(item['note']) or read(item['note']))
+    return texts
 
 
 def changelog_is_cleaned_and_current(cleaned_heads, heads):
@@ -70,10 +92,12 @@ def changelog_is_cleaned_and_current(cleaned_heads, heads):
 
 
 def edits_done(root):
-    """True when the release's own edits are in the tree already (a release commit on the working repository, before
-    its address is filled): every listed note has lost the figure its pattern matches."""
-    import json
+    """True when the first release's own edits are in the tree already (a release commit on the working repository,
+    before its address is filled): none of the old sentences of the learnings page is left. A note that joined the list
+    of figures after that is still to be edited by the release command, and does not change this."""
     from pathlib import Path
 
-    items = json.loads((Path(root) / 'scripts' / 'maintainers' / 'private_figures.json').read_text())
-    return all(not re.search(i['old'], (Path(root) / i['note']).read_text()) for i in items)
+    from chatstart import releasewords
+
+    text = (Path(root) / 'docs' / 'LEARNINGS.md').read_text(encoding='utf-8')
+    return not any(pair[0] in text for pair in releasewords.LEARNINGS)

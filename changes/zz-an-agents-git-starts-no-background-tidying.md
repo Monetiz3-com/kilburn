@@ -1,0 +1,1 @@
+An agent's own `git` now gets the same "no background tidying" settings as the kit's own git (`gc.auto=0`, `maintenance.auto=false`), in practice mode and in real mode, so it cannot repack or rewrite `info/refs` in the background.

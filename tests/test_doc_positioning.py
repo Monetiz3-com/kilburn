@@ -97,7 +97,7 @@ class TheNameAndTheTagline(unittest.TestCase):
         good = '# A page\n\n%s\n\nText.\n' % line
         self.assertEqual(problems(good, line), [])
         self.assertTrue(problems('# A page\n\nText.\n', line))
-        self.assertTrue(problems(good.replace('finished', 'unfinished'), line))
+        self.assertTrue(problems(good.replace(line, line[:-1] + ', now.'), line))  # another wording
         self.assertTrue(problems('A page\n\n%s\n' % line, line))
 
 

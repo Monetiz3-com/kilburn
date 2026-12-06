@@ -13,6 +13,7 @@ import time
 from pathlib import Path
 
 from freshstart import oldids
+from hostos import textio
 
 from sfk.common import FactoryError
 
@@ -77,7 +78,7 @@ def look(root, most=40, under=''):
                 continue
             try:
                 st = p.stat()
-                text = p.read_text(errors='replace') if ext in TEXT and st.st_size < 2_000_000 else ''
+                text = p.read_text(errors='replace', encoding='utf-8') if ext in TEXT and st.st_size < 2_000_000 else ''
             except OSError:
                 continue
             if (
@@ -334,7 +335,7 @@ def prepare(text, pattern='', lines=None, name='the old plan'):
 
 def kept_ids(root, name):
     """{old id: the kit's id} read from the product document's lines of this plan: each id a line started with."""
-    prd = Path(root, 'docs/program/PRD.md').read_text()
+    prd = Path(root, 'docs/program/PRD.md').read_text(encoding='utf-8')
     got = {}
     for line in prd.splitlines():
         m = re.match(r'- (R-\d+): ', line)
@@ -384,12 +385,18 @@ def master_facts(root):
         return t.replace('\r\n', '\n').lstrip('\ufeff').split(REQ_BEGIN, 1)[0]
 
     p = Path(root, MASTER)
-    text = p.read_text(errors='replace') if p.is_file() else ''
+    text = p.read_text(errors='replace', encoding='utf-8') if p.is_file() else ''
     linked = filesafe.refusal(root, MASTER) if os.path.lexists(p) else ''  # the sentence, or ''
     lines = text.splitlines()
     b, e = ([n for n, x in enumerate(lines, 1) if x.strip() == m] for m in (REQ_BEGIN, REQ_END))
     fenced = bool(b) and sum(x.lstrip().startswith('```') for x in lines[: b[0]]) % 2 == 1
-    return {'begin': b, 'end': e, 'fenced': fenced, 'linked': linked, 'own': head(text) != head(TEMPLATE.read_text())}
+    return {
+        'begin': b,
+        'end': e,
+        'fenced': fenced,
+        'linked': linked,
+        'own': head(text) != head(TEMPLATE.read_text(encoding='utf-8')),
+    }
 
 
 def refusal_words(facts):
@@ -481,7 +488,7 @@ def take(root, files, pattern='', limit=LIMIT, out=print, yes=False, renumber=Fa
             raise FactoryError(why + ' Nothing was stored.')
         if not src.is_file():
             raise FactoryError('There is no file at %s. Nothing was stored.' % src)
-        text = '' if src.suffix.lower() in NOT_TEXT else src.read_text(errors='replace')
+        text = '' if src.suffix.lower() in NOT_TEXT else src.read_text(errors='replace', encoding='utf-8')
         if heading and text:  # only the rows under one heading are read; the copy keeps the whole file
             got = oldshape.under(text, heading)
             if got is None:
@@ -549,7 +556,7 @@ def keep(root, src, text, prepared, alone, out):
 
     try:
         with tempfile.TemporaryDirectory() as t:
-            Path(t, src.name).write_text(prepared)
+            textio.write_text(Path(t, src.name), prepared)
             requirement_ids.make_ids(root, str(Path(t, src.name)), say)
         len(seen) > FEW and out(
             '  (and %d more requirement lines like these; the ids are in the kept list)' % (len(seen) - FEW)
@@ -571,7 +578,7 @@ def keep(root, src, text, prepared, alone, out):
 def plain_text(file):
     """The text of a file, or None when it is not UTF-8 (`plan ids` then names that in its own words)."""
     try:
-        return Path(file).read_text()
+        return Path(file).read_text(encoding='utf-8')
     except UnicodeDecodeError:
         return None
 
@@ -614,7 +621,7 @@ def judge(root, data, own=''):
                 not inside
                 or Path(KEPT) in Path(t['file']).parents
                 or not quote
-                or quote not in where.read_text(errors='replace')
+                or quote not in where.read_text(errors='replace', encoding='utf-8')
             ):
                 bad.append('%s: "%s" is not a line of %s' % (name, quote, t.get('file')))
                 continue
@@ -701,24 +708,63 @@ def screen(tasks, left):
     return out + ['This step runs no model.']
 
 
-def kind_of(t):
-    """What kind of proof a quote is, when it is a weak one: ' (a comment)', ' (a test)', ' (a vendored copy)' or ''."""
+AROUND = 2  # lines shown before and after the quoted one
+
+
+def lines_around(root, t):
+    """([the file's lines], the index of the first line holding the quote, or None): the lines the owner is shown."""
+    try:
+        lines = Path(root, t['file']).read_text(errors='replace', encoding='utf-8').splitlines()
+    except OSError:
+        return [], None
+    return lines, next((i for i, x in enumerate(lines) if t['quote'] in x), None)
+
+
+def in_comment_block(lines, i):
+    """True when line `i` is inside a block comment (/* ... */) or a triple-quoted string (a docstring) that opened on
+    an earlier line: a quote there is prose about the code, not the code."""
+    before = '\n'.join(lines[:i])
+    if before.rfind('/*') > before.rfind('*/'):
+        return True
+    return any(before.count(q) % 2 for q in ('"""', "'''"))
+
+
+def kind_of(t, root=None):
+    """What kind of proof a quote is, when it is a weak one: ' (a comment)', ' (a test)', ' (a vendored copy)' or ''.
+    With `root`, a line inside a block comment or a docstring is a comment too."""
     parts = {x.lower() for x in Path(t['file']).parts[:-1]}
     if parts & {'vendor', 'vendored', 'third_party', 'node_modules', 'site-packages'}:
         return ' (a vendored copy)'
     if parts & {'test', 'tests', 'spec', 'specs', '__tests__'} or Path(t['file']).name.startswith('test_'):
         return ' (a test)'
-    return ' (a comment)' if t['quote'].lstrip().startswith(('#', '//', '/*', '--')) else ''
+    if t['quote'].lstrip().startswith(('#', '//', '/*', '--')):
+        return ' (a comment)'
+    if root is not None:
+        lines, i = lines_around(root, t)
+        if i is not None and in_comment_block(lines, i):
+            return ' (a comment)'
+    return ''
 
 
-def there(tasks):
-    """One line for each task said to be there: its file and the quoted line, and what a quote shows and does not."""
+def shown(line):
+    """One line of a file as it is shown: no control characters, and cut at 100."""
+    return ''.join(c if c.isprintable() else '?' for c in line.strip())[:100]
+
+
+def there(tasks, root=None):
+    """One line for each task said to be there: its file and the quoted line, the lines around it, and what a quote
+    shows and does not."""
     got = [t for t in tasks if t['verdict'] == 'exists']
     if not got:
         return []
-    return ['  - %s: %s, "%s"%s' % (t['task'], t['file'], t['quote'], kind_of(t)) for t in got] + [
-        '  A quote proves only that the line is in the file, not that the task is done.'
-    ]
+    out = []
+    for t in got:
+        out.append('  - %s: %s, "%s"%s' % (t['task'], t['file'], t['quote'], kind_of(t, root)))
+        lines, i = lines_around(root, t) if root is not None else ([], None)
+        if i is not None:
+            near = range(max(0, i - AROUND), min(len(lines), i + AROUND + 1))
+            out += ['      %s %4d  %s' % ('>' if n == i else '|', n + 1, shown(lines[n])) for n in near]
+    return out + ['  A quote proves only that the line is in the file, not that the task is done.']
 
 
 def evidence(root, path, out=print, ask=input):
@@ -726,14 +772,14 @@ def evidence(root, path, out=print, ask=input):
     line, and ask the owner which of them are not done (they become first work); keep the verdicts beside the old plan
     and print the screen."""
     try:
-        data = json.loads(Path(path).read_text())
+        data = json.loads(Path(path).read_text(encoding='utf-8'))
     except (OSError, ValueError):
         raise FactoryError('I could not read the verdicts as JSON at %s. Nothing was stored.' % path) from None
     inside = os.path.relpath(os.path.abspath(path), os.path.abspath(root))
     bad, tasks, left = judge(root, data, '' if inside.startswith('..') else inside)
     if bad:
         raise FactoryError('Some verdicts have no line to show: %s. Nothing was stored.' % '; '.join(bad))
-    if got := there(tasks):
+    if got := there(tasks, root):
         from sfk import common
 
         common.need_terminal()  # the owner answers: a chat's input is not the owner

@@ -62,9 +62,7 @@ class TwoToolsInOneFolder(unittest.TestCase):
         path = self.root / '.factory' / 'config.json'
         self.assertEqual(code, 0, said)
         self.assertEqual(json.loads(path.read_text()).get('gates_unproven_ok', []), [])
-        self.assertIn(
-            "gates_unproven_ok: found ['tests'], now the default", said
-        )  # and set-up says so, before it writes
+        self.assertIn('gates_unproven_ok: found tests, now the default', said)  # and set-up says so, before it writes
 
     def test_a_named_profile_is_not_asked_about(self):
         write(self.root, {'.factory/config.json': trusted(self.root, {'gate_profile': 'maven'})})

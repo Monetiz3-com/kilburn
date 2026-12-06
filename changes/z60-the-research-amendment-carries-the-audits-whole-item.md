@@ -1,0 +1,1 @@
+The proposed research amendment now carries the audit's whole item on testing reuse on another case: the new field, the second case chosen in advance, the contrary case, the decision record, the two fixtures and no new dispatcher, and the test pins each part.

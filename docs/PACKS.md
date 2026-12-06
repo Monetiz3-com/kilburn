@@ -1,12 +1,12 @@
 # Packs: adding your team's own knowledge to the kit
 
-> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
+> **Kilburn**: From functional spec to finished software.
+
+This page gets your team's own ways of working into Kilburn, as a pack, without changing the kit. Kilburn knows how to
+plan, build, check and land work. It does not know your team: how you run your tests, which servers you start by hand
+first, what your folders and words mean. A **pack** is where you write that down, as files, without changing the kit.
 
 In this page `factory COMMAND` is short for `python3 $KIT/scripts/factory.py COMMAND`, run in your project's folder; `$KIT` is the folder the kit was cloned into.
-
-Kilburn knows how to plan, build, check and land work. It does not know your team: how you run your tests, which
-servers you start by hand first, what your folders and words mean. A **pack** is where you write that down, as files,
-without changing the kit.
 
 ## What a pack is
 

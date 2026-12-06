@@ -1,0 +1,1 @@
+The Codex guard, the doctor's sentence about a tool whose hook is only shown with a stand-in, and the practice-mode sentence now say plainly what is tested and what has not yet been run for real, in the code and on every page that quotes them at once; the tests that held the old words hold the new ones.

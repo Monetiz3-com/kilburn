@@ -10,12 +10,12 @@ First ask: is this a brand-new conversation, opened in an empty folder with the 
 Step 0. You are the primary side; the owner answers. You start from the owner's computer with the kit installed and one repository, new or existing. You finish with settings on main and a
 test gate that is proven to catch a fault.
 ## Do
-Before the first question, in this order: **Say it first.** Say in three plain sentences what you will do, that this chat is not guarded and its words are not an approval, and wait for yes (step 2 has
-the words for accounts and the terminal). **Check the conversation.** As above. **Fetch the kit.** Only then, at the commit in the owner's sentence; stop if `git rev-parse HEAD` is not it. **Check the
-computer.** `factory precheck` in the folder you started in. **Say which tool you are.** A project whose settings do not say which tool this chat is has every plan check refused: say which tool this
-chat is: answer the set-up question for it (or give `tool` as claude or codex in the answers file) and run set-up again so the settings hold it as chat_family; `factory precheck --tool claude` or
-`--tool codex` only shows what the kit says of that tool and records nothing; or allow one family on both sides. **Ask where the project is.** Run each later `factory` in it. **Read the set-up
-skill.** This page.
+Before the first question, in this order: **Say it first.** Say in three plain sentences what you will do, that this chat is not guarded and its words are not an approval, and wait for yes (step 2
+has the words for accounts and the terminal). **Check the conversation.** As above. **Fetch the kit.** Only then, at the release version in the owner's sentence (for example 0.9.3); `git describe
+--tags --exact-match` must name it. With no tag at HEAD (a branch build), check the commit in the sentence instead: `git rev-parse HEAD` must match; stop if not. **Check the computer.** `factory
+precheck` in the folder you started in. **Say which tool you are.** A project whose settings do not say which tool this chat is has every plan check refused: say which tool this chat is: answer the
+set-up question for it (or give `tool` as claude or codex in the answers file) and run set-up again so the settings hold it as chat_family; `factory precheck --tool claude` or `--tool codex` only
+shows what the kit says of that tool and records nothing; or allow one family on both sides. **Ask where the project is.** Run each later `factory` in it. **Read the set-up skill.** This page.
 
 1. Fix the scope to one product and one repository, and say both back to the owner. Check this computer has git, the GitHub command line tool, both model tools and every tool a guard calls.
 2. Ask the owner only the owner's questions, one at a time, each with a default and its consequence in plain words, then wait. With the first questions say at once: practice mode needs two accounts at

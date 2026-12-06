@@ -11,7 +11,7 @@ import _paths  # noqa: F401
 
 from management import choicewords
 
-from fake import CFG, FakeGitHub
+from fake import CFG, REQ_MIN, FakeGitHub
 from helpers import needs_sockets, repo_with_origin, sh
 from repo_helpers import commit_all, git_, write
 from sfk import agents, flow, plan, relay, runner
@@ -256,9 +256,9 @@ class PlanOpen(unittest.TestCase):
 
     def test_it_commits_the_plan_files_on_a_factory_branch_and_opens_the_pull_request_with_its_card(self):
         self.project()
-        write(self.root, {'docs/plan/requirement.md': '# Requirement\n'})
+        write(self.root, {'docs/plan/requirement.md': REQ_MIN})
         n, number = plan.open_change(self.root, self.cfg, self.gh, 'plan', out=lambda x: None)
-        self.assertEqual((n, number), (1, 1))
+        self.assertEqual((n, number), (1, 2))  # one sequence: the card is issue 1, its pull request is number 2
         pushed = git_(self.root, 'ls-remote', 'origin', 'refs/heads/task/1.p')
         self.assertTrue(pushed.strip(), 'the branch is on origin')
         self.assertTrue(flow.is_factory_branch('task/1.p'))
@@ -267,12 +267,12 @@ class PlanOpen(unittest.TestCase):
         self.assertEqual([x['name'] for x in self.gh.issue(1)['labels']], [self.cfg['label'], 'plan'])
         # and the runner's own facts see it as a plan card
         f = flow.facts(self.gh, self.cfg, self.gh.issue(1), 'runner-person')
-        self.assertTrue(f['is_plan'] and f['plan_pr']['number'] == 1 and f['plan_kind'] == 'plan', f)
+        self.assertTrue(f['is_plan'] and f['plan_pr']['number'] == 2 and f['plan_kind'] == 'plan', f)
 
     def test_any_file_the_runner_or_set_up_leaves_in_its_own_folder_is_not_a_stray_change(self):
         self.project()
         write(self.root, {'.factory/config.json.broken': '{', '.factory/anything/new.json': '{}'})
-        write(self.root, {'docs/plan/requirement.md': '# Requirement\n'})
+        write(self.root, {'docs/plan/requirement.md': REQ_MIN})
         n, _ = plan.open_change(self.root, self.cfg, self.gh, 'plan', out=lambda x: None)
         self.assertEqual(n, 1)
         shown = git_(self.root, 'show', '--name-only', '--format=', 'origin/task/1.p').split()
@@ -280,7 +280,7 @@ class PlanOpen(unittest.TestCase):
 
     def test_a_change_to_a_file_outside_the_plan_paths_is_refused_and_nothing_is_opened(self):
         self.project()
-        write(self.root, {'docs/plan/requirement.md': '# Requirement\n', 'scripts/x.py': 'x = 1\n'})
+        write(self.root, {'docs/plan/requirement.md': REQ_MIN, 'scripts/x.py': 'x = 1\n'})
         with self.assertRaises(FactoryError) as e:
             plan.open_change(self.root, self.cfg, self.gh, 'plan', out=lambda x: None)
         self.assertIn('scripts/x.py', str(e.exception))
@@ -305,7 +305,7 @@ class PlanOpen(unittest.TestCase):
         self.project()
         with self.assertRaises(FactoryError) as nothing:  # nothing changed
             plan.open_change(self.root, self.cfg, self.gh, 'plan', out=lambda x: None)
-        write(self.root, {'docs/plan/requirement.md': '# Requirement\n', 'scripts/x.py': 'x = 1\n'})
+        write(self.root, {'docs/plan/requirement.md': REQ_MIN, 'scripts/x.py': 'x = 1\n'})
         with self.assertRaises(FactoryError) as stray:  # a file that is not the plan's own
             plan.open_change(self.root, self.cfg, self.gh, 'plan', out=lambda x: None)
         with self.assertRaises(FactoryError) as lessons:  # the same for the lessons file
@@ -324,7 +324,7 @@ class PlanOpen(unittest.TestCase):
 
     def test_a_second_plan_change_that_waits_says_what_to_do_and_the_command(self):
         self.project()
-        write(self.root, {'docs/plan/requirement.md': '# Requirement\n'})
+        write(self.root, {'docs/plan/requirement.md': REQ_MIN})
         plan.open_change(self.root, self.cfg, self.gh, 'plan', out=lambda x: None)
         write(self.root, {'docs/plan/requirement.md': '# Requirement two\n'})
         with self.assertRaises(FactoryError) as e:
@@ -347,13 +347,13 @@ class PlanOpen(unittest.TestCase):
             5, 'builder', work
         ) as s:
             self.assertTrue(relay.call(s.path, {'op': 'push'})['ok'])
-        write(self.root, {'docs/plan/requirement.md': '# Requirement\n'})
+        write(self.root, {'docs/plan/requirement.md': REQ_MIN})
         n, _ = plan.open_change(self.root, self.cfg, self.gh, 'plan', out=lambda x: None)
         self.assertEqual(n, 1)
 
     def test_on_an_existing_project_each_old_status_document_gets_one_line_at_its_top(self):
         self.project(project='existing', page_issue=7, status_docs=['README.md', 'docs/old.md'])
-        write(self.root, {'docs/plan/requirement.md': '# Requirement\n'})
+        write(self.root, {'docs/plan/requirement.md': REQ_MIN})
         plan.open_change(self.root, self.cfg, self.gh, 'plan', out=lambda x: None)
         git_(self.root, 'fetch', '-q', 'origin')
         for name in ('README.md', 'docs/old.md'):
@@ -366,7 +366,7 @@ class PlanOpen(unittest.TestCase):
 
     def test_a_new_project_gets_no_pointer_line(self):
         self.project()
-        write(self.root, {'docs/plan/requirement.md': '# Requirement\n'})
+        write(self.root, {'docs/plan/requirement.md': REQ_MIN})
         plan.open_change(self.root, self.cfg, self.gh, 'plan', out=lambda x: None)
         git_(self.root, 'fetch', '-q', 'origin')
         self.assertFalse(git_(self.root, 'show', 'origin/task/1.p:README.md').startswith(plan.POINTER))
@@ -389,7 +389,7 @@ class FrozenDocuments(unittest.TestCase):
 
     def test_open_refuses_a_plan_that_changes_a_frozen_document_and_names_it(self):
         self.frozen_project()
-        write(self.root, {'docs/plan/requirement.md': '# Requirement\n', 'docs/program/PRD.md': '# Changed\n'})
+        write(self.root, {'docs/plan/requirement.md': REQ_MIN, 'docs/program/PRD.md': '# Changed\n'})
         with self.assertRaises(FactoryError) as e:
             plan.open_change(self.root, self.cfg, self.gh, 'plan', out=lambda x: None)
         self.assertIn('docs/program/PRD.md', str(e.exception))
@@ -413,7 +413,7 @@ class FrozenDocuments(unittest.TestCase):
         git_(self.root, 'push', '-q', 'origin', 'HEAD:main')
         ref = git_(self.root, 'rev-parse', 'HEAD').strip()
         git_(self.root, 'mv', 'docs/spec.md', 'docs/old-spec.md')
-        write(self.root, {'docs/plan/requirement.md': '# Requirement\n'})
+        write(self.root, {'docs/plan/requirement.md': REQ_MIN})
         found = plan.check_cfg(self.root, ref, self.cfg)
         self.assertTrue([x for x in found if x.startswith('docs/spec.md:1: this is a document you asked')], found)
         with self.assertRaises(FactoryError) as e:

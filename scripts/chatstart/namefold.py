@@ -96,7 +96,10 @@ def text(root, rel):
         raise FactoryError(LINK % rel)
     if not plain.is_file():
         return ''
-    body, git_dir = plain.read_text(), run(['git', '-C', str(top), 'rev-parse', '--absolute-git-dir']).stdout.strip()
+    body, git_dir = (
+        plain.read_text(encoding='utf-8'),
+        run(['git', '-C', str(top), 'rev-parse', '--absolute-git-dir']).stdout.strip(),
+    )
     drops, marks, failed = [x for x in body.splitlines() if _is_drop(x)], _marks(top, git_dir), []
     if run(['git', '-C', str(top), 'ls-files', '--error-unmatch', '--', rel]).returncode == 0:
         for mark in marks:
@@ -113,7 +116,7 @@ def text(root, rel):
     marked = set()
     for mark in marks:
         try:
-            marked |= set(mark.read_text().split()) if mark.is_file() else set()
+            marked |= set(mark.read_text(encoding='utf-8').split()) if mark.is_file() else set()
         except OSError:
             pass
     gone = drops if why else [x for x in drops if _word(x) in held or _digest(_word(x)) in marked]

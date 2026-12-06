@@ -1,7 +1,6 @@
 """The loop: read every open card, gather GitHub facts, decide, run at most one agent per card, check the result on
 GitHub, move the stage label, and stop at the human gate. Counters live in a runner comment on the issue."""
 
-import fcntl
 import json
 import os
 import sys
@@ -12,15 +11,21 @@ from datetime import timedelta
 from pathlib import Path
 
 from adoption import adopt
+from brief import guard as brief_guard
+from brief import rounds as brief_rounds
 from circling import words as circling
 from evidencewords import retry
 from freshstart.hookless import Refused
+from hostos import locks
 from infra import card
 from management import choicewords, controls, runs
 from monitoring import monitor
 from pace import choice
 from planning.idpattern import kept
+from readback import reading as readback_reading
+from readback import words as readback_words
 from reporting import beside, placement
+from reviewing import defectcard, followup, ledger
 from setupguard.guard import prove_words
 from teampack import rules
 
@@ -73,6 +78,7 @@ from .common import (
 from .leaks import safe
 
 # decisions that let an agent run once more: written before it starts, so a run that is killed has still used it
+HEAD_KEYS = ('failed_head', 'failed_by')  # which head a round was counted for: on the record with the round
 ONE_SHOTS = ('other_build', 'other_spec', 'decided_build', 'decided_spec', 'recut_used', 'simpler_cut')
 
 
@@ -104,7 +110,7 @@ class Lock:
         while True:
             fd = os.open(str(self.path), os.O_CREAT | os.O_RDWR, 0o644)
             try:
-                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                locks.lock(fd, wait=False)
             except OSError:
                 held = os.read(fd, 20).decode().strip() or '?'
                 os.close(fd)
@@ -227,7 +233,84 @@ def reqs_reader(root, cfg):
             sig.update({'name:' + g: 'gone' for g in codemap.gone_names(root, cfg, flow.task_id(issue['number']))})
         return sig
 
+    def invalid():  # why the task was not found, when the wave files on main fail their own check
+        return plan.wave_problem(root, ref, cfg)
+
+    reqs.invalid = invalid
     return reqs
+
+
+def link_defect(gh, cfg, n, state, info):
+    """The card for the cause of an inherited defect found while reviewing card #n: the one already open or closed for
+    the cause, else a new one (the brake allows three for a card and five open in all); a comment on each side, once."""
+    issues = gh.issues_all(cfg['label'])
+    card, mine = defectcard.find(issues, info['key']), dict(state.get('defect_cards') or {})
+    if card is None:
+        if len(mine) >= defectcard.BRAKE_EACH or defectcard.open_ones(issues) >= defectcard.BRAKE_OPEN:
+            return
+        lines = (gh.file_on(cfg['main'], info['file'])[0] or '').splitlines()
+        base = lines[info['line'] - 1] if 0 < info['line'] <= len(lines) else ''
+        task, _, k = info['id'].partition('#')
+        card = gh.create_issue(
+            defectcard.title(task, k, info['file']),
+            defectcard.body(info, base, n, info['head']),
+            [cfg['label'], 'kind/defect'],
+        )
+        gh.comment(card['number'], defectcard.record(info['key'], n))  # the mark where the body's edits do not reach
+    elif not any(c.get('body') == defectcard.also(n, info['head']) for c in gh.comments(card['number'])):
+        gh.comment(card['number'], defectcard.also(n, info['head']))
+    if info['key'] not in mine:
+        gh.comment(n, defectcard.linked(card['number']))
+        state['defect_cards'] = dict(mine, **{info['key']: card['number']})
+
+
+def suggest(gh, cfg, n, state, head, remarks):
+    """The suggestions of a version (remarks that blocked nothing) go on one follow-up card for card #n: opened the
+    first time, with no builder (it waits for a person), then one heading for each head, newest first. A head already
+    written is not written again."""
+    if head in state.get('advisory_heads', []):
+        return
+    num = state.get('advisory_card')
+    if num:
+        gh.set_issue_body(num, followup.add(gh.issue(num).get('body') or '', head, remarks))
+    else:
+        labels = [cfg['label'], 'advisory', 'stage/human']  # at stage/human it takes no builder until a person moves it
+        state['advisory_card'] = gh.create_issue(followup.title(n), followup.add('', head, remarks), labels)['number']
+    state['advisory_heads'] = [*state.get('advisory_heads', []), head][-followup.KEPT :]
+
+
+def read_back(gh, cfg, root, n, issue, f, state, log, me):
+    """What the run said it relies on, checked against main and the code map, and said on the card by the runner: a
+    BLOCKING assumption is the card's own question (the build waits for the owner), a caller the code does not show
+    asks once more and then the owner decides, and the files the map adds are shown, never held against the build."""
+    ref = 'refs/remotes/origin/' + cfg['main']
+    found = readback_reading.read(log_parts(log)[0])
+    bad = readback_reading.invented(
+        found['callers'],
+        found['odd'],
+        lambda p: tasks.show(root, ref, p),
+        lambda p: codemap.ask(root, ref, 'file_record', p),
+    )
+    paths = notes.task_paths(f, issue)
+    got = codemap.ask(root, ref, 'reach', paths, None) if codemap.on(cfg, root) and paths else None
+    missing = readback_reading.unnamed([i['path'] for i in (got or {}).get('importers', [])], found)
+    again = f['readback']['started'] < 1  # `f` is read before this run's own line: the first asking has none
+    result = ('redo' if again else 'held') if bad else 'ok'
+    gh.comment(n, readback_words.comment(result, found, bad, missing))
+    state['readback_again'] = readback_words.again(bad) if bad else ''
+    if not bad and (ask := readback_words.question(found)):
+        notes.file_words(gh, cfg, n, ask, Path(log).parent.name, root)
+
+
+def consumed_reader(root, cfg):
+    """`consumed` for flow.facts: {task key: its paths} of the wave tasks a card's task depends on ({} for none)."""
+    from . import plan, queue
+
+    def consumed(issue):
+        m = queue.MARK.search(issue.get('body') or '')
+        return plan.consumed_paths(root, 'refs/remotes/origin/' + cfg['main'], cfg, m.group(1)) if m else {}
+
+    return consumed
 
 
 def manifest_reader(root, cfg):
@@ -378,7 +461,7 @@ WAIT_TAIL_LINES = 20  # model tools print their limit or sign-in message last, a
 def log_parts(log):
     """(stdout, stderr) of the agent in a run, read from its log; ('', '') when there is no log."""
     try:
-        text = Path(log).read_text(errors='replace').rpartition('\n--- stdout\n')[2] if log else ''
+        text = Path(log).read_text(errors='replace', encoding='utf-8').rpartition('\n--- stdout\n')[2] if log else ''
     except OSError:
         text = ''
     out, _, err = text.partition('\n--- stderr\n')
@@ -432,7 +515,7 @@ def held_sides(gh, cfg, me, issues, lately=None):
         try:
             if held and flow._time(held['until']) > now():
                 if held['side'] not in out or held['until'] > out[held['side']]['until']:
-                    out[held['side']] = {'why': held['why'], 'until': held['until']}
+                    out[held['side']] = {k: held[k] for k in ('why', 'until', 'since', 'told') if k in held}
             elif held and lately is not None and flow._time(held['until']) > now() - timedelta(minutes=LATELY_MINUTES):
                 lately[held['side']] = held['until']
         except (KeyError, ValueError):
@@ -481,7 +564,10 @@ def park_on_dropped(gh, cfg, issue, f, d, dropped):
     gh.comment(
         n,
         'Factory: needs a person. %s\n\n%s'
-        % (flow.park_reason(state, n, cfg), choicewords.choices_text(n, state, cfg)),
+        % (
+            flow.park_reason(state, n, cfg),
+            choicewords.choices_text(n, state, cfg, brief_rounds.before_recut(gh.comments(n), gh.login())),
+        ),
     )
     return (
         '#%d %s -> human: it needs %s, which was dropped' % (n, f['stage'], ', '.join('#%s' % x for x in dropped)),
@@ -567,7 +653,11 @@ def show_error_wait(gh, cfg, issue, rec, late, why):
         gh.comment(
             n,
             'Factory: needs a person. waited longer than %d minutes (%s)\n\n%s'
-            % (cfg['wait_deadline_minutes'], why, choicewords.choices_text(n, state, cfg)),
+            % (
+                cfg['wait_deadline_minutes'],
+                why,
+                choicewords.choices_text(n, state, cfg, brief_rounds.before_recut(gh.comments(n), gh.login())),
+            ),
         )
 
 
@@ -601,11 +691,12 @@ def _step(
     n = issue['number']
     on_main, manifest, carried = manifest_on_main(root, cfg), manifest_reader(root, cfg), carry_reader(root, gh, cfg)
     reqs, owner = reqs_reader(root, cfg), approvals.reader(root, cfg)
-    f = flow.facts(gh, cfg, issue, me, on_main, manifest, carried, reqs, owner)
+    consumed = consumed_reader(root, cfg)
+    f = flow.facts(gh, cfg, issue, me, on_main, manifest, carried, reqs, owner, consumed)
     act = f['active']
     gates_here = cfg.get('checks_on') != 'machine'  # on the machine the checks machine runs them, not this tick
     if gates_here and f['stage'] in ('spec', 'gate') and act and act['state'] == 'open' and gate(gh, cfg, root, f):
-        f = flow.facts(gh, cfg, issue, me, on_main, manifest, carried, reqs, owner)  # gates posted statuses: again
+        f = flow.facts(gh, cfg, issue, me, on_main, manifest, carried, reqs, owner, consumed)  # gates posted: again
     d = dict(
         flow.decide(f, cfg), handed=(held_by or {}).get('other:%s' % n) == controlled.OTHER
     )  # the owner's hand-over
@@ -656,7 +747,9 @@ def _step(
         state['human_why'] = d['note']  # a later pass has no note of its own: the card keeps why it stopped
     elif d['stage'] != 'human':
         state.pop('human_why', None)
-    if d.get('hold') and not state.get('parked'):  # a record that cannot be trusted: the owner is offered retry or drop
+    if d.get('hold') is True and not state.get(
+        'parked'
+    ):  # a record that cannot be trusted: the owner is offered retry or drop
         side = 'build' if f.get('spec_landed') else 'spec'
         state.update(parked=side, parked_from=side, parked_why='wait', offered=True)
     note = d['note']
@@ -690,6 +783,10 @@ def _step(
     ):
         if k in d:
             state[k] = d[k]
+    if d.get('parked_why') == 'closed' and d.get('closed_pr'):  # who closed the pull request, as GitHub's events say
+        from reporting import queuewords
+
+        state['closed_why'] = queuewords.closed_by(gh, cfg, queuewords.closer(gh, d['closed_pr']))
     if d.get('last_fail_line'):  # the same failure on other cards is what circling looks for
         circle.note(gh, cfg, root, n, d['last_fail_line'], d.get('fail_text', ''))
     if d.get('failed_head') and d.get('run') and (d.get('fail_text') or d.get('note')):  # what the last attempt got
@@ -698,23 +795,46 @@ def _step(
         kept = [x for x in (state.get('tried') or {}).get(side, []) if isinstance(x, str)]
         state['tried'] = dict(state.get('tried') or {}, **{side: (kept + [line] * (line not in kept[-1:]))[-TRIED:]})
         d = dict(d, tried=state['tried'])  # this attempt's prompt is told it too
-    if f.get('reqs') is not None and 'req_sig' not in state:  # the requirements this card is built under
+    old = '_v' not in (state.get('req_sig') or {'_v': 1}) and not flow.requirements_changed(f)  # from before version 2
+    if f.get('reqs') is not None and ('req_sig' not in state or old):  # the requirements this card is built under
         state['req_sig'] = f['reqs']
+    seeded = f.get('brief_seen') is None and not state.get('brief_seen') and (f['pr'] or f['spec_pr'])
+    if d.get('brief_line') or (seeded and state.get('ledger')):  # (a state from before the history is left as it is)
+        # the brief the reviewers will be shown is the card's now: a card re-cut for a changed brief, or one from before
+        # the line existed (seeded, and nothing voided)
+        gh.comment(n, brief_guard.line(f['brief_sig'], 'reopen' if d.get('brief_line') else 'seen'))
+        state['brief_seen'] = f['brief_sig']  # a word, not a count: no counter reads it
     for pr_number in d.get('void', ()):  # approvals of a version built under the old requirement no longer count
-        gh.dismiss_reviews(pr_number, d['note'])
+        gh.dismiss_reviews(pr_number, d['note'], states=('APPROVED',))  # a person's block is never taken off here
         # and so do the owner's records for that version: a comment on the card, where the merge job reads it
         gh.comment(n, flow.void_line(gh.pr(pr_number)['head']['sha']))
+    if d.get('ask_head'):  # the one more ask of a reviewer whose change request named no blocker
+        state['advisory_asked'] = [*state.get('advisory_asked', []), d['ask_head']][-10:]
+    if isinstance(
+        d.get('hold'), tuple
+    ):  # a predecessor's defect holds the card: one line on the ledger for each head and guarantee
+        gh.comment(n, ledger.hold_line(*d['hold']))
+    if d.get('defect'):  # an inherited defect: one linked card for its cause, whoever finds it
+        link_defect(gh, cfg, n, state, d['defect'])
+    if d.get('advisory') and act and act['state'] == 'open':
+        suggest(gh, cfg, n, state, act['head'], d['advisory'])
     if d.get('other'):  # the other model family's one run for this side
         state['other_' + d['other']] = True
     if d.get('decide'):  # the planning side's one look at a spec that ran out of rounds
         state['decided_' + d['decide']] = True
     if d.get('recut'):  # the planning side's one re-cut of this task; a person's `simpler` allows one more
         state['recut_used'] = True
+        gh.comment(n, brief_rounds.recut_line(brief_rounds.builds(gh.comments(n), me)))  # the tries before it, said
         if d.get('must_narrow'):
             state['simpler_cut'] = True
-    if d.get('fresh'):  # a narrowed task: a fresh set of build attempts, once per card
+    if d.get(
+        'fresh'
+    ):  # a narrowed task: fresh build attempts, once per card, and with the owner's `simpler` fresh rounds
+        kept = () if d['fresh'] == 'all' else ('rounds',)  # the review rounds already used stay used
+        gh.comment(n, brief_rounds.recut_line(brief_rounds.builds(gh.comments(n), me), landed=True))  # the park says it
         for k in ('fails', 'rounds'):
-            gh.comment(n, 'Factory count: %s reset' % k)
+            if k not in kept:
+                gh.comment(n, 'Factory count: %s reset' % k)
         for k in (
             'fails',
             'rounds',
@@ -727,8 +847,9 @@ def _step(
             'trees',
             'tried',
         ):
-            state.pop(k, None)
-    attempt_key, stopped, gap = None, False, ''
+            if k not in kept:
+                state.pop(k, None)
+    attempt_key, stopped, gap, written = None, False, '', set()
     if d['run']:
         refused(quiet, '')
         before = flow.progress_key(f)
@@ -747,8 +868,13 @@ def _step(
             else:
                 cwd = root
             ev = evidence.gather(gh, cfg, root, issue, f, d['run']) if d['run'] in agents.REVIEW_ROLES else None
+            if d['run'] in agents.REVIEW_ROLES and d['run'] != 'plan_checker':  # the brief the reviewers are shown
+                gh.comment(n, brief_guard.line(f['brief_sig'], d['run']))
+                state['brief_seen'] = f['brief_sig']  # a word, not a count: no counter reads it
             # the prompt only; the card keeps the short note
             feedback, untrusted = retry_feedback(gh, cfg, root, d, f, note)
+            if d.get('readback'):  # the second asking says what the first named that the code does not show
+                feedback, untrusted = f['state'].get('readback_again', ''), False
             other = d.get('other') or d.get('family') == 'other' or d.get('handed')
             side = side_of(cfg, d['run'])
             judge = (cfg['models'].get((cfg.get('other_family') or {}).get(side) if other else side) or {}).get(
@@ -768,7 +894,8 @@ def _step(
                 mapsec=agents.map_section(root, cfg, d['run'], issue),
                 stale=agents.stale_section(root, cfg, d['run'], issue),
                 codenotes=notes.for_task(root, cfg, notes.task_paths(f, issue))
-                + (beside.for_prompt(gh, cfg, me, notes.task_paths(f, issue)) + notes.for_card(gh, cfg, n)),
+                + (beside.for_prompt(gh, cfg, me, notes.task_paths(f, issue)) + notes.for_card(gh, cfg, n))
+                + f['readback_block'],
                 family=judge or '',  # the family this run is launched on: its review's first line says so
             )
             text += agents.part_note(cwd)  # a part of a very large project says so, and how to have the whole
@@ -778,7 +905,17 @@ def _step(
             why = halts.hold(gh, cfg, root) or halted(root)
             if why:
                 return '#%d halted before %s started: %s' % (n, d['run'], why), False, False
-            pre = dict(f['state'], **{k: state[k] for k in ONE_SHOTS if k in state})
+            for k in sorted(
+                set(counted) & set(brief_rounds.ROUND_KEYS)
+            ):  # a review round goes on the record before the
+                # agent starts, once per rejected head: the verdict was given, whatever becomes of the run it starts
+                head = d.get('failed_head') or ''
+                if head and brief_rounds.counted(gh.comments(n), me, head, k):
+                    state[k] -= 1  # the ledger has it, and the state was read up to the ledger: counted once, not twice
+                else:
+                    gh.comment(n, brief_rounds.line(k, head))
+                written.add(k)
+            pre = dict(f['state'], **{k: state[k] for k in (*ONE_SHOTS, *HEAD_KEYS, *written) if k in state})
             if not pre.get('ledger'):  # a state written before the history: its counts are carried onto the history
                 led = flow.ledger(gh.comments(n), me)
                 for k in flow.COUNTERS:
@@ -803,7 +940,9 @@ def _step(
             line = card.start_line(cfg, notes.task_paths(f, issue))  # an infra card where agents run on this computer
             if line and not said_already(gh, n, line):
                 gh.comment(n, 'Factory: %s' % line)
-            if not (d.get('recut') or d.get('reopen')):  # one attempt, on the record before the agent starts
+            if d.get('readback'):  # no attempt of the builder: its own line, before the run, so a death is one asking
+                gh.comment(n, readback_words.started())
+            elif not (d.get('recut') or d.get('reopen')):  # one attempt, on the record before the agent starts
                 key = flow.SIDES[flow.task_side(d['run'])][0]
                 gh.comment(n, 'Factory attempt: %s +1 (%s, started)' % (key, d['run']))
                 attempt_key = key  # only once it is on the record: a write that failed is not voided
@@ -842,6 +981,8 @@ def _step(
             try:  # the runner's own notes on a run that happened: a GitHub error on them is not the run's failure
                 gh.comment(n, 'Factory run ended: %s' % d['run'])  # first: not cut off, else it reads as died
                 notes.file_question(gh, cfg, n, log, root)  # a run's question is filed by the runner, not the agent
+                if d.get('readback') and ok:
+                    read_back(gh, cfg, root, n, issue, f, state, log, me)
                 if log:  # what the run used, on its card: the day's limit adds these up (use.py)
                     use.record(gh, n, run['tool'], tokens, minutes)
                 gh.comment(n, line)  # the run's name and result
@@ -887,7 +1028,7 @@ def _step(
                     break  # taken for a stranger's (never recorded) and its card waits for good
                 github.WAIT(2)
             adopt.record_openings(gh, cfg, n, before_prs)
-        after = flow.facts(gh, cfg, gh.issue(n), me, on_main, manifest, carried, reqs, owner)
+        after = flow.facts(gh, cfg, gh.issue(n), me, on_main, manifest, carried, reqs, owner, consumed)
         if started and d['run'] == 'plan_checker' and ok:  # what the checker said of these files, kept with them
             said = after['check_reviews'].values()
             state['plan_verdict'] = 'changes' if 'changes' in said else 'approved' if 'approved' in said else ''
@@ -912,9 +1053,8 @@ def _step(
                 state[k] = f['state'].get(k, 0)
             if d.get('other'):  # the other family has not really tried yet
                 state.pop('other_' + side, None)
-            note, late = flow.start_wait(
-                state, cfg, waited, flow.reset_time(said_by_tool) if waited == 'usage limit' else None
-            )
+            told = flow.reset_time(said_by_tool) if waited == 'usage limit' else None  # the tool's own reset time
+            note, late = flow.start_wait(state, cfg, waited, told)
             if waited in cfg['network_waits']:
                 state['net_waits'] = state.get('net_waits', 0) + 1
                 if state['net_waits'] > cfg['network_wait_max']:
@@ -923,7 +1063,13 @@ def _step(
                     note += ' (the fourth network wait in a row counts as one attempt)'
             if waited in cfg['side_waits']:
                 model_side = run_side(cfg, d)
-                state['side_wait'] = {'side': model_side, 'why': waited, 'until': state['wait_until']}
+                state['side_wait'] = {
+                    'side': model_side,
+                    'why': waited,
+                    'until': state['wait_until'],
+                    'since': state.get('wait_since', ''),  # what the page says the side has been waiting for
+                    'told': bool(told and told > now()),
+                }
                 if side_holds is not None:
                     side_holds[model_side] = {'why': waited, 'until': state['wait_until']}
             if late:
@@ -931,14 +1077,14 @@ def _step(
                 d = dict(d, stage='human')
                 note = 'waited longer than %d minutes (%s)' % (cfg['wait_deadline_minutes'], note)
         elif not ok:
-            if not (d.get('recut') or d.get('reopen')) and (
+            if not (d.get('recut') or d.get('reopen') or d.get('readback')) and (
                 fails not in counted or d.get('other')
             ):  # a retry counted is one, not two
                 state[fails] = state.get(fails, 0) + 1
             note = '%s failed (%s)' % (d['run'], note or 'it exited with an error')
         elif (
             flow.progress_key(after) == before
-            and not (d.get('recut') or d.get('reopen'))
+            and not (d.get('recut') or d.get('reopen') or d.get('readback'))
             and (fails not in counted or d.get('other'))
         ):
             state[fails] = state.get(fails, 0) + 1
@@ -985,13 +1131,17 @@ def _step(
     if offer:
         state['offered'] = True
     for k in flow.COUNTERS:  # what changed in the counters goes on the record the count is read from
-        rise = state.get(k, 0) - f['state'].get(k, 0) - (1 if k == attempt_key else 0)
+        rise = state.get(k, 0) - f['state'].get(k, 0) - (1 if k == attempt_key else 0) - (1 if k in written else 0)
         if (
             rise < 0 and k == attempt_key
         ):  # the run counted for nothing (it worked, or it was a wait): the attempt posted before it is void
             gh.comment(n, 'Factory attempt: %s -1 (void)' % k)
         for _ in range(max(rise, 0)):
-            gh.comment(n, 'Factory count: %s +1' % k)
+            head = d.get('failed_head') or d.get('verdict_head') or ''
+            if head and brief_rounds.counted(gh.comments(n), me, head, k):
+                state[k] -= 1  # on the ledger already, and the state was read up to it: counted once
+            else:
+                gh.comment(n, brief_rounds.line(k, head))
     moved = set_stage(gh, issue, d['stage'])
     if state != f['state'] or (moved and (d['stage'] == 'human' or not f['state_comment'])):
         state['ledger'] = 1
@@ -1005,7 +1155,10 @@ def _step(
         gh.comment(
             n,
             'Factory: needs a person. %s%s'
-            % (safe(note, 600) + '\n\n' if note else '', choicewords.choices_text(n, state, cfg)),
+            % (
+                safe(note, 600) + '\n\n' if note else '',
+                choicewords.choices_text(n, state, cfg, brief_rounds.before_recut(gh.comments(n), me)),
+            ),
         )
     elif d['stage'] == 'human' and note and (moved or (d.get('say') and not said_already(gh, n, note))):
         gh.comment(n, 'Factory: needs a person. %s' % safe(note, 600))
@@ -1156,12 +1309,14 @@ def release(gh, cfg, n, choice=None, manifest=None):
         'arrangement',
         'unguarded',
         'blocked',
+        'planless',
     )  # no attempt: retry
     closed_park = state.get('parked_why') == 'closed'
     plan_park = state.get('parked_why') == 'plan'
     dep_park = state.get('parked_why') == 'dropped_dep'
+    odd_park = state.get('parked_why') in ('advisory', 'inherited', 'readback')  # no blocker, a predecessor's defect...
     parked = flow.stage_of(issue) == 'human' and side in flow.SIDES and stage in flow.STAGES
-    out = parked and (wait_park or plan_park or dep_park or flow.out_of_attempts(state, n, cfg, side))
+    out = parked and (wait_park or plan_park or dep_park or odd_park or flow.out_of_attempts(state, n, cfg, side))
     choice = choice or ('retry' if wait_park else 'drop' if dep_park else 'more')
     if choice not in CHOICES:
         raise FactoryError('release: --choice is one of %s' % ', '.join(CHOICES))
@@ -1179,8 +1334,12 @@ def release(gh, cfg, n, choice=None, manifest=None):
         raise FactoryError(
             'card #%d is a plan the checker still questions: choose more (keep going), accept or drop' % n
         )
-    if choice == 'accept' and not plan_park:
-        raise FactoryError('card #%d is not a plan waiting for that choice' % n)
+    if odd_park and choice not in ('drop', 'accept'):
+        raise FactoryError(
+            'card #%d waits on a review that names no blocker (or a predecessor): choose accept or drop' % n
+        )
+    if choice == 'accept' and not (plan_park or odd_park):
+        raise FactoryError('card #%d is not waiting for that choice' % n)
     if choice == 'accept' and 'accept' not in flow.allowed_choices(state, cfg):
         raise FactoryError("card #%d: only the owner's record can accept a plan with questions open" % n)
     if not wait_park and choice == 'retry':
@@ -1202,6 +1361,20 @@ def release(gh, cfg, n, choice=None, manifest=None):
         state['plan_rounds'] = 0
         said = 'Chosen by a person: keep going with the plan checker'
         result = '#%d released: the plan goes on, back to %s' % (n, stage)
+    elif choice == 'accept' and was_why == 'readback':
+        gh.comment(n, 'Factory readback: ok (accepted by a person)')  # the build goes on; nothing more was checked
+        said, result = 'Chosen by a person: the read-back stands as it is', '#%d accepted, back to %s' % (n, stage)
+    elif choice == 'accept' and odd_park:  # the review stands as advice: its head is not asked again
+        pr = (gh.prs_for_branch((flow.branch if side == 'build' else flow.spec_branch)(n)) or [None])[-1]
+        if not pr:
+            raise FactoryError('card #%d has no pull request of this side to accept (drop it, or ask again)' % n)
+        who = [cfg['accounts'].get(k) or '' for k in ('reviewer', 'reviewer2')]
+        for line in flow.accept_advisory(gh, cfg, pr['number'], [a for a in who if a]) or [
+            ledger.accepted_line(pr['head']['sha'])
+        ]:
+            gh.comment(n, line)
+        said = 'Chosen by a person: the review is accepted as it stands, and this version is not asked again'
+        result = '#%d accepted as it stands, back to %s' % (n, stage)
     elif choice == 'accept':
         state['plan_accepted'] = state.get('plan_tree')
         said = 'Chosen by a person: the plan is accepted as it stands; the owner still approves that version'
@@ -1226,6 +1399,7 @@ def release(gh, cfg, n, choice=None, manifest=None):
         if closed_park:  # the pull request that was closed by hand is history from here
             state['closed_ok'] = state.get('closed_pr', 0)
             state.pop('closed_pr', None)
+            state.pop('closed_why', None)
             said = 'Released by a person: a new pull request will be opened; the closed one is left alone'
     elif choice == 'simpler':  # nothing runs on the old spec: the re-cut narrows the task
         state['simpler'] = True
@@ -1252,6 +1426,17 @@ def release(gh, cfg, n, choice=None, manifest=None):
         gh.add_labels(n, ['dropped'])
         gh.close_issue(n)
     return result
+
+
+def reconnect(gh, cfg, n, comments, attempt, me):
+    """A run that was cut off (a Ctrl-C, a crash) is voided: the open pull requests a factory account made on the card's
+    branches at or after that attempt's newest `started` line are recorded as the runner's own, so the next pass goes on
+    with them, not refuses them as "opened by someone else". Only on a project being adopted, where the record is what
+    a pull request is trusted by."""
+    since = flow.started_at(comments, me, attempt) if cfg.get('project') == 'existing' else ''
+    for pr in adopt.unrecorded_factory_prs(gh, cfg, n) if since else ():
+        if pr.get('state', 'open') == 'open' and (pr.get('created_at') or '') >= since:
+            adopt.record_opening(gh, n, pr['number'])
 
 
 @one_pass
@@ -1335,6 +1520,7 @@ def _tick(gh, cfg, root, card=None, **kw):
             comments = gh.comments(issue['number'])
             dead = flow.dead_run(comments, me)
             if dead:  # a run the machine or the runner cut off: it was not the task's attempt
+                reconnect(gh, cfg, issue['number'], comments, dead, me)  # what it opened is ours
                 gh.comment(issue['number'], 'Factory attempt: %s -1 (void: %s)' % (dead, flow.DIED))
                 comments = gh.comments(issue['number'])
             wait = flow.read_state(comments, me)[1]
@@ -1446,7 +1632,7 @@ def ci_refused(env=None):
 
     env = os.environ if env is None else env
     if marks := [k for k in family.CI_MARKERS if str(env.get(k, '')).lower() not in ('', '0', 'false')]:
-        return family.SHARED % marks[0]
+        return family.SHARED % marks[0] + family.LOCAL_DEV * (marks[0] in ('NETLIFY', 'VERCEL'))
 
 
 def loop(gh, cfg, root, interval=300, once=False, card=None, out=print, **kw):

@@ -1,0 +1,1 @@
+The large adoption walk now says what the kit does since the factory's own spec change is no longer said to wait for the cut-over, and the stand-in builder in the first-day walks no longer writes a file outside the task's approved paths, so its build passes where it used to fail three times.

@@ -59,11 +59,11 @@ Built now: the other family's review of every risky build and the hidden checks 
 
 ### KI-12
 
-No build: the limit stays stated; the first real runs show how often a weak spec lands, and 1.0 is reviewed against them.
+Narrowed in 0.9.3, not lifted: a spec's acceptance line that names no test, command or check is refused, and a plan's is noted (the setting `plan_acceptance`); what a named test or command proves is not judged, and 1.0 is reviewed against the first real runs.
 
 ### KI-13
 
-No build: the setting and the profile exist; 1.0 is reviewed against the real runs.
+No build: the plain-build check follows `jobs.checker.side`, not the profile or `require_two_families`; 1.0 is reviewed against the real runs.
 
 ### KI-14
 
@@ -95,7 +95,7 @@ Built now: doctor and the plan step refuse a plan, show or apply command that na
 
 ### KI-21
 
-Planned for 0.9.x, documentation: the threat model and the known issues say what still trusts a reviewer-token holder and the runner's account. Planned for 0.10.0, with the GitHub App: the line that names a review's family is written by one place only.
+Planned for 0.9.x, documentation: the threat model and the known issues say what still trusts a reviewer-token holder and the runner's account, and that GitHub accepts the required `factory/*` checks from any account with write access while the kit's own landing and checks look at who posted them. Planned for 0.10.0, with the GitHub App: the line that names a review's family is written by one place only.
 
 ### KI-22
 
@@ -159,7 +159,7 @@ Planned for 0.10.0: refuse a program that names the work area's git folder and r
 
 ### KI-37
 
-Planned for 0.9.x: the guide gives the owner the choice of a pull request trigger and the page says what each costs; no default is changed.
+Planned for 0.9.x: the guide gives the owner the choice of a pull request trigger and the page says what each costs (publishing guide, step 5); no default is changed.
 
 ### KI-38
 
@@ -175,7 +175,7 @@ Planned for 0.10.0: the records that stay on one computer are written where a ta
 
 ### KI-41
 
-Planned for 0.10.0: a table is cut into one requirement for each row, with a test, where the table's rows are what a requirement names.
+Built in 0.9.3: a table with a header and a rule line is cut into one requirement for each row (the header is none), and a table made one requirement before stays as it was, with its rows beside it marked `row of R-n`, until a replan names the rows. What is left: a table in HTML, or with an escaped `|` in a cell, is one unit, and the old table's requirement is retired only by that replan.
 
 ### KI-42
 
@@ -191,7 +191,7 @@ No build: the guard reads what a command names, and the limit is stated with its
 
 ### KI-45
 
-No build: the options of ordinary tools are not judged by design; the page lists what is judged, and a report of a loader option that is missing from the list is added to it.
+No build: the options of ordinary tools are not judged by design; the threat model's section on a tool's own options lists what is judged, read by a test from the guard's own tables, and a report of a loader option that is missing from the list is added to it.
 
 ### KI-50
 
@@ -283,7 +283,7 @@ Planned for 0.9.3: a section supplied in a reply reaches the review roles as wel
 
 ### KI-71
 
-Planned for 0.9.3: a change to any of those fields sends an approved card back.
+Fixed in 0.9.3: a change to the requirements, the dependencies, the must-not and undo lines or the risk of an approved task sends its card back, a task moved to another wave keeps its card, and a risk label is added, never removed by the queue: a risk the wave stops naming is said once on the card for an owner to act on.
 
 
 ### KI-72
@@ -318,4 +318,49 @@ Planned for 0.9.3: the cost line counts only the runs of the wave's own cards.
 
 ### KI-78
 
-Planned for 0.9.3: a review sends the work back only when it names a blocker.
+Fixed by P2 in 0.9.3: a review sends the work back only when it names a blocker (`docs/program/BUILD-0.9.3-C.md`). A review that names none is asked once more, then the owner accepts it or drops the card, and its remarks go on one follow-up card. What remains: a nit written as a valid blocker line still costs a round, any `R-<n>` is accepted on a card that did not come from a wave file, and a plan's review keeps the old reading.
+
+### KI-79
+
+Fixed in 0.9.3: the hours a card took are said as unknown when the landing is dated before the card was opened, never as a negative number.
+
+### KI-80
+
+Planned for 0.9.4: a read-only line of the doctor that lists the cards marked done whose merged pull request has a base other than the project's own main. It changes nothing; no card already done is re-judged.
+
+### KI-85
+
+Planned for 0.9.4: narrow what the planning chat's terminal holds; the plan is written when the row is taken up. Until then the first-hour guide gives the advice in the row.
+
+### KI-86
+
+Planned for 0.9.4: the owner's home folder is found without a password database on Windows, before agents run there.
+
+### KI-87
+
+Planned for 0.9.4: a step shares the lists an earlier step of the same pass has already read, taking care that a question card opened meanwhile is not shown a step late.
+
+### KI-88
+
+Planned for 0.9.4: the analysis leaves the files hidden from agents out of what it reads and gives, and a paragraph or a note kept from one before it was hidden is not given.
+
+### KI-89
+
+Planned for 0.9.4: set-up and `doctor` say in one plain line when the project's folder belongs to another login, and what to do: clone it from GitHub into a folder of the login that runs the kit.
+
+### KI-81
+
+Partly built in 0.9.3: a tool whose name is a shell and that is not `Bash` is blocked by its name, on every system (the rule `shell-tool`); a tool the guard does not list, such as `WebFetch`, stays unjudged, and a table of the other tools, each named and judged, is a separate task for 0.9.3.
+
+### KI-82
+
+Planned for 0.9.x: the first real run, on a practice repository with real model tools and a real GitHub, right after 0.9.3 is published and before 1.0.0; the row and the README's status line change when it has happened.
+
+### KI-83
+
+Planned for 0.9.4: with the review-verdict limit, a card that stopped at it ends as `verdicts`, which counts as a failed candidate of its goal (`planning/goals.py` keeps the row, and a test keeps it unwritten until then).
+
+### KI-84
+
+Planned for 0.9.4: `protect --apply` checks that GitHub offers protection before it proposes the owners file, so a refusal leaves no pull request behind.
+

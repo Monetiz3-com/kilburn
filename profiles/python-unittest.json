@@ -23,5 +23,6 @@
   "all_cmd": "python3 -m unittest discover -s tests -p \"test_*.py\"",
   "passing_test": {
     ".py": "import unittest\n\n\nclass Stub(unittest.TestCase):\n    def test_stub(self):\n        pass\n"
-  }
+  },
+  "rerun": "unittest"
 }

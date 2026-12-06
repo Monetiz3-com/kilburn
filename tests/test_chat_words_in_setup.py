@@ -38,6 +38,8 @@ BASE = (  # what a person at a terminal types for the questions a test is not ab
     ('signed in with', 'acme-runner'),
     ('approve under', 'acme-owner'),
     ('could not find how', 'make test'),
+    ('Can this project', 'no'),  # Enter alone asks again, so a person types an answer
+    ('When a change is merged', 'no'),
 )
 WORKFLOW = 'name: ship\non: push\njobs:\n  go:\n    steps:\n      - run: aws s3 sync . s3://live\n'
 
@@ -103,7 +105,7 @@ class TheOwnersOwnWordsAreNeverTakenFromAFile(Setup):
             self.assertFalse((self.root / '.factory' / 'config.json').exists(), key)
 
     def test_a_typed_key_missing_from_the_file_is_asked_at_the_terminal(self):
-        replies = iter(['practice', '', 'y', 'n'])  # the mode, what goes live, write, send
+        replies = iter(['practice', 'no', 'y', 'n'])  # the mode, what goes live, write, send
         asked = []
 
         def ask(prompt):
@@ -224,11 +226,11 @@ class TheDeployQuestion(Setup):
 
     def test_a_deploy_workflow_fills_the_answer_with_yes_prints_the_signs_and_the_hazard_line(self):
         self.deploy_workflow()
-        self.refused(says=[('Write it', 'y'), ('Send the', 'n')])
+        self.refused(says=[('When a change', 'yes'), ('Write it', 'y'), ('Send the', 'n')])
         text = self.said()
         self.assertIn('Files that can put this project live: .github/workflows/ship.yml.', text)
         self.assertTrue([q for q in self.asked if q.startswith('When a change is merged here')], self.asked)
-        self.assertIn('[yes]', [q for q in self.asked if q.startswith('When a change')][0])
+        self.assertNotIn('[', [q for q in self.asked if q.startswith('When a change')][0])  # no answer is pre-filled
         self.assertFalse([q for q in self.asked if q.startswith('\nWrite')])  # refused before Write it is asked
 
     def test_not_sure_counts_as_yes_and_a_project_with_no_sign_is_not_warned(self):

@@ -18,7 +18,7 @@ from unittest import mock
 
 from fake import CFG
 from helpers import needs_sockets, repo_with_origin, sh
-from sfk import relay, relay_client
+from sfk import adapters, relay, relay_client
 from sfk.common import FactoryError
 
 GH_SECRET = 'ghp_' + 'B' * 36
@@ -368,6 +368,120 @@ class LaunchTest(unittest.TestCase):
         self.assertEqual(out['env']['ANTHROPIC_API_KEY'], relay.PLACEHOLDER)
         self.assertTrue(out['env']['ANTHROPIC_BASE_URL'].startswith('http://127.0.0.1:'))
         self.assertIn('"op": "push"', log.read_text())
+
+    @needs_sockets
+    def test_a_runtime_declared_in_each_prompt_mode_gets_its_prompt_through_the_relay(self):
+        """The documented way to add another tool works behind the relay: the prompt arrives intact whether the tool
+        reads it from its input, an argument or a file, and the run's prompt file is private."""
+        agent = (
+            'import json, os, sys\n'
+            'a = sys.argv[1:]\n'
+            'inp = sys.stdin.read()\n'
+            "if a[:1] == ['--prompt-file']:\n"
+            "    got = open(a[1], encoding='utf-8').read(); mode = oct(os.stat(a[1]).st_mode & 0o777); path = a[1]\n"
+            "elif a[:1] == ['--prompt']: got = a[1]; mode = ''; path = ''\n"
+            "else: got = inp; mode = ''; path = ''\n"
+            "out = {'got': got, 'mode': mode, 'stdin': inp, 'path': path}\n"
+            "open(os.environ['DUMP'], 'w', encoding='utf-8').write(json.dumps(out))\n"
+        )
+        for mode, command in (
+            ('stdin', []),
+            ('arg', ['--prompt', '{prompt}']),
+            ('file', ['--prompt-file', '{prompt_file}']),
+        ):
+            with self.subTest(mode=mode):
+                tmp, root = repo_with_origin()
+                work = tmp / 'work'
+                sh('git', 'clone', '-q', str(tmp / 'origin.git'), str(work))
+                script = tmp / 'agent.py'
+                script.write_text(agent)
+                dump = tmp / 'dump.txt'
+                cfg = copy.deepcopy(CFG)
+                cfg['relay'] = True
+                cfg['sandbox'] = {'model_access': 'relay'}
+                cfg['models']['secondary'] = dict(
+                    cfg['models']['secondary'], runtime='command', command=[sys.executable, str(script)] + command,
+                    prompt=mode,
+                )  # fmt: skip
+                env = dict(ENV, DUMP=str(dump))
+                cfg['agent_env'] = list(cfg['agent_env']) + ['DUMP']
+                rl = relay.Relay(cfg, root, environ=env, remote=str(tmp / 'origin.git'))
+                with mock.patch.dict(os.environ, env):
+                    ok, log = relay.launcher(cfg, root, relay=rl)(
+                        cfg, 'builder', 'Build "task" 4.\n$HOME é', work, root / 'runs' / '4'
+                    )
+                self.assertTrue(ok, log.read_text())
+                out = json.loads(dump.read_text(encoding='utf-8'))
+                got = out['got']
+                self.assertTrue(got.startswith('Build "task" 4.\n$HOME é'), got)
+                self.assertIn('factory relay acts for you', got)
+                self.assertEqual(out['mode'], '0o600' if mode == 'file' else '')
+                self.assertEqual(out['stdin'], got if mode == 'stdin' else '')  # a tool that does not read it gets none
+                if mode == 'file':
+                    self.assertFalse(Path(out['path']).exists())  # the private copy does not stay after the run
+
+    @needs_sockets
+    def test_a_runtime_wired_by_a_flag_is_started_with_the_guards_hook_through_the_relay(self):
+        """Without the flag a relayed Claude agent would start with no guard of the kit's."""
+        tmp, root = repo_with_origin()
+        work = tmp / 'work'
+        sh('git', 'clone', '-q', str(tmp / 'origin.git'), str(work))
+        script = tmp / 'agent.py'
+        script.write_text(
+            'import json, os, sys\nopen(os.environ["DUMP"], "w").write(json.dumps(sys.argv[1:]))\nsys.stdin.read()\n'
+        )
+        dump = tmp / 'dump.json'
+
+        class Flagged(adapters.Adapter):
+            name = 'test-flagged'
+            default_command = [sys.executable, str(script)]
+            hook_via = 'settings'
+
+        adapters.register(Flagged)
+        self.addCleanup(adapters.RUNTIMES.pop, 'test-flagged', None)
+        cfg = copy.deepcopy(CFG)
+        cfg['relay'] = True
+        cfg['sandbox'] = {'model_access': 'relay'}
+        cfg['models']['secondary'] = dict(
+            cfg['models']['secondary'], runtime='test-flagged', command=[sys.executable, str(script)]
+        )
+        env = dict(ENV, DUMP=str(dump))
+        cfg['agent_env'] = list(cfg['agent_env']) + ['DUMP']
+        rl = relay.Relay(cfg, root, environ=env, remote=str(tmp / 'origin.git'))
+        with mock.patch.dict(os.environ, env):
+            ok, log = relay.launcher(cfg, root, relay=rl)(cfg, 'builder', 'Build.', work, root / 'runs' / '4')
+        self.assertTrue(ok, log.read_text())
+        argv = json.loads(dump.read_text())
+        self.assertEqual(argv[0], '--settings', argv)
+        self.assertIn('hooks', json.loads(argv[1]))
+
+    @needs_sockets
+    def test_the_prompt_file_does_not_stay_when_the_wrap_afterwards_fails(self):
+        tmp, root = repo_with_origin()
+        work = tmp / 'work'
+        sh('git', 'clone', '-q', str(tmp / 'origin.git'), str(work))
+        script = tmp / 'agent.py'
+        script.write_text('import sys\nsys.stdin.read()\n')
+        cfg = copy.deepcopy(CFG)
+        cfg['relay'] = True
+        cfg['sandbox'] = {'model_access': 'relay'}
+        cfg['models']['secondary'] = dict(
+            cfg['models']['secondary'], runtime='command', command=[sys.executable, str(script), '{prompt_file}'],
+            prompt='file',
+        )  # fmt: skip
+
+        def wrap(argv, env, session, cwd, note, prompt_file=None):
+            def done(_result):
+                raise RuntimeError('the box could not be cleaned up')
+
+            return argv, env, note, done
+
+        rl = relay.Relay(cfg, root, environ=ENV, remote=str(tmp / 'origin.git'))
+        run = root / 'runs' / '4'
+        with mock.patch.dict(os.environ, ENV), mock.patch('sfk.sandbox.require', lambda *a: None):
+            with self.assertRaises(RuntimeError):
+                relay.launcher(cfg, root, relay=rl, wrap=wrap)(cfg, 'builder', 'Build.', work, run)
+        self.assertEqual(list(run.rglob('prompt.txt')), [])
 
     def test_card_comes_from_the_runners_log_directory(self):
         self.assertEqual(relay.card_of(Path('x/.factory/runs/12')), 12)

@@ -1,0 +1,1 @@
+The demo, first-hour and install-from-a-chat pages say what a real run will show instead of repeating that nothing has been shown, and the voice records no longer tell a writer to say a second model family reviewed the kit's own changes. A new test holds the wording.

@@ -23,6 +23,7 @@ RULES = {
     'repo': 'acme/widgets',
     'local_origin': True,  # the tests' origin is a folder
     'merge_mode': 'job',
+    'readback': 'off',  # the read-back before a build has its own tests
     'spec_design': 'off',  # tests of other rules grade plain contracts; the design part's own tests turn it on
     'accounts': {
         'builder': 'bot-build',

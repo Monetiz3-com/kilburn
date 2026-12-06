@@ -1,0 +1,1 @@
+The checks workflow no longer cancels itself on a hosted runner: the fast set gets ninety minutes and the full set four hours, because a hosted runner has two cores and the fast set takes about twenty minutes on four. Both actions it uses move to releases that run on Node 24, each pinned by its full commit hash.

@@ -236,7 +236,9 @@ class Queue(unittest.TestCase):
         self.gh.issues_[1]['state'] = 'closed'  # closed by a person: not landed, not dropped
         lines = self.run_queue()
         why = next(x for x in lines if 'w1/c' in x)
-        self.assertIn('closed by hand', why)
+        self.assertIn(
+            'closed, and GitHub did not say by whom', why
+        )  # no closer is named: it is not said to be a person
         self.assertIn('reopen', why)
         self.assertNotIn((3, 'w1/c'), self.open_cards())
 

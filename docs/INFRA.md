@@ -1,12 +1,12 @@
 # Infrastructure: what the factory does with AWS and Cloudflare, and what you approve
 
-> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
+> **Kilburn**: From functional spec to finished software.
 
-This page is for the owner. It says, in plain words, what the factory does with the cloud resources your project runs
-on (servers, databases, buckets, DNS records), what only you can approve, what is refused outright, and the one-time
-set-up. **The role template `cloud/infra-roles.json` and this page have not been run in a real account.** They were
-written and tested against stand-ins only. Treat the first set-up as a trial: read each role against your provider's
-own documentation and expect to correct some of it.
+This page gets you, in plain words, what the factory does with the cloud resources your project runs on (servers,
+databases, buckets, DNS records), what only you can approve, what is refused outright, and the one-time set-up, for the
+owner. **The role template `cloud/infra-roles.json` and this page have not been run in a real account.** They were
+written and tested against stand-ins only. Treat the first set-up as a trial: read each role against your provider's own
+documentation and expect to correct some of it.
 
 ## What the factory does
 
@@ -31,7 +31,11 @@ own documentation and expect to correct some of it.
    step,** with the apply role. The kit applies infrastructure once, at the step before staging, to the one account the
    command names; it does not apply it again at production: a project with a separate production account runs that
    through its own production_cmd. If the account changed since the plan, the page says: "the account changed
-   since the plan, so nothing was applied: make the change again so that it is planned again".
+   since the plan, so nothing was applied: a new plan <hash> was made and needs your yes": the kit makes the new plan
+   itself and puts it on the change's pull request. A yes is for that exact plan, so the old one does not cover it. A pause, a
+   halt or a refusal of the lint stops that, and so does a new plan that is the same as the stale one. Only where no new plan can be made
+   (no wrapper, a spend limit, or the plan is the same) does it say "the account changed since the plan, so nothing was
+   applied: make the change again so that it is planned again".
 7. **A check for drift runs on the machine** (`infra_drift_cmd`), and a difference made outside the factory opens one
    urgent card that says what changed. It applies nothing by itself. Two ways out: put it in the code, or undo it with a plan that goes back,
    which needs the approval of an owner like any plan.

@@ -1,9 +1,10 @@
 # Install Kilburn from a chat
 
-> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
+> **Kilburn**: From functional spec to finished software.
 
-This page is for a chat, Claude Code or Codex, opened in a folder on the owner's computer; it says what the chat does
-first, in order, when the owner asks it to install Kilburn. It is read by the chat, and by the owner who wants to know what the chat was told.
+This page gets a chat, Claude Code or Codex opened in a folder on the owner's computer, from the owner's request to
+Kilburn installed: what it does first, in order. It is read by the chat, and by the owner who wants to know what the
+chat was told.
 
 ## Before you start
 
@@ -75,7 +76,7 @@ earlier command set, so an `export` does not last. A command on these pages writ
 
 If `git` is not found, say so to the owner with how to install it. If the clone is refused for the network, say that this
 chat's own sandbox may be what blocks it, which is not the same as the computer being offline: name the refused command,
-ask the owner, and do not work round it. Not yet shown on a real run: what each tool's default sandbox allows.
+ask the owner, and do not work round it. A real run will show what each tool's default sandbox allows.
 
 ## 4. Check the computer
 
@@ -83,7 +84,7 @@ ask the owner, and do not work round it. Not yet shown on a real run: what each 
 It works with no settings in the folder, asks git, `gh` and each model tool for its own status, and gives each problem its
 own sentence and its own next step: missing, signed out, a token variable that wins over the login, a tool that did not
 answer in time, an answer withheld because it looked like a secret, the network cut off in this chat's sandbox (which is
-not the computer being offline), and Windows (which needs WSL). It names the account `gh` is signed in as, from what
+not the computer being offline), and, on Windows, one line that is no problem: the kit starts no agent there yet, so to run agents it must run inside WSL (the other checks run as anywhere). It names the account `gh` is signed in as, from what
 `gh` prints, and never guesses one. Read each problem to the owner; do not guess a cause it does not state. It also counts
 the instruction files, hooks and saved allow rules in the folder and above it, and asks you to state how many your tool
 loaded (`--loaded FILES,HOOKS,RULES`). If those counts are over the limits in the settings rows `chat_max_instruction_files`,
@@ -92,8 +93,8 @@ folder: a new empty folder; above the folder: a folder that is not under it, or 
 file). A settings file it could not read blocks too, and the go-on does not lift that: the owner moves or fixes the file. What your tool's own folders in the home folder load in every folder
 (`EVERYWHERE` lines) does not block: read each named file to the owner, one sentence for each hook and rule, and run it
 again with `--owner-says-go-on` only after the owner says yes. The kit does not verify who said it: you type the flag, and it records that you
-report the owner said go on (in the project's `.factory` folder once set-up has made it: run it again there then). It lists what it did not look at. Not yet shown
-on a real run: what each tool's own status command prints on a real computer.
+report the owner said go on (in the project's `.factory` folder once set-up has made it: run it again there then). It lists what it did not look at. A real run will
+show what each tool's own status command prints on a real computer.
 
 ## 5. Say which tool you are
 
@@ -114,7 +115,7 @@ and the plan's critique and check are run by the other tool or the owner is told
 Run every `factory` command after `precheck` with that folder as the working folder (`cd` into it in the same command),
 and read the project there; this conversation stays in the folder you started in. For a tool whose sandbox writes only inside its
 own folder, the owner must allow writes in the project's folder and in the records folder beside it; which setting does
-that is not yet shown on a real run.
+that a real run will show.
 
 ## 7. Read the set-up skill
 

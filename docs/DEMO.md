@@ -1,14 +1,14 @@
 # Showing Kilburn on a copy of your project (about 45 minutes of your own work)
 
-> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
+> **Kilburn**: From functional spec to finished software.
 
-This page is for an owner who wants to show a design partner Kilburn taking over a half-built project: on a throwaway
-private copy, from set-up to a change landing after the cut-over. Every step below is one the tests walk through the
-real command line, with stand-ins for GitHub and for the two AI tools; the lines after "You see" are lines those walks
-check in the output, and the times are ranges from two walks of different copies. The page does not say how long the
-two model tools take with real work: that has not been measured (set-up says a first wave takes a few hours), so
-the estimate in the title is your own work, and the partner sees the first card start rather than finish. No real run has shown
-any of it yet.
+This page gets you a demo of Kilburn taking over a half-built project, on a throwaway private copy, from set-up to a
+change landing after the cut-over, for an owner showing it to a design partner. Every step below is one the tests walk
+through the real command line, with stand-ins for GitHub and for the two AI tools; the lines after "You see" are lines
+those walks check in the output, and the times are ranges from two walks of different copies. The page does not say how
+long the two model tools take with real work: that is for the first real run to measure (set-up says a first wave takes
+a few hours), so the estimate in the title is your own work, and the partner sees the first card start rather than
+finish. The walks are the tests' walks with stand-ins, not a real run.
 
 ## Before you start
 
@@ -151,7 +151,7 @@ Commands, repeated until nothing moves: `factory run --once`, then `factory mach
 and has the spec written, checked and reviewed; the checks machine grades it; you type the approval the page prints.
 Nothing of your own process is touched: the factory is in observe mode.
 
-**You see:** `1 approved change ready; lands after the cut-over`; `Observing only: change #8 would have passed. The old process still decides what lands.`; `not created by the factory`.
+**You see:** `Observing only: change #8 would have passed. The old process still decides what lands.`; `not created by the factory`.
 
 Open the status page, which is an issue on GitHub (`factory status` in the terminal lists the cards): it says what the
 factory would have done, which changes are the old process's and left alone, and where the cut-over stands. With real
@@ -204,8 +204,8 @@ Time: from a second to about a quarter of a minute (the walk requires under half
 
 ## What to say about the limits
 
-Say it first, before the steps: Kilburn has not run on a real project; the walks use a stand-in for GitHub and for the
-two AI tools; the guard of Codex is wired and shown with a stand-in only; and practice mode is not safe against an
+Say it first, before the steps: Kilburn is in beta and has not run on a real project; the walks use a stand-in for GitHub and for the
+two AI tools; the guard of Codex is wired and tested with a stand-in only; and practice mode does not protect against an
 agent that sets out to be unsafe ([KI-2](KNOWN-ISSUES.md#the-issues), [KI-4](KNOWN-ISSUES.md#the-issues)). The whole list,
 with what to do meanwhile, is [the known issues](KNOWN-ISSUES.md); what only a real run can show is
 [REAL-RUN.md](REAL-RUN.md).

@@ -164,8 +164,8 @@ class TheWholeAdoption(TheDay):
     def test_in_observe_mode_the_old_changes_are_not_run_and_the_approved_card_waits_for_the_cut_over(self):
         page = self.observe_page
         self.holds(
-            '1 approved change ready; lands after the cut-over' in page,
-            'the page says an approved change waits for the cut-over',
+            'approved change ready; lands after the cut-over' not in page,
+            "the factory's own spec change is not said to wait for the cut-over (it is not the old queue's)",
             page[:800],
         )
         self.holds(

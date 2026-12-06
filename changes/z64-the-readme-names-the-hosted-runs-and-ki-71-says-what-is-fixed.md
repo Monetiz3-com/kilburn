@@ -1,0 +1,1 @@
+The README says that the checks of 0.9.2 ran and passed on GitHub's own hosted machines and that a check on the owner's own Mac comes before 0.9.3 is published, and the known issue about an edited approved task says what is fixed (requirements, dependencies, must-not and undo lines, a moved task) and what is still open (a risk label added or dropped later).

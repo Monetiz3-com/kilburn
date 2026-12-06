@@ -102,7 +102,7 @@ class PlanFiles(unittest.TestCase):
                 self.assertTrue(self.problems(dict(self.WAVE, tasks=[one])), 'leaving out %s is not refused' % key)
 
     def test_every_key_the_page_names_is_one_the_code_reads(self):
-        code = SRC['plan'] + SRC['queue'] + SRC['report_wave'] + SRC['codemap']
+        code = SRC['plan'] + SRC['queue'] + SRC['report_wave'] + SRC['codemap'] + SRC['goals'] + SRC['goalread']
         rows = table(self.S, '| Key')
         rows.update(table(self.S, '| Key | Kind | Required | Meaning |\n|---|---|---|---|\n| `id`'))
         for key in rows:
@@ -157,7 +157,7 @@ class Card(unittest.TestCase):
     def test_each_mark_is_in_the_module_the_page_says_writes_it(self):
         writer = {
             'factory-state': 'runner',
-            'factory-opened': 'plan',
+            'factory-opened': 'openchange',
             'factory-choice': 'decisions',
             'factory-refused': 'decisions',
             'factory-machine-card': 'selfreport',
@@ -393,7 +393,9 @@ class FunctionalSpecificationUnits(unittest.TestCase):
 
         return run(self.root, 'plan', *args)
 
-    def test_a_table_is_one_unit_a_fence_belongs_to_the_sentence_before_it_and_a_lost_part_is_refused_until_said(self):
+    def test_a_table_is_a_unit_for_each_row_a_fence_belongs_to_its_sentence_and_a_lost_part_is_refused_until_said(
+        self,
+    ):
         text = (
             '# Pricing\n\n## Tiers\n\nThe price depends on the tier.\n\n- A gold customer pays less.\n'
             '\n| Tier | Discount |\n|---|---|\n| Gold | 5% |\n| Silver | 2% |\n'
@@ -401,8 +403,8 @@ class FunctionalSpecificationUnits(unittest.TestCase):
         )
         self.spec.write_text(text)
         said = self.run_plan('ids', str(self.spec))[1]
-        # the paragraph, the list item and the table: three; the fence is part of the unit before it
-        self.assertIn('plan ids: 3 requirement(s)', said)
+        # the paragraph, the list item and the two rows of the table: four; the fence is part of the unit before it
+        self.assertIn('plan ids: 4 requirement(s)', said)
         lost = '```\nx = 1\n```\n\n' + text  # a fenced block with nothing before it
         self.spec.write_text(lost)
         said = self.run_plan('ids', str(self.spec))[1]
@@ -414,7 +416,7 @@ class FunctionalSpecificationUnits(unittest.TestCase):
         page = ' '.join((ROOT / 'docs' / 'FORMATS.md').read_text().split())
         commands = ' '.join((ROOT / 'docs' / 'COMMANDS.md').read_text().split())
         for said_in_page in (
-            'one list item, one paragraph, or one table, under a heading',
+            'one list item, one paragraph, or one row of a table',
             'a fenced block belongs to the unit before it',
             '`<name>.not-requirements.json` beside it says, with a reason, that the part is not a requirement',
         ):

@@ -191,7 +191,7 @@ class AnOlderInstall(unittest.TestCase):
         sh('git', '-C', str(self.root), 'remote', 'set-url', 'origin', 'git' + '@github.com:Acme/Widgets.git')
         self.assertEqual(
             older.repo_question(self.root, 'acme/widgets'),
-            'Your remote is github.com:Acme/Widgets.git; you named acme/widgets: is this the same repository?',
+            'Your remote is github.com:Acme/Widgets.git. Is this the repository you mean? (type y or n)',
         )
         with self.assertRaises(FactoryError) as why:
             older.repo_question(self.root, 'acme/other')

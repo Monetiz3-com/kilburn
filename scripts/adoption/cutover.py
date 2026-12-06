@@ -261,7 +261,7 @@ def merge_marks(gh, cfg):
         (pr['number'], st)
         for pr in gh.open_prs()
         for st in [release.status_of(gh, (pr.get('head') or {}).get('sha'), 'factory/merge', cfg)]
-        if st
+        if st and not fresh_duties.own_spec(pr, adopt.accounts(cfg))  # the factory's own spec change is not held
     ]
 
 

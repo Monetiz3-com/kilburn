@@ -6,6 +6,245 @@ and the project uses [semantic versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.9.3] - 2026-12-06
+
+Version 0.9.3 (beta). Proven: the tests pass (9,399 in the fast set, on Python 3.13 and on Python 3.9, 10,062 in the
+full set, the fast set on a Mac with Apple's own Python 3.9 from a folder with a long name, and the Windows files on
+GitHub's hosted Windows runner on Python 3.9 and 3.13), independent reviewers checked the changes, and the freeze
+commit is 4fca8afb0. Not proven: the kit has not yet met a real run with an owner,
+a real model tool and a real GitHub. The first run, on a practice repository, comes next, and 1.0.0 follows it. What
+is known to be wrong, and when it is planned to be fixed, is in [docs/KNOWN-ISSUES.md](docs/KNOWN-ISSUES.md); testers
+are welcome.
+
+### Added
+- A new plan states its goal. A plan for a project with no landed work needs a short "Goal contract" in
+  `docs/plan/requirement.md`: what must not happen, where it is judged, who observes the end result and what that
+  observer sees that decides pass or fail. `factory plan check` and `factory plan open` ask for it in one plain
+  sentence; cards that are already open keep running.
+- A wave can name a check of its goal: a journey that prints one `ok` or `FAIL` line for each thing it observes, and a
+  deliberately wrong control that must be seen to fail. After the wave's last task lands, the machine runs both once
+  on the delivered version in a clean copy and records `verified`, `failed` or `awaiting evidence`. The wave report
+  and the page show it beside the wave's closing, never in place of it, so green tasks with a wrong result leave the
+  goal open.
+- A wave's report now says whether its measure was `met`, `missed` or `unknown`, and why every waiting task waits: a
+  dependency, files another card changes, no free builder, a hold, a cycle, a full owner list, or a card held at its
+  start.
+- A limit on replanning one goal: `goal_replans_max` (no limit by default). A task may say which task it `replaces`;
+  once the cards of one goal have failed more times than the number allows, the queue opens no more cards for that
+  goal and the page asks you once: one more try, or drop the goal for good.
+- Before the first build of a normal task, the builder's side is asked once, in a read-only run, what it relies on,
+  where in the code the names the task changes are used, and which files only look like users. The result is posted on
+  the card and checked against the code. A blocking assumption becomes the card's own question.
+- A review that finds a defect in a file another task owns opens one linked card for that cause, however many reviews
+  find it. No agent reads that card until a person with write access comments `FACTORY TRUST`.
+- A change request now needs to name a blocker (a requirement of the card, and a file and line, or a check that did
+  not pass). A request that names none costs no round: the same reviewer is asked once more to name one or approve,
+  and then you choose to accept or drop. Remarks that blocked nothing go on one follow-up card.
+- The kit runs each acceptance test a second time in a fresh copy, with the project's own test settings and plug-ins
+  left out, and reads a report file, never printed text. The setting `rerun` is `report` by default, so it only says
+  what it would refuse; `acceptance` and `all` refuse.
+- A setting, `plain_builds_checked_by_other_family` (off by default), makes the other model family check a plain build
+  as well as a risky one, at the cost of one more model run for each plain build.
+- A setting, `plan_acceptance`: a plan's acceptance lines that name no test, command or check are noted by default,
+  and refused when new if you set `refuse`. A spec's own acceptance lines must name what decides them.
+- A setting, `agent_code_guard`, lists the kinds of code the guard refuses in practice mode: a script the task wrote
+  (the default, as before), and now, when you list them, a program written on the command line, a container run, a
+  test or build tool told to load a file the task wrote, and a program outside the work area. Real mode, which runs
+  agents in a container, has no such limit, and each refusal says so.
+- `factory fresh uninstall --undo all` removes in one command every item the kit can show it made. It prints the list
+  first, asks you to type `all` once, and checks each item again as it goes. What lives on GitHub or beside the
+  project is printed last as commands you run yourself; the kit never runs those.
+- The status page says what a usage limit is waiting for: since when, whether the time to try again is the tool's or
+  the factory's own, and after how many hours a waiting card is handed to you.
+- `factory plan check` names the requirements it did not reach when it runs out of time, and says to run it again; the
+  next run goes on from where it stopped.
+- `factory publish-check --public ADDRESS` allows a private name inside the public copy's whole address, and only
+  there, so a public copy under an account whose name is private can pass the check.
+- More publishing tools are on the list of commands an agent does not run (package, container and release uploads),
+  each with a test; their read-only forms stay allowed.
+- The guard judges more ways of running code the task wrote: `python -m` with a package or in its attached form, the
+  modules that run a file (`cProfile`, `trace`, `pdb`, `runpy`) and those that run text, `uv run` with `-m` and its
+  folder and requirement options, `uvx` after its value options, `deno test`, `bench` and `install`, and a package the
+  task wrote run or installed through `uvx`, `uv tool`, `uv run --with` or `pipx`. A package by name from the
+  registry, and a folder or command that was there at the start, are not refused. The settings page says what is still
+  not judged.
+- On a Windows computer, `factory precheck` runs the same checks as anywhere else and adds one line that is no
+  problem: the kit starts no agent on Windows itself yet, and agents run inside WSL.
+- `factory doctor` says when the GitHub command line tool is signed in as another account than the runner's, when the
+  runner has no key of its own: with two accounts signed in, a switch to the builder would make the runner read the
+  cards and post its marks as the builder. It names both logins and says to switch back.
+
+### Changed
+- Every page opens with what Kilburn does for its owner: from functional spec to finished software, in plain words
+  before how. The install sentence, with its commit, is given in the release notes and on the Kilburn page, and the ci
+  workflow runs macOS only when its "macos" box is ticked.
+- A table in the requirements (a header and a rule line) is one requirement per row. A table that an older plan made
+  one requirement stays as it was, with its rows marked beside it; the first edit of the table reopens its cards once,
+  and a replan that names the rows retires it.
+- A card follows its task. When the plan changes a task's goal, acceptance, paths, what it must not change or how it
+  is undone, or what it needs from other tasks, the open card changes with it and is checked again; a change only in
+  spacing does not. A card whose task is in no wave file waits for you with two choices instead of being held with no
+  way out. A task moved to another wave keeps its card.
+- A card is judged at most as many times as the settings allow, plus one, as the documents say; a re-cut no longer
+  starts the count again. The words that tell you how many tries a card had before it was parked count the tries before
+  a re-cut too.
+- The roles that review a change now read the same goal and acceptance the builder does, and a later reply replaces an
+  earlier one. A change to what a card asks after its approval takes the approvals back and sends the card to be
+  checked again, and the merge job refuses to land on a difference.
+- A requirement that changes takes back the approvals of the old version and leaves any request for changes alone,
+  whether a person or a checker made it.
+- A card is done only when its change was merged into the project's own main branch; a merge into another branch makes
+  it wait for you with a note that says where it was merged. A card's closing is said by who closed it, as GitHub's
+  events name them, and no longer called "closed by hand".
+- A run whose tool reported no tokens is recorded as `unknown` instead of `0 tokens`, and the wave report says so.
+- Set-up asks again when you press Enter at "is this the repository you mean", "does anything build or go live by
+  itself" and "can this project's own commands reach a cloud account or a server": it asks again, says what a no does
+  there (for example "Please type y or n (n stops set-up)."), and fills nothing in for you.
+- In practice mode, the question whether this project's own commands can reach a cloud account or a server says that a
+  practice project with nothing real in it answers no, only when set-up found no deploy file and no sign of a deploy;
+  and when the answer cannot be checked and no deploy file was found, the refusal puts first the way to say so
+  yourself.
+- A second set-up with the same answers no longer opens a settings pull request that equals `main`; it says there is
+  nothing to merge.
+- The question about words and links that look like names shows the first twelve names of a long group and how many
+  more, and the file that holds them all, instead of one very long line. The one typed yes still covers every name.
+- `factory fresh uninstall` lists as the kit's only what it can show was the kit's: a card only when one of the kit's
+  accounts opened it, a branch only when it is named as the kit's. The rest are counted and named as not shown to be
+  the kit's, with no command.
+- The item for whoever administers GitHub names the likely secrets by strength: files holding a key of a known shape
+  first, then a secret written beside its name, then files known only by their name.
+- Set-up reads a large project's files for deploy signs once, not four times; `doctor`, `status` and `adopt` say what
+  they are doing when a step takes more than three seconds.
+- Set-up's list of older settings it changes, and the old value beside each question, say each value as one clean
+  line.
+- Set-up's first disk line, the proof of the gate and `doctor` give the same figures for the disk.
+- The search of names on a very large main works in pieces, so a main on which git is slow no longer fails on every
+  run.
+- The publishing guide says what a release after the first does.
+- On a Windows computer the kit starts no agent, in any mode, and says why in one sentence (`run` and `machine` refuse
+  first; what only reads, and set-up, work here); to run agents, run the kit inside WSL. The guard blocks a tool whose
+  name is a shell (`PowerShell`, `pwsh`, `cmd`, `Terminal`, `Shell`, `exec`, or a server's `run_command`) other than
+  `Bash`, on every system: a tool the guard did not know was allowed whatever it ran.
+- The kit reads and writes its own whole text files as UTF-8, and writes them with `\n` line ends, on every computer,
+  not in the computer's own code page. A few smaller files (locks, event and error logs) and the text of commands the
+  kit runs do not name UTF-8 yet; that makes no difference on Linux or macOS.
+- The publishing guide takes private figures out of the listed change notes at every release, not only the first.
+- Every page opens with the line "From functional spec to finished software.", then what the page gets you and who it
+  is for; the README, the positioning page, the product document and the package description describe the kit as the
+  repository's About does. No page lost a fact.
+- The two-account page says which keys may be a `gh` login you already have: the builder's may (its powers are not
+  tried, and it reaches all the account can reach), the reviewer's never; and that your own login must stay the active
+  `gh` account, or the runner acts as the builder.
+- The first-hour guide says what a first practice run showed was easy to miss: the practice repository is in an
+  organisation, because the extra account's fine-grained key cannot reach a repository under your personal account;
+  three terminals are open, and you start the two loops; on a Mac the key from `claude setup-token` goes in both loop
+  terminals; a key can be typed at a silent prompt so that it stays out of the shell's history.
+- In job mode, where GitHub's plan for the repository offers no branch protection, the merge job says it does not
+  merge, and that a person merges the change on GitHub or the plan is changed.
+- The install sentence is given in the release notes and on the Kilburn page the repository's website link points to;
+  the repository's description says what Kilburn does.
+- The roadmap plans, for 0.9.4, notes on what the code means beside the code map, with a running count on the status
+  page of how much of the code has a current note.
+
+### Fixed
+- On a Mac with Apple's Python: the version setter also clears the cache Python keeps in a folder of its own, and five
+  tests that assumed Linux or a short temporary folder now pass there. The fast set makes its tests' projects under
+  `/tmp` when the temporary folder is inside your home folder, where your own tool settings sit above them.
+- The tool hook that cannot be started (an interpreter that is gone after an upgrade, a broken launcher) is a refusal
+  again, not "no objection".
+- The cut-over no longer lists the factory's own spec pull request as held until it ends.
+- A merge whose outcome is not known is no longer called "refused", and the check of what reached `main` against what
+  was graded is not lost when a reply is lost or the kit stops; a definite "no" from GitHub is said as one.
+- A refused set-up leaves nothing in `.git`: its record of what it wrote and the pointer to the default branch are
+  taken back, and a good earlier set-up's record is left as it was.
+- `factory plan open` keeps its card when it is not known whether the pull request was made, puts your files back
+  however the run ends, and no longer switches your branch; the next run takes the pull request on. Names with accents
+  or quotes are read whole.
+- A stop between the builder opening its pull request and the end of the run no longer leaves a card on an adopted
+  project waiting for good.
+- A card whose pull request was closed without merging, or whose work goes back to an earlier state, waits for you
+  with words that say what is known.
+- A heading inside a code block on a card no longer starts a section of the card; a block that is never closed is
+  named.
+- A name a spec or a trace cites is checked against the code map: a name only in a comment or a string is refused. A
+  quoted line whose search ran out of time is no longer a pass.
+- The plan check no longer takes a slash in a sentence ("GET /api/orders") for a command.
+- `oldplan take` leaves ticked items out and names blank cells; `oldplan evidence` shows each quoted line with the two
+  lines around it and marks a quote inside a comment block or docstring as a comment.
+- `factory handover start` now accepts a hand-over published on main, which is the way the documents say to share one.
+- The wave report counts only the wave's own runs, says its own total, and says the goal is not checked by the kit
+  instead of "closed" alone; `factory practice` counts a landing only into the project's own main.
+- Doctor no longer calls the skill copies another project installed "out of date" when two projects share one skills
+  folder, still reports a copy whose text is not the kit's, shows the lines another project's formatter added, and
+  refuses a settings file whose `mode` is blank.
+- `run` and `machine` refuse on fifteen more signs of a shared build server (`NETLIFY` and `VERCEL` also say how to
+  run from a plain shell).
+- An agent's own `git` gets the same "no background tidying" settings as the kit's own, so it cannot repack or rewrite
+  `info/refs` in the background.
+- After an infrastructure plan has gone stale the kit makes the new plan itself, puts it on the change's pull request,
+  and waits for your press: your old yes does not cover it.
+- The status page no longer re-runs a wave's measure at every pass; `factory report --wave N` does, and the page's
+  wave line says so.
+- The release step sets the version it is given in every place that holds it.
+- The version setter leaves no stale copy of the code it rewrites, so the next start reads the new version.
+- On a private repository of a free GitHub organisation, where GitHub offers no branch protection, `protect --apply`,
+  set-up and `doctor` say so in plain words with the two choices (make the repository public, or move to a paid plan),
+  change nothing, and say that until then the factory merges nothing by itself.
+- `machine --loop` no longer exits as idle while a card is still being built, checked or reviewed; a card that waits
+  only for you does not keep it running, and a card with no activity for twice the longer of the agent and gate time
+  limits (two hours by default), after any declared wait has ended, no longer keeps it up. Its exit line names those
+  cards.
+- A stop sent to `factory machine`, the runner or an adopt run now stops it even when the program that started it held
+  those signals back.
+- Your choice for a goal whose replans are used up (one more try, or drop) is read from the kit's own accounts, so
+  with a pool of accounts it is no longer ignored, and a drop stays.
+- When GitHub cannot be asked for a card's label history, the pass goes on and the card's notes about a risk label
+  wait for the next pass. The note that the plan still names a risk label is said once, and says why a label you took
+  off came back.
+- Reading a card asks GitHub who wrote it once, not twice, so each pass makes fewer calls.
+- The read-only guard of the role that reads a change back closes more ways round it: `gh api` takes only the `Accept`
+  and `X-GitHub-Api-Version` headers, and git's read-only global options are allowed while every writing form stays
+  refused.
+- A wave report whose wave names no goal check no longer says `goal: met`: it says `goal: not checked by the kit (the
+  measure says met)`, or `missed` or `unknown`, so a met measure is never read as a checked goal. A wave with a goal
+  check is unchanged.
+- The first-hour guide lists set-up's questions in the order set-up asks them, and no longer lists questions it does
+  not ask.
+- The read-back role's guard refuses a group of short options given to `gh api`, which could hide a write.
+- An option with a value before the file no longer hides a task's own file from `deno test`, `bench` or `install`.
+- A test server whose start command could not even begin no longer leaves its log file open (seen first on Windows
+  with Python 3.9).
+- The analysis's model runs (the description of the code, a choice at set-up, and `factory map ask`) could not start
+  behind the relay, the way real work runs every agent: the relay took a card number from the run's folder name, and
+  these runs serve no card, so each one stopped before the model started. They now have an identity of their own,
+  with no branch, which pushes, opens, reviews and reads nothing in the repository.
+- A failure that came up on several cards handled in the same pass is counted on each of them: the cards run at
+  once, and two of them noting the same failure could each overwrite the other's note, so a cause behind several
+  cards could go unseen and no repair card be opened. The notes are now made one at a time.
+- The analysis's step at the end of a runner pass (when the analysis is chosen at set-up) no longer ends the runner
+  when the code map cannot be read, as for a project whose main is not yet on GitHub: it is said, and the pass goes on.
+- An analysis answer from the model that names a file in the wrong shape (a list where a file's path belongs) is
+  dropped as naming no file it was given, instead of stopping the runner; and any other fault in the analysis's step
+  (when the analysis is chosen at set-up) is said and the pass goes on, since the analysis only orients.
+- `fresh uninstall` no longer stops with an error when the undo of a single file is a long command, as it is when the
+  project sits in a folder with a long name (a Mac's temporary folder is one); the single file's whole command is
+  said. And when a judging command did not run, the reason the runner gave (`No module named pytest`) stays in what
+  the kit says even behind a long folder name, instead of being cut off.
+- The skills every agent gets told it to run the factory's commands through the variable that names the kit's folder,
+  a form the guard refuses (it runs no command named by a variable), so an agent's first `factory inbox ask` was
+  turned away. They now say to print the folder once and write it out in full, which the guard lets through.
+
+## [0.9.2] - 2026-12-02
+
+Published as the public 0.9.2 (beta), with no change to what the kit does. Proven: the kit's own checks pass on
+GitHub's hosted runners: the fast set (8,155 tests) on Python 3.9, 3.10, 3.11, 3.12 and 3.13 on Linux and on
+Python 3.12 on macOS, and the full set (8,809 tests) on Linux, all on the published commit's code. Not proven: the
+kit has not yet met a real run, with a real model tool and a real GitHub.
+
+### Fixed
+- The kit's own checks pass on GitHub's hosted runners: tests that held the habits of the maintainers' machines no
+  longer fail there.
+
 ## [0.9.1] - 2026-12-01
 
 First public version, 0.9.1 (beta). Proven: the tests pass (8,154 in the fast set, on Python 3.13 and on Python 3.9),

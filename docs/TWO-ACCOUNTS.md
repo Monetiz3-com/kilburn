@@ -1,14 +1,14 @@
 # Two GitHub accounts
 
-> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
+> **Kilburn**: From functional spec to finished software.
 
-This page is for an owner who has two GitHub accounts and wants the kit to work with them. Three accounts is the
-stronger arrangement; two is the fewest the kit accepts. With two accounts, account two may be your own login in
-practice mode; real work needs account two to be an account you do not sign in with yourself, because the machine
-holds its sign-in (three GitHub identities in all: yours, and two that the machine and the agents hold). In practice
-mode with your own login as account two, the reviewing agent and the account that lands work act as you on GitHub: you approve on the
-page or by a typed command, never by a GitHub review, and an agent that set out to could act as you, so practice mode
-is a net for mistakes.
+This page gets the kit working with two GitHub accounts, for an owner who has two. Three accounts is the stronger
+arrangement; two is the fewest the kit accepts. With two accounts, account two may be your own login in practice mode;
+real work needs account two to be an account you do not sign in with yourself, because the machine holds its sign-in
+(three GitHub identities in all: yours, and two that the machine and the agents hold). In practice mode with your own
+login as account two, the reviewing agent and the account that lands work act as you on GitHub: you approve on the page
+or by a typed command, never by a GitHub review, and an agent that set out to could act as you, so practice mode is a
+net for mistakes.
 
 ## What changes
 
@@ -56,6 +56,14 @@ accounts; it is not probed.
 
 A classic token has broad powers; the reviewing key may not be one. Which permission each call needs is GitHub's
 word, and it has not yet been shown on a real run (see REAL-RUN.md, item 81).
+
+**Logins you already have.** When `gh` on your computer is signed in to both accounts, the builder key may be the
+builder account's own sign-in (`gh auth token --user <builder login>`): Kilburn does not try the builder key's powers.
+That sign-in reaches every repository the account can reach, though, so make the narrow key above when the builder
+account can reach anything that matters. The reviewing key is never a `gh` sign-in: Kilburn tries it before any agent
+starts and stops with "the reviewing key can do more than review". With two accounts signed in to `gh`, keep your own
+login the active one (`gh auth switch` changes it): the runner reads and posts with the active sign-in, and with the
+builder's it would act as the builder.
 
 ## What the reviewing key can still do
 

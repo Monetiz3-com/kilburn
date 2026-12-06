@@ -10,6 +10,8 @@ import re
 import time
 from pathlib import Path
 
+from hostos import procs, textio
+
 from .common import FactoryError, alive, run
 
 DIR = [None]  # set by the runner's loop; with none, nothing is written down
@@ -23,8 +25,10 @@ def _path(kind, ident):
 def start_mark(pid):
     """When process `pid` started, as the computer says it ('' when it is not there or cannot be told): the same
     number later is a different process when this differs."""
+    if (windows := procs.started(pid)) is not None:  # Windows says it by its own call
+        return windows
     try:
-        fields = Path('/proc/%d/stat' % pid).read_text().rpartition(')')[2].split()
+        fields = Path('/proc/%d/stat' % pid).read_text(encoding='utf-8').rpartition(')')[2].split()
         return fields[19]  # field 22: the start, in ticks since the computer started
     except (OSError, IndexError):
         if Path('/proc').is_dir():
@@ -39,7 +43,7 @@ def record(kind, ident, **more):
             entry = dict(more, kind=kind, id=ident, runner=os.getpid(), at=time.time())
             if kind == 'group':
                 entry['start'] = start_mark(int(ident))  # the same number later may be another process
-            _path(kind, ident).write_text(json.dumps(entry))
+            textio.write_text(_path(kind, ident), json.dumps(entry))  # UTF-8 with `\n`, on every computer
         except OSError:
             pass  # not being able to write it down never stops an agent
 
@@ -58,7 +62,7 @@ def end_all(root):
     ended, stuck = 0, []
     for p in sorted(folder.glob('*.json')) if folder.is_dir() else []:
         try:
-            e = json.loads(p.read_text())
+            e = json.loads(p.read_text(encoding='utf-8'))
             kind, ident, writer = e['kind'], e['id'], int(e['runner'])
         except (OSError, ValueError, KeyError, TypeError):
             p.unlink(missing_ok=True)

@@ -3,11 +3,11 @@
 In this page `factory COMMAND` is short for `python3 $KIT/scripts/factory.py COMMAND`, run in your project's folder; `$KIT` is the folder the kit was cloned into.
 
 Everything in the kit is tested against stand-ins: an in-memory GitHub, real `git`, scripted stand-ins for the model tools,
-and the kit's own approval and container code. It could not be run where the kit was built: there were no
-GitHub accounts for agents, no model tool and no cloud account. The first real run is one trivial task on a
+and the kit's own approval and container code. The guard is tested against scripted tools, not yet against everything each real tool does. It could not be run where the kit was built: there were no
+GitHub accounts for agents, no model tool and no cloud account. The first real run is two tiny waves, one trivial task each, on a
 practice repository, on the owner's own computer, before any real project: [FIRST_HOUR.md](FIRST_HOUR.md)
-gives its steps. This is the single list of what only that run can show, grouped by the step of the first hour where it
-will show (the steps are those of [FIRST_HOUR.md](FIRST_HOUR.md); step 9, stopping everything, is checked in item 36), each with what to check and what you would see if it is wrong. Other documents link here and do not repeat it; the [README](../README.md) holds only a short summary of it.
+gives its steps. This is the single list of what only that run can show. Its first part is grouped by the step of the first hour where it
+will show (the steps are those of [FIRST_HOUR.md](FIRST_HOUR.md); step 9, stopping everything, is checked in item 36); the items under "The first real run must check" are in the order they were added. Each has what to check and what you would see if it is wrong. Other documents link here and do not repeat it; the [README](../README.md) holds only a short summary of it.
 
 Two facts shape the whole list. Every check made so far was made by one family of models: the writers and the
 reviewers of the kit are different models of the same family, so the rule of two families is first met when the
@@ -220,8 +220,9 @@ the kit's test helper models it (the restriction to the merging account, the req
     cannot make tell the truth: build code that ends the process or prints a test result can pass the acceptance run.
     The guard is the other side's review of every build, and the hidden checks. Check that a real review names such
     code when you plant it. If wrong, you would see a build that lands with its acceptance test never run.
-34. **A Mac, with the system Python and the container tool.** The kit itself has not been run on macOS; its own tests
-    were run there once (below). Check on a Mac:
+34. **A Mac, with the system Python and the container tool.** The fast set of the kit's own tests has run on a hosted Mac
+    (macOS with Python 3.12, in the checks of 0.9.2), but the kit has not been run on a real Mac. What still needs one is the
+    container tool and the keychain items listed below. Check on a Mac:
     (a) that the system `python3` is 3.9 or newer, and that git is 2.31 or newer; below 2.38 an approval is not kept
     across a merge of main (doctor says so: a problem under 2.31, an `info` line under 2.38);
     (b) that `sysctl -n hw.memsize` gives the memory the runner counts (`factory status` names the slots);
@@ -379,8 +380,8 @@ More checks, added by the builders who find them, go here in the same form as th
     caches while it runs and is gone after it;
     (c) the folder named in `gate_cache_dir` is not changed by that change's run, and is replaced only after the
     scheduled full run of main passes;
-    (d) time the copy of a large cache, cold: on a development machine a copy of a gigabyte in fifty thousand files took
-    a few seconds with the disk cache warm, and about twice that for two gigabytes, but a cold disk or a network disk can be many times
+    (d) time the copy of a large cache, cold: on a development machine a copy of a very large cache (many thousands of files, gigabytes on
+    disk) took a few seconds with the disk cache warm, and about twice that for twice the size, but a cold disk or a network disk can be many times
     slower; if the copy takes minutes, use a read-only mount of the kept caches with the build tool told to work
     offline instead, say which you chose and why, and note whether the tool refuses a copied cache;
     (e) a change that touches only one gate's folders runs that gate and the gates of its importers and no others, and
@@ -567,12 +568,12 @@ More checks, added by the builders who find them, go here in the same form as th
     or a provider error for a call it needs, or, after a list that is too wide, a request or header the tool never
     makes that still passes.
 
-59. **A pre-tool hook for Codex.** Wired, shown with a stand-in only, not seen in a real run: the launch writes the
+59. **A pre-tool hook for Codex.** Wired and tested with a stand-in, not yet run against a real Codex: the launch writes the
     kit's hook into the run's own Codex folder (`hooks.json` and the trust entry in `config.toml`, in the form the
     tool's public source describes; docs/CODEX.md names what was read and what was assumed), and a stand-in for the tool
     that reads those files refuses a command on the deny list. Until a real run records otherwise the kit counts a Codex
-    agent as not guarded (`pretool_hook` stays false; doctor says "wired, shown with a stand-in, not yet shown on a real
-    run"). Check, with a real Codex run in a throwaway project:
+    agent as not guarded (`pretool_hook` stays false; doctor says "wired and tested with a stand-in, not yet run against the real
+    tool"). Check, with a real Codex run in a throwaway project:
     (a) that the tool loads the hook (a hook it does not trust is not run, and the trust hash is the kit's assumption:
     the tool's own list of hooks should show it trusted, not modified or untrusted);
     (b) that it runs the hook before EVERY call (the edit tool and any tool-server tool as well as the shell), with
@@ -607,7 +608,7 @@ More checks, added by the builders who find them, go here in the same form as th
     (m) that the relay's halt reaches the runner from the box when a forbidden push is refused;
     (n) what the hook costs per call, in seconds, on a run of many calls;
     (o) that the tool signs in through the proxy with the copy of the sign-in the kit made;
-    (p) that the doctor sentence "wired, shown with a stand-in, not yet shown on a real run" stays until (a), (b), (c) and
+    (p) that the doctor sentence "wired and tested with a stand-in, not yet run against the real tool" stays until (a), (b), (c) and
     (d) are seen in a real run, and that `pretool_hook` is set to true only then.
     If wrong, you would see a refused command run in a Codex agent without a stop, or a hook the tool lists as
     untrusted. When (a) to (p) hold, the one switch is `Codex.pretool_hook = True` in `scripts/sfk/adapters.py`; if the
@@ -1000,3 +1001,32 @@ More checks, added by the builders who find them, go here in the same form as th
     If wrong, you would see an owner's answer taken from a program, a confirmed address that is not the one pushed to, a
     first commit that fails on an empty repository, a list that names what GitHub does not hold, a checksum that
     differs on an honest copy, or a large file copied as its pointer.
+
+92. **Two tiny waves, each counted on its own.** The run is two tiny waves on the practice repository, a trivial task each,
+    so that the report can be told the waves apart. Check, once the second wave has landed: `factory report --wave 1`
+    names only the first wave's cards and `factory report --wave 2` only the second wave's. If wrong, you would see a card of one wave under
+    the other, or a card under no wave.
+93. **Run records name the card.** Check that the records of a real run name each agent by its role and its card
+    (`builder#12`, `reviewer#12`), and that `factory report --wave 1` shows this wave's runs by role, with the runs of
+    the second wave's cards not in it. If wrong, you would see every run under one wave, the same minutes in both waves, or
+    "not measured: no run minutes were recorded".
+94. **The `Factory use` lines, from the real tools.** Check that each finished run that wrote a log leaves one comment on its card of the form
+    `Factory use: <family> <tokens> tokens <minutes> min`, and that the tokens are the count the real tool printed. If
+    wrong, you would see a finished run with a log and no such comment, no tokens on a card whose tool printed a count, or the
+    report saying "tokens not reported" for a tool that does report them.
+95. **A measure that reads a number.** The second wave's file must carry `limits` (the whole numbers `new_files` and
+    `new_packages`) and a `measure` (a `name`, the `command` that prints a number, for example the count of the
+    repository's tests, and a `target`), or the plan check refuses it with 'the wave has no "limits" …' or 'the wave has
+    no "measure" …'. Check, with both in the second wave's file: `factory report --wave 2` shows the number before the
+    wave's first landing and the number now, and the verdict (met, missed or unknown). If wrong, you would see that
+    refusal on a file that carries both, "not measured:" with a reason in place of a number, the same number before and
+    after a wave that added tests, or "met" for a number that did not reach its target.
+96. **The owner's minutes and the recovery effort, noted by hand.** The kit counts the agents' minutes, not yours. Check by
+    writing down, for each wave, the minutes you spent yourself and each step where you had to recover something, and send
+    them with the report. If wrong, you would see a report whose minutes are all the cost you can name, with none of your own
+    hour in them.
+97. **A tool that reads its prompt from a file, in the box.** Added with a runtime whose `prompt` is `file`. Check, in
+    real mode with a runtime of that kind declared, that the box starts and the tool reads its prompt: the run folder's
+    prompt file is mounted read only at `/tmp/prompt.txt`, which sits on the box's `/tmp` (a memory file system), so the
+    file must show over it. If wrong, you would see the tool say that `/tmp/prompt.txt` is not found, or an empty
+    prompt, because the mount was hidden by the `/tmp` that is mounted over it.

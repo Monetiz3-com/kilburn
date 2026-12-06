@@ -14,10 +14,11 @@ import unicodedata
 from pathlib import Path
 
 from . import codemap, leaks, tasks
-from .common import git, glob_re
+from .common import git, glob_re, run
 
 SHORT, LONG = 8, 200  # a quote shorter than SHORT ("}") is found in any file and proves nothing; longer is not a line
 COMMON = 5  # a line found in more files than this ("import os") says nothing about where the requirement lives
+SEARCH_SECONDS = 30  # one search of main for a quote: past it the quote is not checked, and that is a problem
 SPEC_MARK = '(spec:'  # the PRD line of a requirement that came out of a functional spec carries this
 FIELDS = {'touches', 'nothing_exists', 'unserved', 'missing'}
 FORM = '%s requirement %s: each file is {"path": a file in the project, "quote": a line from it}'
@@ -39,7 +40,7 @@ def read(root, ref, wave_dir):
     """(the text, the trace as a dict), or (the text, a problem line). From `ref` if given, else the working tree."""
     path = '%s/trace.json' % wave_dir.rstrip('/')
     file = Path(root) / path
-    text = (tasks.show(root, ref, path) or '') if ref else file.read_text() if file.is_file() else ''
+    text = (tasks.show(root, ref, path) or '') if ref else file.read_text(encoding='utf-8') if file.is_file() else ''
     try:
         data = json.loads(text) if text.strip() else {}
     except ValueError as e:
@@ -49,7 +50,7 @@ def read(root, ref, wave_dir):
     return text, data
 
 
-def entry_problems(root, ref, where, rid, e, lines):
+def entry_problems(root, ref, where, rid, e, lines, cfg=None):
     """What is wrong with one requirement's entry; `lines` keeps the lines of the files already read, by path."""
     if not isinstance(e, dict) or not (e.get('touches') or e.get('nothing_exists')) or set(e) - FIELDS:
         return ['%s requirement %s needs "touches" (files, each with a quoted line) or "nothing_exists"' % (where, rid)]
@@ -84,13 +85,39 @@ def entry_problems(root, ref, where, rid, e, lines):
             bad = 'the quote for %s holds a name, a key or a path: quote another line' % path
         elif ref and quote not in lines[path]:
             bad = 'the line quoted for %s is not in that file on main' % path
-        elif ref and len(git(root, 'grep', '-F', '-l', '-e', quote, ref, check=False).stdout.split()) > COMMON:
+        elif (
+            ref
+            and (
+                found := run(['git', 'grep', '-F', '-l', '-e', quote, ref], cwd=str(root), timeout=SEARCH_SECONDS)
+            ).returncode
+            == 124
+        ):
+            bad = (
+                'the quote for %s is not checked: the search of main ran out of time (it could be in many files)' % path
+            )
+        elif ref and len(found.stdout.split()) > COMMON:
             bad = 'the line quoted for %s is in more than %d files, so it proves nothing: quote a line of its own' % (
                 path,
                 COMMON,
             )
+        sym = t.get('symbol')
+        if not bad and ref and cfg is not None and codemap.on(cfg) and isinstance(sym, str) and sym.strip():
+            bad = missing_symbol(root, ref, path, sym.strip())
         out += ['%s requirement %s: %s' % (where, rid, bad)] * bool(bad)
     return out
+
+
+def missing_symbol(root, ref, path, sym):
+    """A sentence when the code map says the name a touch is about is not in the file, else ''."""
+    from plandecide import namelookup
+
+    rec = codemap.ask(root, ref, 'file_record', path) or {}
+    if not rec or (rec.get('how') == 'size' and not rec.get('symbols')):
+        return ''
+    answer, _ = namelookup.resolve(rec, lambda p: tasks.show(root, ref, p), sym, path)
+    return (
+        'the symbol "%s" is not a name in %s' % (codemap.plain(sym), codemap.plain(path, None)) * (answer == 'absent')
+    )
 
 
 def covers(task_path, touched):
@@ -139,14 +166,23 @@ def problems(root, ref, wave_dir, rtexts, retired, parsed, texts, notes, cfg=Non
     text, data = read(root, None, wave_dir)
     if isinstance(data, str):
         return [data]
-    spec = sorted(r for r, line in rtexts.items() if SPEC_MARK in line and r not in retired and r not in data)
+    from plandecide import rows
+
+    def of_a_table(line):  # the trace entry of the whole-table unit it came from covers a row of it
+        return rows.row_of(line) in rtexts
+
+    spec = sorted(
+        r
+        for r, line in rtexts.items()
+        if SPEC_MARK in line and r not in retired and r not in data and not of_a_table(line)
+    )
     out, lines = ['%s:1: requirement %s comes from a functional spec and has no trace' % (path, r) for r in spec], {}
     for rid, e in data.items():
         if rid in retired or rid not in rtexts:
             why = 'retired' if rid in retired else 'not in the PRD'
             out.append('%s:%d: requirement %s is %s' % (path, at(text, rid), rid, why))
         else:
-            out += entry_problems(root, ref, '%s:%d:' % (path, at(text, rid)), rid, e, lines)
+            out += entry_problems(root, ref, '%s:%d:' % (path, at(text, rid)), rid, e, lines, cfg)
     notes += trace_words.summary(rtexts, retired, data)
     good = sound(data, rtexts, retired)
     if ref and cfg is not None and codemap.on(cfg):

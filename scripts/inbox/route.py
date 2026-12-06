@@ -11,6 +11,8 @@ import shutil
 import tempfile
 from pathlib import Path
 
+from hostos import textio
+
 from sfk import inboxrules as rules
 from sfk.common import FactoryError, git, maker
 
@@ -58,9 +60,9 @@ def into_plan(gh, cfg, root, item, out):
     folder, where = scratch(root, cfg)
     try:
         path = where / plan.PRD
-        prd = path.read_text()
+        prd = path.read_text(encoding='utf-8')
         rid = proposal['reqs'][0] if proposal['kind'] == 'clarification' else plan.next_requirement_id(where, prd)
-        path.write_text(plan.edited_prd(prd, proposal, rid, words.NEW_REQUIREMENT_WHY))
+        textio.write_text(path, plan.edited_prd(prd, proposal, rid, words.NEW_REQUIREMENT_WHY))
         if plan.run(where, cfg, out=lambda *_: None):
             return 'waits', words.plan_waits('your plan has a problem of its own that has to be fixed first')
         try:

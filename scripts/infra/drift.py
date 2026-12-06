@@ -10,6 +10,8 @@ import shutil
 import tempfile
 from pathlib import Path
 
+from hostos import textio
+
 from sfk import release, selfreport, services
 from sfk.common import FactoryError, now
 
@@ -44,7 +46,7 @@ def pass_once(gh, cfg, root, out=print):
         return
     mark = Path(root) / '.factory' / 'infra' / 'drift.json'
     try:
-        last = json.loads(mark.read_text())
+        last = json.loads(mark.read_text(encoding='utf-8'))
     except (OSError, ValueError):
         last = {}
     t = now().timestamp()
@@ -57,7 +59,7 @@ def pass_once(gh, cfg, root, out=print):
         differs, said = last.get('drifting', False), ''
     run = last.get('run', 0) + (differs and not last.get('drifting'))
     mark.parent.mkdir(parents=True, exist_ok=True)
-    mark.write_text(json.dumps({'at': t, 'drifting': bool(differs), 'run': run}))
+    textio.write_text(mark, json.dumps({'at': t, 'drifting': bool(differs), 'run': run}))
     if differs and said:
         files = [cfg['infra_dir'].strip('/') + '/**']
         selfreport.open_card(

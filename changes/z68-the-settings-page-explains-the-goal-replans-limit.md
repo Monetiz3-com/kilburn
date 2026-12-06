@@ -1,0 +1,1 @@
+The settings page says in plain words what goal_replans_max counts, what it leaves out, and the two choices the page gives when a goal has failed too often, and the known issues open without a version number that can go stale.

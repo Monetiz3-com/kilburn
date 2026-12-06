@@ -7,6 +7,8 @@ import shlex
 import sys
 from pathlib import Path
 
+from hostos import textio
+
 from sfk import approvals, common, freshcall, setupstops
 
 from . import callwords, look, newhome, older, recordsplace, signscan, unknown
@@ -98,7 +100,7 @@ def whole_list(a, p):
         return ''
     where = Path(a.answers).with_name(Path(a.answers).stem + '-left-out.txt')
     try:
-        where.write_text('\n'.join(lists(p)) + '\n')
+        textio.write_text(where, '\n'.join(lists(p)) + '\n')
     except OSError:
         return ''
     return str(where)
@@ -167,7 +169,7 @@ def decide(a, root, cfg):
     """Asks the first question, reads the project and makes the call: (facts, sources, named, call). Writes nothing."""
     from onboarding import wizard  # at the call: the wizard imports this package
 
-    said = json.loads(Path(a.answers).read_text()) if a.answers else None
+    said = json.loads(Path(a.answers).read_text(encoding='utf-8')) if a.answers else None
     if unknown := sorted(set(said or {}) - set(KEYS)):  # a wrong key would fall to its default without a word
         raise common.FactoryError(
             'the answers file holds a key I do not know: %s (it may hold %s)' % (', '.join(unknown), ', '.join(KEYS))

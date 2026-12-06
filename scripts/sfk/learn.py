@@ -5,6 +5,7 @@ request (`open_file`). What proposes a lesson from refusals seen twice (`factory
 import re
 from pathlib import Path
 
+from hostos import textio
 from planning.formatting import format_file
 
 from . import leaks
@@ -72,7 +73,7 @@ def open_file(root, cfg, gh, rel, text, note, out=print):
         if why := links_out(work / 'w'):  # main holds a link out: nothing is written through it
             raise FactoryError(why)
         (work / 'w' / '.factory').mkdir(parents=True, exist_ok=True)
-        (work / 'w' / rel).write_text(text)
+        textio.write_text((work / 'w' / rel), text)
         format_file(work / 'w', cfg.get('format_cmd') or '', work / 'w' / rel)
         n, _ = plan.open_change(
             work / 'w', cfg, gh, 'lessons', out=out, note=(note + '\n' if note else '') + 'Proposal: %s' % digest

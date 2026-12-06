@@ -8,7 +8,7 @@ GitHub, click the **Security** tab, then **Report a vulnerability** (the page is
 the report.
 
 If the button is not there (private reporting is turned off), open a public issue that says only that you have a
-security report and asks for a private way to send it, with no detail of the problem. We will answer there with one.
+security report and asks for a private way to send it, with no detail of the problem and no names. We will answer there with one.
 
 We aim to acknowledge reports within 5 working days and to agree a fix and disclosure date with you.
 
@@ -39,4 +39,4 @@ full list and the reasons):
   guard, not a wall ([practice mode and real mode](README.md#practice-mode-and-real-mode));
 - a build written to forge the test runner's own report from inside the run, where the runner and the code share one
   process (your approval and, for a risky build, the other model family's review stand against it);
-- per-call controls for a model tool the kit wires no pre-tool hook for (Codex: the kit's hook is wired and shown with a stand-in only, not on a real run, so its guard for Codex rests on Codex's own sandbox and approval settings until then; [what each tool enforces](docs/CODEX.md)).
+- per-call controls for a model tool the kit wires no pre-tool hook for (Codex: the kit's hook is wired and tested with a stand-in, and not yet run against a real Codex, so its guard for Codex rests on Codex's own sandbox and approval settings until then; [what each tool enforces](docs/CODEX.md)).

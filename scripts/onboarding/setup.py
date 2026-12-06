@@ -1,13 +1,11 @@
 """init (config, card template, ignore lines, labels), doctor (is every role able to act as its account?) and
 protect (branch protection so only a person merges, after checks and an approving review of the last push)."""
 
-import contextlib
 import json
 import os
 import re
 import shutil
-import sys  # (tests patch `setup.sys.platform`)
-import threading
+import sys  # noqa: F401  (tests patch `setup.sys.platform`)
 import time
 from pathlib import Path
 
@@ -41,6 +39,7 @@ from readers.workflows import (  # noqa: F401
     timed_mergers,
 )
 from reporting import accessline, placement
+from rerun import doctor as rerundoctor
 from setupguard import guard
 from teampack import profilesays
 
@@ -58,11 +57,11 @@ from sfk.common import (
     project_root,
     run,
 )
-from sfk.github import GitHub
+from sfk.github import NO_PROTECTION, GitHub
 from sfk.mergejob import MAIN_LINK, lander_on_main, protection, protection_blocks, protection_problems
 from sfk.plan import IGNORE, case_note
 
-from . import hiddenwords, install
+from . import hiddenwords, install, steady
 from .publish import BRANCH, LABELS
 
 KIT = Path(__file__).resolve().parent.parent.parent
@@ -113,7 +112,7 @@ def card_template(label=''):
     tpl = KIT / 'templates' / 'card.md'
     if not tpl.is_file():
         raise FactoryError('the kit is incomplete: %s is missing; reinstall the kit' % tpl.relative_to(KIT))
-    text = tpl.read_text()
+    text = tpl.read_text(encoding='utf-8')
     return text.replace('labels: factory\n', 'labels: %s\n' % label, 1) if label else text
 
 
@@ -126,7 +125,7 @@ def plan_init(root):
         steps.append((cfg, json.dumps(body, indent=2) + '\n'))
     if not (root / CARD_TEMPLATE).exists():
         try:
-            label = json.loads(cfg.read_text()).get('label', '')
+            label = json.loads(cfg.read_text(encoding='utf-8')).get('label', '')
         except (OSError, ValueError, AttributeError):
             label = ''
         steps.append((root / CARD_TEMPLATE, card_template(label)))
@@ -139,7 +138,7 @@ def plan_init(root):
 def ignore_text(root):
     """(new text, old text) of the .gitignore with the factory's own lines added; () when they are all there."""
     gi = Path(root) / '.gitignore'
-    text = gi.read_text() if gi.exists() else ''
+    text = gi.read_text(encoding='utf-8') if gi.exists() else ''
     missing = [x for x in IGNORE if x not in text.splitlines()]
     return (
         (text + ('' if not text or text.endswith('\n') else '\n') + '\n'.join(missing) + '\n', text) if missing else ()
@@ -250,19 +249,6 @@ MERGE_REPLACES = (
 PROTECT_AFTER = 'merge the settings pull request and pull main, then run protect --apply'  # protect reads main's own
 
 
-@contextlib.contextmanager
-def working(text, root, after=3.0):
-    """Says a line of progress on stderr when a step has taken more than `after` seconds (a quick one says nothing)."""
-    timer = threading.Timer(after, lambda: print('doctor: ' + text, file=sys.stderr, flush=True))
-    timer.daemon = True
-    if root is not None:
-        timer.start()
-    try:
-        yield
-    finally:
-        timer.cancel()
-
-
 def summary_lines(lines, count):
     """Three plain sentences that open what doctor prints: how many problems, the first of them, and how to read the
     rest."""
@@ -288,6 +274,12 @@ def doctor(cfg, out=print, root=None, just_set_up=False):
 
 
 def doctor_lines(cfg, out=print, root=None, just_set_up=False):
+    """`_doctor_lines`, with a line of progress on stderr when a step takes long: what doctor is doing is said."""
+    with steady.working('doctor', 'still reading the project', root) as step:
+        return _doctor_lines(cfg, out, root, just_set_up, step)
+
+
+def _doctor_lines(cfg, out, root, just_set_up, step):
     """Returns the number of problems: the timers in the workflows, and what `check_setup` finds. At the end of
     set-up (`just_set_up`) a line for a step set-up has just told the owner to take is a note, not a problem. The source
     files no test gate guards are listed as notes (information: they count for nothing here)."""
@@ -300,15 +292,16 @@ def doctor_lines(cfg, out=print, root=None, just_set_up=False):
 
     if hazard := setupsays.hazard(cfg.get('deploy_goes_live'), []):  # the first line: what a merge here may set off
         out('note    ' + hazard)
-    with working('looking through the files for what could put the project live (still going)', root):
-        for line in repo_words.partly_read(cfg, root):  # a "no" that stands as the owner's own check (scan cut)
-            out('note    ' + line)
-        for line in duties.page_lines(root, cfg):  # what staying in place with the old way still asks of the owner
-            out('note    ' + line)
+    step.now('looking through the files for what could put the project live (still going)')
+    for line in repo_words.partly_read(cfg, root):  # a "no" that stands as the owner's own check (scan cut)
+        out('note    ' + line)
+    for line in duties.page_lines(root, cfg):  # what staying in place with the old way still asks of the owner
+        out('note    ' + line)
     list(
         map(out, ('note    ' + x for x in pagesays.older_records(root, cfg) if root is not None))
     )  # labels not checked
     list(map(out, endings.accepted_notes(cfg.get('gates_unproven_ok'))))  # a gate the owner accepted as not proven
+    step.now('listing the source files no test gate guards (still going)')
     for f in gates.uncovered(root, cfg) if root is not None else ():
         out('note    not covered by any test gate: %s' % f)
     if root is not None and (note := case_note(root)):  # the project's own names that clash by case
@@ -317,14 +310,15 @@ def doctor_lines(cfg, out=print, root=None, just_set_up=False):
     for line in gitfolder.notes(root, cfg=cfg) if root is not None else ():  # what could run code or redirect git
         out(line)
         wide += line.startswith('PROBLEM ')
+    step.now('weighing the disk against the project (still going)')
     list(map(out, copyroom.doctor_lines(cfg, root) if root is not None else ()))  # the disk, against the project
     wide += oldfiles.say(cfg, root, out) + credwords.records_gone(cfg, root, out)  # old files; a lost records folder
     if root is not None and (why := guard.unfinished(root)):  # a set-up that was killed part way
         out('PROBLEM ' + why)
         wide += 1
+    step.now('checking the set-up itself, with a map of the code (still going)')
     if not just_set_up:
-        with working('checking the set-up itself, with a map of the code (still going)', root):
-            return wide + timer_problems(root, out, cfg.get('project') == 'existing') + check_setup(cfg, out, root)
+        return wide + timer_problems(root, out, cfg.get('project') == 'existing') + check_setup(cfg, out, root)
     waiting = []
 
     def say(line):
@@ -344,8 +338,7 @@ def doctor_lines(cfg, out=print, root=None, just_set_up=False):
         else:
             out(line)
 
-    with working('checking the set-up itself, with a map of the code (still going)', root):
-        count = timer_problems(root, say, cfg.get('project') == 'existing') + check_setup(cfg, say, root, short=True)
+    count = timer_problems(root, say, cfg.get('project') == 'existing') + check_setup(cfg, say, root, short=True)
     return count + wide - len(waiting)
 
 
@@ -459,6 +452,9 @@ def check_setup(cfg, out=print, root=None, short=False):
         out('PROBLEM ' + MAIN_LINK % link)  # the grade refuses every change of a project whose main holds one
     for sentence in filter(None, (gateprofile.judge_writable(cfg), gateprofile.judge_cannot_import(cfg))):
         out('warn    %s' % sentence)
+    if cfg.get('rerun', 'report') != 'off':  # the kit's own run of the tests: tried on a stub of each layout
+        for sentence in rerundoctor.problems():
+            out('warn    %s' % sentence)
     for name, tools in profilesays.undecided(cfg, root or project_root()):
         out('warn    %s' % profilesays.sentence(name, tools))
     for name, ids in profilesays.unnamed_modules(cfg, root or project_root()):
@@ -483,6 +479,9 @@ def check_setup(cfg, out=print, root=None, short=False):
             if not seen_repo:
                 seen_repo = True
                 visibility_line(cfg, var, out)
+    if line := runner_sign_in(cfg):  # the runner acts with gh's active sign-in when no token is named for it
+        out(line)
+        bad.append('runner sign-in')
     if why := accounts.start(cfg, root or project_root(), True):  # two accounts: each key's powers are tried here
         out('PROBLEM ' + why)
         bad.append('probes')
@@ -650,7 +649,16 @@ def visibility_line(cfg, var, out):
 
 def mode_lines(cfg, out):
     """What kind of project this is and exactly what is and is not protected, for `doctor`; returns the problems."""
-    if cfg.get('mode') == 'real':  # anything else is practice: there is no third state
+    if cfg.get('mode') not in ('practice', 'real'):  # a blank mode (a hand-edited file) is neither: said, not guessed
+        out(
+            words.problem(
+                'The settings leave `mode` %s' % ('as %r' % str(cfg.get('mode')) if cfg.get('mode') else 'blank'),
+                'Nothing says whether this is practice or real work, so the kit cannot say what protects approvals',
+                'Run set-up again and answer `practice` or `real`, then run doctor again',
+            )
+        )
+        return 1
+    if cfg.get('mode') == 'real':
         why = sandbox.real_work_problem(cfg)
         if why:
             out('PROBLEM ' + why)
@@ -722,6 +730,25 @@ def approval_lines(cfg, out=print, root=None):
         )
         return 1
     return 0
+
+
+def runner_sign_in(cfg, gh=None):
+    """'' or the problem line when the runner has no token of its own and `gh` is signed in as another account than
+    the one the settings name for it: with two accounts signed in, `gh auth switch` would make it act as the builder."""
+    want = cfg['accounts'].get('runner')
+    if not isinstance(want, str) or not want or cfg['tokens'].get('runner'):
+        return ''
+    try:
+        got = (gh or GitHub(cfg['repo'], '')).login()
+    except (FactoryError, KeyError, TypeError):  # no answer: the per-role lines and set-up say why
+        return ''
+    if got.lower() == want.lower():
+        return ''
+    return words.problem(
+        "The GitHub command line tool is signed in as %s, but the runner's account is %s" % (got, want),
+        'The runner would read the cards and post its marks as %s' % got,
+        'Switch the GitHub command line tool back to %s, then run doctor again' % want,
+    )
 
 
 def ignored_status_creators(cfg, gh=None):
@@ -819,6 +846,16 @@ def merge_checks(cfg, out, gh=None, root=None):
     try:
         prot = gh.protection(cfg['main'])
     except FactoryError as e:
+        if getattr(e, 'no_protection', False):  # GitHub's plan for this repository has none: the way out is not rights
+            out(
+                words.problem(
+                    'Branch protection on %s is not available: %s' % (cfg['main'], NO_PROTECTION[1]),
+                    "Nothing on GitHub stops anyone merging or pushing to %s without the factory's checks"
+                    % cfg['main'],
+                    NO_PROTECTION[2],
+                )
+            )
+            return bad + ['protection']
         out(
             words.problem(
                 'Branch protection on %s cannot be read (%s)' % (cfg['main'], e),

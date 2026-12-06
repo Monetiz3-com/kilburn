@@ -87,7 +87,7 @@ class PathsOnAMac(unittest.TestCase):
     def long_tmp(self):
         base = Path(tempfile.mkdtemp())
         self.addCleanup(lambda: shutil.rmtree(str(base), True))
-        long = base
+        long = base / 'a-long-folder-name'  # at least one level, also when the temporary folder is already long
         while len(str(long)) < 120:
             long = long / 'a-long-folder-name'
         long.mkdir(parents=True)
@@ -157,7 +157,15 @@ class NoGnuOnlyFlag(unittest.TestCase):
         return found
 
     def test_no_command_the_kit_runs_uses_a_flag_only_gnu_tools_have(self):
-        reads = ('hook.py', 'classifier.py', 'review.py', 'leaks.py', 'wrapped.py', 'sources.py')  # they read, not run
+        reads = (
+            'hook.py',
+            'classifier.py',
+            'review.py',
+            'leaks.py',
+            'wrapped.py',
+            'sources.py',
+            'codeok.py',
+        )  # they read, not run
         self.assertEqual(self.gnu_text(SCRIPTS, reads), [])
 
     def test_no_script_the_walks_write_for_their_project_uses_one_either(self):
@@ -191,6 +199,7 @@ class NoGnuOnlyFlag(unittest.TestCase):
                 'os.setsid(); os.execvp',
                 'mktemp',  # the rule's own examples of a call with no template
             ),
+            'test_h092_guard.py': ('timeout 5 ', 'flock x '),  # the wrappers a container run is refused behind
             'test_w22_g_wrapped.py': ('timeout ', 'flock '),  # the wrappers a command is refused through
             'test_w22_g_sources.py': ('readlink -f',),  # a read the guard must refuse
             'test_the_work_area_and_the_guard_in_daily_use.py': ('mktemp',),  # a line the guard judges

@@ -13,7 +13,7 @@ has changed on main since its commit says so, and one whose file is gone is left
 
 import re
 
-from inbox.questions import asked, file_question, for_card  # noqa: F401  (a card's own questions: decided there)
+from inbox.questions import asked, file_question, file_words, for_card  # noqa: F401  (a card's own questions)
 from inbox.source import of_card  # noqa: F401  (the item a card came from: said on its run's record)
 
 from . import leaks, tasks

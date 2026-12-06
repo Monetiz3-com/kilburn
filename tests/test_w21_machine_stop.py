@@ -42,6 +42,16 @@ sys.exit(factory.main(['machine', %(mode)r]))
 """
 
 
+def signal_lines(pid):
+    """The child's own signal state, as Linux keeps it (SigBlk: held back, SigIgn: ignored, SigCgt: has a handler),
+    for a failure message; '' where /proc has none."""
+    try:
+        text = Path('/proc/%d/status' % pid).read_text(encoding='utf-8')
+    except OSError:
+        return ''
+    return ', '.join(x.strip() for x in text.splitlines() if x.split(':')[0] in ('SigBlk', 'SigIgn', 'SigCgt'))
+
+
 def alive(pid):
     try:
         os.kill(pid, 0)
@@ -51,7 +61,7 @@ def alive(pid):
 
 
 class StoppingTheMachineStopsItsServers(unittest.TestCase):
-    def stop(self, mode):
+    def stop(self, mode, held=()):
         tmp, root = repo_with_origin()
         out = Path(tempfile.mkdtemp())
         recipe = {
@@ -69,7 +79,13 @@ class StoppingTheMachineStopsItsServers(unittest.TestCase):
         flag = out / 'flag'
         src = CHILD % {'scripts': SCRIPTS, 'flag': str(flag), 'mode': mode}
         env = dict(os.environ, FACTORY_ROOT=str(root))
-        child = subprocess.Popen([sys.executable, '-c', src], env=env, cwd=str(root), stderr=subprocess.PIPE, text=True)
+        before = signal.pthread_sigmask(signal.SIG_BLOCK, held)  # what a parent that held a signal back passes on
+        try:
+            child = subprocess.Popen(
+                [sys.executable, '-c', src], env=env, cwd=str(root), stderr=subprocess.PIPE, text=True
+            )
+        finally:
+            signal.pthread_sigmask(signal.SIG_SETMASK, before)
         self.addCleanup(lambda: child.poll() is None and child.kill())
         end = time.monotonic() + 30
         while time.monotonic() < end and not flag.exists():  # waits on the state: the server is up inside the pass
@@ -78,7 +94,15 @@ class StoppingTheMachineStopsItsServers(unittest.TestCase):
         pid = int((out / 'pid').read_text())
         self.assertTrue(alive(pid))
         child.send_signal(signal.SIGTERM)
-        child.communicate(timeout=30)
+        try:
+            child.communicate(timeout=30)
+        except subprocess.TimeoutExpired:  # say whether SIGTERM (bit 15, mask 0x4000) was held, ignored or handled
+            seen = signal_lines(child.pid)
+            child.kill()
+            child.communicate()
+            self.fail(
+                'the machine did not end within 30 seconds of the terminate signal%s' % (' (%s)' % seen if seen else '')
+            )
         self.assertEqual(child.returncode, 128 + signal.SIGTERM)
         end = time.monotonic() + 10
         while time.monotonic() < end and alive(pid):
@@ -90,6 +114,11 @@ class StoppingTheMachineStopsItsServers(unittest.TestCase):
 
     def test_a_terminate_signal_in_the_loop_ends_its_server(self):
         self.stop('--loop')
+
+    def test_a_terminate_signal_ends_its_server_though_the_parent_held_the_signal_back(self):
+        # the mask a process starts with is its parent's: a harness that blocked SIGTERM left the child deaf to it,
+        # and the machine ran on for as long as its pass (30 seconds here, then the test gave up)
+        self.stop('--loop', held=[signal.SIGTERM, signal.SIGINT])
 
 
 if __name__ == '__main__':

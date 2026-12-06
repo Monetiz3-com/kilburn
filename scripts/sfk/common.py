@@ -21,12 +21,10 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
+import agentguard.codeok
+from hostos import locks, safeopen, shell, textio
+from hostos.procs import alive  # noqa: F401  (the others take the name from here)
 from management.pagewords import CHOICE_LABELS, NO_MACHINE  # noqa: F401  (the words: others take the names from here)
-
-try:
-    import fcntl
-except ImportError:  # no advisory file locks on this system: the thread lock alone
-    fcntl = None
 
 
 class FactoryError(Exception):
@@ -45,6 +43,7 @@ ROLES = {
     'spec_writer': ('secondary', 'builder'),
     'builder': ('secondary', 'builder'),
     'recut': ('primary', 'builder'),  # the planning side re-cuts a task; it pushes as the builder account
+    'readback': ('secondary', 'reviewer'),  # says what the build relies on, once, before it: read-only, one run's words
     'sorter': ('primary', 'reviewer'),  # sorts a card nobody gave a kind, once: one comment, no files
     'spec_checker': ('secondary', 'reviewer'),  # checks only: the building side's second pair of eyes (steps 3 and 9)
     'build_checker': ('secondary', 'reviewer'),
@@ -106,18 +105,22 @@ DEFAULTS = {
     # profile enforces two families and spec_review always; `require_two_families: true` alone enforces the families.
     'profile': '',
     'require_two_families': False,
+    'plain_builds_checked_by_other_family': False,  # the other model family also checks a plain build (KI-13)
     'agent_timeout_minutes': 60,
     'max_failures': 3,
+    'goal_replans_max': 0,  # replacements one goal may have fail before the queue stops opening more (0 = no limit)
     'circle_cards': 3,  # the same failure on this many cards within `circle_hours` holds new builds
     'circle_hours': 6,
     'lessons_max_lines': 100,
     'plan_rounds_notice': 6,  # checked rounds on one plan before the owner is offered the plain choice
     'signin_timeout_seconds': 60,  # `doctor` runs each model tool once with a one-line prompt and this time limit
     'spec_design': 'on',  # the design part of a contract: 'on' (required when the task changes files on main) or 'off'
+    'plan_acceptance': 'note',  # an acceptance line of a plan that names no decider: 'note' it, or 'refuse' new lines
     'design_lines': 10,  # the most names one list of a contract's design part holds (the whole part: four times it)
     'task_lines_max': 400,  # the most changed lines one task may be sized at (`factory plan check`)
     # the code map (`scripts/codemap/`): 'on', 'off', or 'auto' (on for an adopted project, or once main holds source)
     'map': 'auto',
+    'readback': 'on',  # 'off': no read-back before a build (an owner's choice; it costs one more read-only model run)
     'analysis': 'off',
     'analysis_runs_per_day': 40,
     'analysis_paragraphs_per_landing': 10,
@@ -199,6 +202,9 @@ DEFAULTS = {
     'monitor_timeout_seconds': 30,
     'alert_issue': 0,
     # --- v0.4 merge job. The merge job reads these from the config on main only.
+    'rerun': 'report',  # the second run of the tests: 'report' (refuses nothing) | 'acceptance' | 'all' | 'off'
+    'rerun_plugins': [],  # plug-ins the second run loads by name (-p), because it loads none by itself (from main)
+    'rerun_max_seconds': 600,  # the project's suite is not run a second time when its first run took longer (from main)
     'merge_mode': 'person',  # 'person': a person merges; 'job': the merge job merges once protection is on
     'approval_source': 'review',  # 'review' (a GitHub review by an owner) | 'records' (the approval records only)
     'secret_scanner': 'auto',  # 'auto' (gitleaks when installed) | 'gitleaks' (required) | 'builtin' (two patterns)
@@ -399,6 +405,7 @@ DEFAULTS = {
     'chat_max_hooks': 0,  # ... more hook folders
     'chat_max_allow_rules': 20,  # ... more allow rules
     'agent_scripts_ok': [],  # package scripts an agent may run by name beside the project's checks (a plain name each)
+    'agent_code_guard': ['own-script'],  # the kinds of code an agent's command is refused for (agentguard.codeok.KINDS)
     'agent_scripts_no': [],  # package scripts an agent never runs by name, though they would pass (a plain name each)
     'deploy_files_ok': [],  # project files the owner says only test: the look does not name them by what they hold
     'look_files': 20000,  # the most script and build files the look at a project's scripts reads (then it says so)
@@ -417,9 +424,12 @@ ALLOWED = {
         agent_area='auto|sparse|full',
         lander='old|factory', mode='|practice|real', checks_on='runner|machine', approval_source='review|records',
         secret_scanner='auto|gitleaks|builtin', adoption='|observe|enforce', merge_mode='person|job',
+        rerun='report|acceptance|all|off',
         spec_review='always|risk|never', spec_design='on|off', accept_scope='all|affected',
+        plan_acceptance='note|refuse',
         owner_approval='every|risk', profile='|cross-family', hook_mode='enforce|observe', map='auto|on|off',
-        analysis='off|on', surface_choice='|new-home|hidden|visible', destructive_reach='|yes|no|unsure',
+        analysis='off|on', readback='on|off', surface_choice='|new-home|hidden|visible',
+        destructive_reach='|yes|no|unsure',
         deploy_goes_live='|yes|no|unsure', deploy_goes_live_by='|owner|file|scan', chat_family='|claude|codex',
         accounts_pool='three|two',
     ).items()
@@ -637,7 +647,7 @@ def merge_halted(root):
     if not os.path.lexists(p):
         return ''
     try:
-        return p.read_text().strip() or 'the halt marker is empty: a person lifts it'
+        return p.read_text(encoding='utf-8').strip() or 'the halt marker is empty: a person lifts it'
     except (OSError, UnicodeError) as e:
         return 'the halt marker cannot be read (%s): a person lifts it' % type(e).__name__
 
@@ -679,7 +689,7 @@ def owner_barred(cfg):
     lander = str(acc.get('merger') or '').lower()
     others = {str(acc.get(k) or '').lower() for k in AGENT_ACCOUNTS if k != 'merger'}
     if (
-        (cfg or {}).get('mode') != 'real'
+        (cfg or {}).get('mode') == 'practice'
         and lander
         and lander == str(acc.get('runner') or '').lower()
         and lander not in others
@@ -692,6 +702,7 @@ def owner_barred(cfg):
 JOB_OF_ROLE = {
     'spec_writer': 'spec_writer',
     'builder': 'builder',
+    'readback': 'builder',  # the builder's own side and model
     'recut': 'planner',
     'spec_checker': 'checker',
     'build_checker': 'checker',
@@ -887,7 +898,7 @@ def gate_profiles(root=None, ref=None):
     """{name: profile}: the files of `profiles/` in the kit, then the profiles of the project's packs on `ref`. A pack
     sets only how its own tool runs and reports (`PACK_KEYS`, `PACK_SETTINGS`): what is tested and how code is judged
     is the kit's, so a key of any other kind is dropped, and a profile with the name of a kit's is not read."""
-    out = {p.stem: json.loads(p.read_text()) for p in sorted(PROFILE_DIR.glob('*.json'))}
+    out = {p.stem: json.loads(p.read_text(encoding='utf-8')) for p in sorted(PROFILE_DIR.glob('*.json'))}
     for name, data in pack_profiles(root, ref):
         if name not in out:
             out[name] = {k: data[k] for k in PACK_KEYS if k in data}
@@ -922,8 +933,22 @@ def norun_line(lines, patterns):
     for p in patterns:
         for line in lines:
             if re.search(p, line):
-                return line.strip()[:200]
+                return _around(line.strip(), p)
     return ''
+
+
+def _around(line, pattern, width=200):
+    """The line, or past `width` the part of it with the words that matched: a long folder in front of a runner's own
+    line (`/a/long/folder/python3: No module named pytest`) never cuts off the words that say why."""
+    if len(line) <= width:
+        return line
+    m = re.search(pattern, line)
+    start = max(0, m.end() - width // 2) if m else 0  # the match's last words, and what follows them
+    if not start:
+        return line[: width - 3] + '...'
+    if len(line) - start <= width - 3:  # the rest of the line fits: its end, whole
+        return '...' + line[3 - width :]
+    return '...' + line[start : start + width - 6] + '...'
 
 
 def with_gate_profile(raw, root=None, ref=None):
@@ -980,6 +1005,7 @@ def apply_profile(cfg):
     return merge(cfg, PROFILES.get(cfg.get('profile') or '', {}))
 
 
+AT_MOST = {'goal_replans_max': 50}  # the highest a counted setting may be set to
 ITEMS = {
     'trusted_cards': int,
     'services': dict,
@@ -1018,8 +1044,11 @@ def kind_problems(cfg, choices=True):
                 and not isinstance(v, bool)
                 and v >= (1 if whole and d else 0)
                 and (v or not d)
+                and v <= AT_MOST.get(k, v)
             )
-            want = 'a whole number above zero' if whole else 'a number above zero'
+            want = ('a whole number above zero' if whole else 'a number above zero') + (
+                ' and at most %d' % AT_MOST[k] if k in AT_MOST else ''
+            )
         elif isinstance(d, list):
             ok, want = isinstance(v, list) and all(isinstance(x, ITEMS.get(k, str)) for x in v), 'a list of its kind'
         else:
@@ -1072,11 +1101,15 @@ def config_problems(cfg, root=None):
     folder the factory was started in when none is given): the deploy answer is checked against its files."""
     if kind_problems(cfg, False):  # a setting of the wrong kind stops the check here: nothing below is run on it
         return kind_problems(cfg)
-    out = jobs_problems(cfg) + [
-        '%s is Infinity or not a number: it must be a number' % k
-        for k, v in cfg.items()
-        if isinstance(v, float) and not math.isfinite(v)
-    ]
+    out = (
+        agentguard.codeok.kind_problems(cfg)
+        + jobs_problems(cfg)
+        + [
+            '%s is Infinity or not a number: it must be a number' % k
+            for k, v in cfg.items()
+            if isinstance(v, float) and not math.isfinite(v)
+        ]
+    )
     if not isinstance(cfg.get('repo'), str) or not REPO_NAME.fullmatch(cfg['repo']):
         out.append('repo must be owner/name, with only letters, digits, dashes, dots and underscores')
     lab = cfg.get('label')
@@ -1346,30 +1379,6 @@ def rule_problems(cfg):
     return out
 
 
-def alive(pid, group=False):
-    """Is the process (or, with `group`, any process of the group) still there? One we may not signal is still there.
-    A process that has ended and only waits to be collected (a zombie) is not: where nothing collects the orphans of a
-    killed command (a container's first process), it would otherwise stay "there" for good."""
-    try:
-        (os.killpg if group else os.kill)(pid, 0)
-    except ProcessLookupError:
-        return False
-    except (PermissionError, OverflowError, ValueError):
-        return True
-    try:  # Linux: look at who is left; elsewhere the signal's answer stands
-        states = []  # of the members seen
-        for name in filter(str.isdigit, os.listdir('/proc')):
-            try:
-                rest = Path('/proc/%s/stat' % name).read_text().rpartition(')')[2].split()
-            except OSError:
-                continue
-            if int(rest[2]) == pid if group else int(name) == pid:
-                states.append(rest[0])
-        return not states or any(x != 'Z' for x in states)  # none seen: one made after the scan; all zombies: ended
-    except OSError:
-        return True
-
-
 def now():
     s = os.environ.get('FACTORY_NOW')
     if s:
@@ -1381,14 +1390,14 @@ def fmt(t):
     return t.strftime('%Y-%m-%dT%H:%M:%SZ')
 
 
-def shell_argv(cmd):
+def shell_argv(cmd, inside=False):
     """The argv that runs a project's own command, the one way at every entry (the gate, the machine's grade, a release
     step, a test server, set-up's proof): through `sh -c`, so `&&`, `||` and a pipe work; a command written as a list is
     quoted word by word into one line. Not used by commands that do not run project code (a secret store, a service
     check, the check commands the owner lists in `project_checks`, each a single text by its setting) nor by the sync
     command written as a list (a text one goes through here, with its `{store}` quoted for the shell) nor by the
     judging command with `shell=False` (mergejob.wrapped): its words run directly, by design."""
-    return ['sh', '-c', cmd if isinstance(cmd, str) else shlex.join(str(x) for x in cmd)]
+    return shell.argv(cmd if isinstance(cmd, str) else shlex.join(str(x) for x in cmd), inside)
 
 
 GIT_DENY = re.compile(  # what can redirect where git reads or what it runs: never inherited by the kit's own git
@@ -1406,9 +1415,21 @@ GIT_OPTIONS = (  # (a call may name its own hooks); no tidying started in the ba
 )
 
 
+AGENT_GIT = (('gc.auto', '0'), ('maintenance.auto', 'false'))  # an agent's git starts no tidying in the background
+
+
+def git_settings(env, *pairs):
+    """`env` with these (key, value) settings added to the pairs git reads from GIT_CONFIG_COUNT and its numbers."""
+    n = int(env.get('GIT_CONFIG_COUNT') or 0)
+    for i, (k, v) in enumerate(pairs, n):
+        env['GIT_CONFIG_KEY_%d' % i], env['GIT_CONFIG_VALUE_%d' % i] = k, v
+    env['GIT_CONFIG_COUNT'] = str(n + len(pairs))
+    return env
+
+
 def _file(path):
     try:
-        return Path(path).read_text().strip()
+        return Path(path).read_text(encoding='utf-8').strip()
     except OSError:
         return ''
 
@@ -1526,7 +1547,7 @@ def git_watch(root):
     what steers git is held in memory as it is at the start, never in a file a command could write."""
     path, now = Path(root, RECORD), git_control(root)
     if path.is_file():
-        held = json.loads(path.read_text())
+        held = json.loads(path.read_text(encoding='utf-8'))
         if _changed(held['before'], now):
             raise FactoryError(_words(held['names']))
         path.unlink()  # back as it was
@@ -1545,7 +1566,7 @@ def git_altered(root):
     if names:
         path = Path(root, RECORD)
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({'before': before, 'names': names}))
+        textio.write_text(path, json.dumps({'before': before, 'names': names}))
     return _words(names) if names else ''
 
 
@@ -1594,7 +1615,7 @@ def _regular(path, flags):
     """An open descriptor of `path` that is one file of its own: never a link, a pipe, a device, or a file the owner's
     other folders hold under a second name (a hard link)."""
     try:
-        fd = os.open(path, flags | os.O_NOFOLLOW | os.O_NONBLOCK, 0o666)
+        fd = safeopen.open_file(path, flags)
     except OSError as e:
         if e.errno in (errno.ENXIO, errno.ELOOP, errno.ENOTDIR, errno.EISDIR, errno.EOPNOTSUPP, errno.ENOTSUP):
             # a pipe nobody reads, a link, a folder; a socket (a Mac says 'operation not supported')
@@ -1738,13 +1759,13 @@ def _git_run(cmd, root=None):
     a HEAD that names a missing object."""
     with GIT_LOCK:
         step = cmd[3] if len(cmd) > 3 and cmd[1] == '-C' else ''
-        folder = shared_git_folder(root) if fcntl is not None and root and (step in REGISTRY or '--all' in cmd) else ''
+        folder = shared_git_folder(root) if locks.AVAILABLE and root and (step in REGISTRY or '--all' in cmd) else ''
         if not folder or not os.path.isdir(folder):
             return run(cmd)
         with open(os.path.join(folder, 'factory-git.lock'), 'a') as held:
             for _ in range(int(GIT_LOCK_WAIT * 20)):
                 try:
-                    fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    locks.lock(held, wait=False)
                 except OSError:
                     time.sleep(0.05)
                     continue
@@ -1845,7 +1866,7 @@ def push_to(root, cfg, ref, branch, expect='', check=False, record=True):
     nothing)."""
     url, address, web = origin_address(root, cfg)
     held = Path(root, ORIGIN)
-    recorded = held.read_text().strip() if held.is_file() else address
+    recorded = held.read_text(encoding='utf-8').strip() if held.is_file() else address
     why = (
         ''
         if web or address == recorded
@@ -1861,8 +1882,8 @@ def push_to(root, cfg, ref, branch, expect='', check=False, record=True):
                 run(['git', 'init', '--bare', '-q', tmp])
             if not web and record:  # (a claim leaves no record in the working folder: the release's push does)
                 held.parent.mkdir(parents=True, exist_ok=True)
-                held.write_text(address)
-            Path(tmp, 'objects', 'info', 'alternates').write_text(os.path.join(objects, 'objects') + '\n')
+                textio.write_text(held, address)
+            textio.write_text(Path(tmp, 'objects', 'info', 'alternates'), os.path.join(objects, 'objects') + '\n')
             dest = branch if branch.startswith('refs/') else 'refs/heads/' + branch  # a branch, or a ref of its own
             with GIT_LOCK:
                 r = run(

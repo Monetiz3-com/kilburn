@@ -3,11 +3,12 @@ plan lands (the plan check's guard, `sfk/functional.py`, is). `docs/plan/functio
 this splits it into units and gives each its requirement id, so that the chain that already follows a changed
 requirement to its tasks, cards and approvals (`factory change impact`) follows a changed document too.
 
-A unit is one list item, one paragraph, or one table (its rows kept, joined by `;`), under a heading; a fenced block
-belongs to the unit before it; a part that cannot be placed (a fenced block with nothing before it, one never closed)
-is named, and the plan check refuses the document until its own `<name>.not-requirements.json` says the part is not a
-requirement. A unit's anchor is the heading path and its place among the units under that heading. Each unit becomes
-one line of the Master PRD, `- R-7: <text> (spec: <file> > <anchor>)`.
+A unit is one list item, one paragraph, or one row of a table with a header and a rule line (any other table is one
+unit, its rows joined by `;`), under a heading; a fenced block belongs to the unit before it; a part that cannot be
+placed (a fenced block with nothing before it, one never closed) is named, and the plan check refuses the document
+until its own `<name>.not-requirements.json` says the part is not a requirement. A unit's anchor is the heading path
+and its place among the units under that heading. Each unit becomes one line of the Master PRD,
+`- R-7: <text> (spec: <file> > <anchor>)`.
 `<name>.ids.json` beside the document keeps what was made: the document's hash (what the plan check compares) and
 each unit's id, anchor and a short hash of its text, so a second run gives the same ids. The same text keeps its id
 wherever it moved to; the same anchor keeps its id when the text changed (the PRD line changes, which is what marks
@@ -19,6 +20,7 @@ import re
 from pathlib import Path
 
 from chatstart import filesafe  # every file written into the project goes through it
+from plandecide import rows as tablerows
 
 from sfk import plan
 from sfk.common import FactoryError
@@ -34,25 +36,39 @@ def digest(text):
 
 
 ROW = re.compile(r'^\s*\|')
-RULE = re.compile(r'^\s*\|?[\s:|-]+\|?\s*$')  # the line under a table's heading row: `|---|---|`
 
 
 def parts(text):
-    """([(anchor, text)], [(first line, last line, why)]) of a document: its units in order, and every part that could
-    not be placed. A unit is a list item or a paragraph; a table is one unit, its rows kept as given and joined by `;`;
-    a fenced block belongs to the unit before it under the same heading, so a change in the block changes that unit.
-    A fenced block with no unit before it, or one that is never closed, is named, never dropped without a word."""
-    out, lost, path, count, block, rows = [], [], [], {}, None, None
+    """([(anchor, text)], [(first line, last line, why)]): the units of a document and the parts left out (`parse`)."""
+    return parse(text)[:2]
+
+
+def parse(text):
+    """(units, lost, tables) of a document. A unit is a list item, a paragraph or a row of a table; a fenced block
+    belongs to the unit before it under the same heading, so a change in the block changes that unit. A fenced block
+    with no unit before it, or one that is never closed, is named, never dropped without a word. `tables`: for each
+    table that became rows, its heading, its text as the one unit it was before, and the place of its rows."""
+    out, lost, path, count, block, rows, tables = [], [], [], {}, None, None, []
     fence, mine = None, False  # where the open fence began; whether a unit under this heading is there to take it
 
+    def add(unit):
+        nonlocal mine
+        anchor = ' > '.join(path) or '(top)'
+        count[anchor] = count.get(anchor, 0) + 1
+        out.append(('%s #%d' % (anchor, count[anchor]), ' '.join(unit.split())))
+        mine = True
+        return anchor
+
     def close():
-        nonlocal block, rows, mine
-        for lines, sep in ((block, ' '), (rows, ' ; ')):
-            if lines:
-                anchor = ' > '.join(path) or '(top)'
-                count[anchor] = count.get(anchor, 0) + 1
-                out.append(('%s #%d' % (anchor, count[anchor]), ' '.join(sep.join(lines).split())))
-                mine = True
+        nonlocal block, rows
+        if block:
+            add(' '.join(block))
+        if rows:
+            texts, whole, first = tablerows.row_texts(rows), tablerows.whole(rows), len(out)
+            for unit in texts or [whole] * bool(whole):  # a lone rule is no unit
+                heading = add(unit)
+            if texts:
+                tables.append({'heading': heading, 'whole': whole, 'units': list(range(first, len(out)))})
         block = rows = None
 
     held = []
@@ -73,7 +89,7 @@ def parts(text):
         elif ROW.match(line):
             if block:
                 close()
-            rows = (rows or []) + ([] if RULE.match(line) else [' '.join(line.split())])
+            rows = (rows or []) + [' '.join(line.split())]
         elif head or item or not line.strip() or line.lstrip().startswith(('---', '***')):
             close()
             if head:
@@ -90,7 +106,7 @@ def parts(text):
         lost.append(
             (fence, len(text.splitlines()), 'a fenced block that is never closed, so what follows it was not read')
         )
-    return out, lost
+    return out, lost, tables
 
 
 def assign(old, found, first):
@@ -121,7 +137,8 @@ def assign(old, found, first):
 def line_of(entry, name):
     """The PRD line of an entry: retired ones say so before the colon, where the plan check reads it."""
     mark = ' (retired)' if entry['retired'] else ''
-    return '- %s%s: %s (spec: %s/%s.md > %s)' % (entry['id'], mark, entry['text'], DIR, name, entry['anchor'])
+    tail = '' if entry['retired'] else tablerows.mark(entry)  # a row of a whole-table unit, or its count of edits
+    return '- %s%s: %s (spec: %s/%s.md > %s%s)' % (entry['id'], mark, entry['text'], DIR, name, entry['anchor'], tail)
 
 
 def used(prd_text, sidecars):
@@ -130,12 +147,24 @@ def used(prd_text, sidecars):
     return max(nums + [int(e['id'][2:]) for s in sidecars for e in s], default=0)
 
 
+def cited(root):
+    """The requirement ids the tasks of the wave files under `root` name."""
+    out = set()
+    for p in sorted((Path(root) / plan.WAVE_DIR).glob('*.json')):
+        try:
+            tasks = json.loads(p.read_text(encoding='utf-8')).get('tasks') or []
+        except (OSError, ValueError, AttributeError):
+            continue
+        out |= {r for t in tasks if isinstance(t, dict) for r in t.get('requirements') or [] if isinstance(r, str)}
+    return out
+
+
 def sidecars_of(root):
     """{document name: its entries} for every sidecar under the functional folder."""
     out = {}
     for p in sorted((Path(root) / DIR).glob('*.ids.json')):
         try:
-            out[p.name[: -len('.ids.json')]] = json.loads(p.read_text())['units']
+            out[p.name[: -len('.ids.json')]] = json.loads(p.read_text(encoding='utf-8'))['units']
         except ValueError:
             raise FactoryError('%s is not valid JSON; make the ids again with `factory plan ids`' % p) from None
     return out
@@ -179,19 +208,24 @@ def make(root, name, text, out=print):
     if why := master_collision(root):  # the owner's own file where the master document goes
         raise FactoryError(why)
     prd_path = Path(root) / 'docs/program/PRD.md'
-    prd = prd_path.read_text() if prd_path.is_file() else ''
+    prd = prd_path.read_text(encoding='utf-8') if prd_path.is_file() else ''
     sides = sidecars_of(root)
     old = sides.get(name, [])
     first = used(prd, sides.values()) + 1
-    found, left = parts(text)[0], left_out(text)
-    entries = assign(old, found, first)
+    found, _, tables = parse(text)
+    left, whole = left_out(text), [e for e in old if tablerows.is_legacy(e)]  # a table made one unit, before rows
+    entries = assign([e for e in old if e not in whole], found, first)
+    entries += tablerows.carry(whole, tables, entries, cited(root), digest)
     before = {e['id']: e for e in old}
     for e in entries:
         was = before.get(e['id'])
         word = 'new' if not was else 'retired' if e['retired'] and not was['retired'] else ''
         word = word or ('changed' if was['hash'] != e['hash'] and not e['retired'] else '')
+        word = word or ('changed' if e.get('edits', 0) > was.get('edits', 0) else '')
         if word:
             out('%s %s' % (e['id'], word))
+        if e.get('legacy_table') and not was.get('legacy_table'):
+            out('%s was split into %s: name them when you next replan' % (e['id'], ', '.join(e['rows'])))
     said = acknowledged(Path(root) / DIR / (name + '.md'))
     for first_line, last_line, why, h in left:
         out(
@@ -214,10 +248,10 @@ def make_ids(root, file, out=print, most=None):
     if not file or not Path(file).is_file():
         raise FactoryError('give the functional specification to read: factory plan ids <file>')
     home = Path(root) / DIR / Path(file).name
-    if why := plan.pattern_unmatched(Path(file).read_text(), most):
+    if why := plan.pattern_unmatched(Path(file).read_text(encoding='utf-8'), most):
         raise FactoryError(why)  # before anything is made or stored
     said = []
-    entries, prd, unsaid = make(root, home.stem, Path(file).read_text(), said.append)
+    entries, prd, unsaid = make(root, home.stem, Path(file).read_text(encoding='utf-8'), said.append)
     if Path(file).resolve() != home.resolve():
         filesafe.write(root, '%s/%s' % (DIR, home.name), Path(file).read_bytes())  # as given, byte for byte
     write(root, home.stem, entries, prd)

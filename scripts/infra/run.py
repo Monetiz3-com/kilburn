@@ -10,6 +10,7 @@ import tempfile
 from pathlib import Path
 
 from adoption import adopt
+from hostos import textio
 
 from sfk import halts, mergejob, queue, release, services
 from sfk import infrarules as refused
@@ -146,8 +147,8 @@ def made(gh, root, cfg, sha):
             cost = None
             if cfg['infra_cost_cmd']:  # what it prints is the cost; not a number is unknown, never zero
                 cost = None if (c := boxed(work, cfg, cfg['infra_cost_cmd'], inner, secret)).returncode else c.stdout
-                (keep / (PLAN + '.cost')).write_text(
-                    str(apply.number(cost) if apply.number(cost) is not None else 'unknown')
+                textio.write_text(
+                    (keep / (PLAN + '.cost')), str(apply.number(cost) if apply.number(cost) is not None else 'unknown')
                 )
             shown = done.stdout
         got = read_back(keep, shown)

@@ -354,9 +354,19 @@ def render_html(data, cfg, names=()):
     parts.append('</ul><h2>Waves</h2><ul>')
     for w in data.get('waves') or []:
         done = ', '.join('%d %s' % (n, k) for k, n in sorted(w['tasks'].items()))
+        held = list(w.get('waiting', {}).items())
+        more = ''.join(
+            '; %s waits: %s' % (html.escape(k), _text(v, 100, names)) for k, v in held[:3]
+        ) + '; and %d more' % (len(held) - 3) * (len(held) > 3)
         parts.append(
-            '<li>%s: %s (%s); minutes: %s</li>'
-            % (html.escape(w['wave']), 'closed' if w['closed'] else 'open', html.escape(done), html.escape(w['cost']))
+            '<li>%s: tasks %s (%s)%s; the goal and the minutes: <code>factory report --wave %s</code></li>'
+            % (
+                html.escape(w['wave']),
+                'closed' if w['closed'] else 'open',
+                html.escape(done),
+                more,
+                html.escape(w['wave'].replace('wave-', '', 1) if w['wave'][5:].isdigit() else w['wave']),
+            )
         )
     parts.append('<li>none yet</li>' if not data.get('waves') else '')
     parts.append('</ul><h2>Last release</h2>')
@@ -379,7 +389,7 @@ def render_html(data, cfg, names=()):
         )
     )
     try:
-        template = TEMPLATE.read_text()
+        template = TEMPLATE.read_text(encoding='utf-8')
     except OSError as e:
         raise FactoryError('the page template %s cannot be read (%s)' % (TEMPLATE, e.strerror or e)) from None
     return template.replace('{{main}}', html.escape(data['main'][:12])).replace('{{body}}', '\n'.join(parts))
@@ -431,7 +441,7 @@ def write_files(root, cfg, gh, out_dir, readings=None, data=None):
     out_dir, written = Path(out_dir), []
     for name, text in texts.items():
         path = out_dir / name
-        if not (path.exists() and path.read_text() == text):
+        if not (path.exists() and path.read_text(encoding='utf-8') == text):
             filesafe.put(root, path, text)
             written.append(name)
     return written

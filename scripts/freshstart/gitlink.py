@@ -19,7 +19,7 @@ ADMIN = ('commondir', 'gitdir')  # the files in the work area's folder of the sh
 
 def _text(path):
     try:
-        return Path(path).read_text()
+        return Path(path).read_text(encoding='utf-8')
     except OSError:
         return None
 

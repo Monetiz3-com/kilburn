@@ -21,6 +21,11 @@ from .common import CHOICES as COMMON_CHOICES
 from .common import FactoryError, git, halt_file, made_by, makers, merge_halt_file, merge_halted
 
 CHOICES = tuple(c for c in COMMON_CHOICES if c != 'accept')  # a plan's `accept` is read on the plan's own item
+ADVICE = (
+    'advisory',
+    'inherited',
+    'readback',
+)  # the parks whose `accept` is the card's own: a review that named no blocker
 STATE_ID = (
     'parked',
     'parked_from',
@@ -69,7 +74,7 @@ def chosen(gh, cfg, n, st, me):
         body = c.get('body') or ''
         if who == machine:
             for choice, mark in MARK.findall(body):
-                if mark == here and choice in CHOICES:
+                if mark == here and (choice in CHOICES or (choice == 'accept' and st.get('parked_why') in ADVICE)):
                     found = choice
         elif who == str(me).lower():
             refused_ |= {x for x, mark in REFUSED.findall(body) if mark == here}
@@ -78,7 +83,7 @@ def chosen(gh, cfg, n, st, me):
 
 def _halt_reason(path):
     try:
-        return path.read_text(errors='replace').strip()
+        return path.read_text(errors='replace', encoding='utf-8').strip()
     except OSError:
         return ''
 
@@ -228,6 +233,13 @@ def apply(gh, cfg, root, out=print):
             done.append(infra_page.apply(gh, cfg, rec, out, root))
             ledger.mark(rec)
             continue
+        if rec['item'].startswith('goal/'):  # a goal that used up its replans: one more try, or dropped for good
+            card = int(rec['item'].split('/', 1)[1])
+            gh.comment(card, 'Factory count: goal_%s +1' % ('more' if rec['value'] == 'more' else 'drop'))
+            done.append('the owner chose to %s the goal of card #%d' % (rec['value'], card))
+            out(done[-1])
+            ledger.mark(rec)
+            continue
         if rec['item'].startswith('hold/'):  # a task held by a card closed by hand: open it again, or drop it for good
             card = int(rec['item'].split('/', 1)[1])
             if rec['value'] == 'reopen':
@@ -239,7 +251,7 @@ def apply(gh, cfg, root, out=print):
             ledger.mark(rec)
             continue
         n = numbers.get(rec['item'])
-        if rec['value'] not in CHOICES or n is None:
+        if rec['value'] not in (*CHOICES, 'accept') or n is None:  # (the runner refuses an accept that is not its)
             continue
         if write_choice(gh, n, rec['value'], rec['version'][len('state:') :]):  # (once: a crash leaves the comment)
             done.append('#%d: the owner chose %s' % (n, rec['value']))
@@ -263,7 +275,7 @@ def press_of(cfg, root, name, held=False):
     version) of it when it is a hold, else ()."""
     store, _ = approvals.open_store(cfg, root)
     try:
-        rec = json.loads((store.dir / name).read_text())
+        rec = json.loads((store.dir / name).read_text(encoding='utf-8'))
         if held:
             return (rec.get('item'), rec.get('version')) if rec.get('value') == 'hold' else ()
         return str(rec.get('item') or ''), str(rec.get('value') or '')

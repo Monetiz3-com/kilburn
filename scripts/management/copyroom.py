@@ -22,6 +22,28 @@ def nearest(where):
     return p
 
 
+def where_copies(root):
+    """The folder the kit's copies are made in (the git folder, else `.factory`): every figure reads the disk of it."""
+    from setupguard import guard
+
+    return guard._dir(root)  # noqa: SLF001
+
+
+def free_mb(where):  # the megabytes free on the disk `where` is (or would be) on
+    return shutil.disk_usage(str(nearest(where))).free // 2**20
+
+
+def mb(size, copies=1):
+    """What `copies` copies of `size` bytes take, in megabytes: the one rounding of every figure here."""
+    return copies * size // 2**20 + 1
+
+
+def main_ref(root, cfg):
+    """The commit every figure is measured at: origin's main when it is there, else `HEAD`."""
+    ref = 'refs/remotes/origin/%s' % ((cfg or {}).get('main') or 'main')
+    return 'HEAD' if run(['git', '-C', str(root), 'rev-parse', '-q', '--verify', ref]).returncode else ref
+
+
 def block_of(where):
     """The bytes of one block of the file system `where` is on (4 KB when it says none): a file takes at least one."""
     try:
@@ -74,7 +96,7 @@ def numbers(root, where, copies, what, ref='HEAD', say=None, clone=False):
 
 def room(size, where, copies, what, say=None, refuse=True):
     """The same for a copy of `size` bytes: says it, and with `refuse` raises `TOO_BIG` when it does not fit."""
-    need, free = copies * size // 2**20 + 1, shutil.disk_usage(str(where)).free // 2**20
+    need, free = mb(size, copies), shutil.disk_usage(str(where)).free // 2**20
     line = 'The copy needs about %d MB of free disk (the files are %d MB); %d MB are free. It is for %s.' % (
         need,
         size // 2**20,
@@ -133,22 +155,19 @@ def estimate(root, cfg, ref, block, where):
 def area_mb(root, cfg):
     """The megabytes one agent's work area of the project takes (its tracked files that are not hidden), as of main;
     measured once for a process."""
-    ref = 'refs/remotes/origin/%s' % (cfg.get('main') or 'main')
-    if run(['git', '-C', str(root), 'rev-parse', '-q', '--verify', ref]).returncode:
-        ref = 'HEAD'
+    ref = main_ref(root, cfg)
     key = (str(root), ref, tuple(cfg.get('agent_surfaces') or ()), cfg.get('surface_choice'), cfg.get('agent_area'))
     if key not in CACHE:
-        CACHE[key] = estimate(root, cfg, ref, block_of(root), root)[0] // 2**20 + 1  # as the area is made
+        CACHE[key] = mb(estimate(root, cfg, ref, block_of(root), root)[0])  # as the area is made
     return CACHE[key]
 
 
 def needs(cfg, root, area=None):
     """(one area in MB, one card in MB, the agents at once in MB): the builder's area, the review's and the grading
     copy (the whole commit: hidden files too) for a card; every agent's area, and one grading copy, for the team."""
-    ref = 'refs/remotes/origin/%s' % (cfg.get('main') or 'main')
-    ref = 'HEAD' if run(['git', '-C', str(root), 'rev-parse', '-q', '--verify', ref]).returncode else ref
-    whole, one = (x // 2**20 + 1 for x in measure(root, ref, cfg, block_of(root)))
-    mine = area or estimate(root, cfg, ref, block_of(root), root)[0] // 2**20 + 1  # as the area is made
+    ref = main_ref(root, cfg)
+    whole, one = (mb(x) for x in measure(root, ref, cfg, block_of(root)))
+    mine = area or mb(estimate(root, cfg, ref, block_of(root), root)[0])  # as the area is made
     return mine, 2 * mine + whole, max(1, int(cfg.get('parallel') or 1)) * mine + whole
 
 
@@ -165,9 +184,9 @@ def first_lines(root):
     the project's files are measured from git at once. The owner may free the disk, or go on: the proof is then not
     made, and set-up asks at its end, with a typed yes, whether the tests may be accepted as not shown to catch a
     fault."""
-    where = tempfile.gettempdir()
-    files = sizes_of(root, 'HEAD', block_of(where))
-    size, free = sum(files.values()) // 2**20 + 1, shutil.disk_usage(where).free // 2**20
+    where = where_copies(root)
+    files = sizes_of(root, main_ref(root, None), block_of(where))
+    size, free = mb(sum(files.values())), free_mb(where)
     if 2 * size <= free:
         return []
     return [
@@ -182,10 +201,9 @@ def first_lines(root):
 def advice(root, cfg):
     """(the sentences, the settings to add) as `advise` says them."""
     one, card, team = needs(cfg, root)
-    ref = 'refs/remotes/origin/%s' % (cfg.get('main') or 'main')
-    ref = 'HEAD' if run(['git', '-C', str(root), 'rev-parse', '-q', '--verify', ref]).returncode else ref
+    ref = main_ref(root, cfg)
     _, plan, is_sparse = estimate(root, cfg, ref, block_of(root), root)
-    plan = plan // 2**20 + 1
+    plan = mb(plan)
     n = max(1, int(cfg.get('parallel') or 1))
     have = int((cfg.get('agent_budget') or {}).get('disk_mb') or 4096)
     out = [
@@ -211,7 +229,7 @@ def doctor_lines(cfg, root):
     at once in a container), or the chosen number of agents needing more than is free."""
     one, _, team = needs(cfg, root)
     have = int((cfg.get('agent_budget') or {}).get('disk_mb') or 4096)
-    free = shutil.disk_usage(str(root)).free // 2**20
+    free = free_mb(where_copies(root))
     out = []
     if one > have:
         out.append(

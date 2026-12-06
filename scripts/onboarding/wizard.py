@@ -8,7 +8,6 @@ import json
 import os
 import re
 import shlex
-import signal
 import tempfile
 from pathlib import Path
 
@@ -29,6 +28,7 @@ from freshstart.outside import (  # noqa: F401  (what set-up would write and kee
     touch_lines,
 )
 from freshstart.signscan import waiting
+from hostos import procs
 from management import copyroom
 from planning.formatting import format_file
 from projectasks import personal, projectqs, testsfound
@@ -152,10 +152,14 @@ def detect_project(root):
     return '', 'I found %s here and cannot tell whether it holds work you want to keep.' % seen
 
 
+BLANK_ASKS = 50  # a person who presses Enter this often is not there: a script or a stuck key, not an answer
+
+
 class Asker:
     """One question at a time. `answers` (a dict) answers by key without asking; otherwise `ask` is called with the
     prompt, but only for the keys in ASKED, or when the kit's own answer (the default) is not usable. A blank reply
-    takes the default; a single '-' clears it (an optional answer becomes empty). A wrong reply is said and asked
+    takes the default (where `blank` is given, a blank reply typed at the terminal is no answer: `blank` is said and the
+    question is asked again); a single '-' clears it (an optional answer becomes empty). A wrong reply is said and asked
     again, at most three times."""
 
     def __init__(self, ask=input, out=print, answers=None, file=False):
@@ -211,7 +215,7 @@ class Asker:
         self.empty_said = list(what)
         self.later(*what)
 
-    def __call__(self, key, prompt, default='', check=None):
+    def __call__(self, key, prompt, default='', check=None, blank=None):
         typed = key in self.typed or key.startswith(chat_said.KEPT_RULE)
         by_file = self.answers is not None and not (self.file and typed)  # a typed key is asked at the terminal
         if not by_file and key in self.given and (key not in self.extra or typed and key not in self.revised):
@@ -233,17 +237,24 @@ class Asker:
                 raw = '' if raw == '-' else raw
                 raw = self.text_of(key, raw, prompt)
             else:
-                shown = (' [%s]' % default if default != '' else '') + older.beside(self.old, key)
-                try:
-                    raw = (
-                        self.ask('%s%s: ' % (prompt, shown)).encode('utf-8', 'replace').decode().strip()
-                    )  # text, whatever was typed
-                except EOFError:
-                    raise FactoryError(
-                        'setup: input ended before "%s" was answered: set-up asks at a terminal, run it there'
-                        % prompt[:80]
-                    ) from None
-                raw = raw or (self.given.get(key) if typed else '') or default  # Enter keeps a typed yes of this run
+                shown = (' [%s]' % default if default != '' and not blank else '') + older.beside(self.old, key)
+                for _blank in range(BLANK_ASKS):  # Enter alone, where `blank` is given, asks again: it is no try used
+                    try:
+                        raw = (
+                            self.ask('%s%s: ' % (prompt, shown)).encode('utf-8', 'replace').decode().strip()
+                        )  # text, whatever was typed
+                    except EOFError:
+                        raise FactoryError(
+                            'setup: input ended before "%s" was answered: set-up asks at a terminal, run it there'
+                            % prompt[:80]
+                        ) from None
+                    raw = raw or (self.given.get(key) if typed else '')  # Enter keeps a typed yes of this run
+                    if raw or not blank:
+                        break
+                    self.out('  %s' % blank)
+                else:
+                    raise FactoryError('setup: nothing was typed to "%s" in %d tries' % (prompt[:80], BLANK_ASKS))
+                raw = raw or default
             if raw == '-':
                 raw = ''
             why = check(raw) if check else None
@@ -1019,7 +1030,7 @@ def find_formatter(root):
     """The command that formats files, found in the project's own files, or '' when none is found."""
     root = Path(root)
     try:
-        pkg = json.loads((root / 'package.json').read_text())
+        pkg = json.loads((root / 'package.json').read_text(encoding='utf-8'))
     except (OSError, ValueError):
         pkg = {}
     deps = {**(pkg.get('devDependencies') or {}), **(pkg.get('dependencies') or {})} if isinstance(pkg, dict) else {}
@@ -1028,7 +1039,7 @@ def find_formatter(root):
     if 'biome' in deps or '@biomejs/biome' in deps:
         return 'npx biome format --write'
     try:
-        toml = (root / 'pyproject.toml').read_text()
+        toml = (root / 'pyproject.toml').read_text(encoding='utf-8')
     except OSError:
         toml = ''
     if '[tool.ruff' in toml:
@@ -1128,11 +1139,11 @@ def file_changes(root, body, language=None, about='', server=None):  # noqa: C90
     root, out = Path(root), []
     for src, dst in PLAN_TEMPLATES:
         if not (root / dst).exists():
-            out.append((root / dst, (setup.KIT / 'templates' / 'plan' / src).read_text(), None))
+            out.append((root / dst, (setup.KIT / 'templates' / 'plan' / src).read_text(encoding='utf-8'), None))
     base = setup.KIT / 'templates' / 'starter' / (language or '')
     for rel in sorted(str(p.relative_to(base)) for p in base.rglob('*') if p.is_file()) if language else ():
         if not (root / rel).exists():
-            out.append((root / rel, (base / rel).read_text(), None))
+            out.append((root / rel, (base / rel).read_text(encoding='utf-8'), None))
     if server:  # the one recipe the interview asked for, in the pack of the project's own additions
         pack = root / '.factory' / 'packs' / 'project'
         if not (pack / 'pack.json').exists():
@@ -1144,7 +1155,7 @@ def file_changes(root, body, language=None, about='', server=None):  # noqa: C90
             (
                 file,
                 json.dumps({k: v for k, v in recipe.items() if v}, indent=2) + '\n',
-                file.read_text() if file.exists() else None,
+                file.read_text(encoding='utf-8') if file.exists() else None,
             )
         )
     if not (root / '.factory' / 'lessons.md').exists():
@@ -1152,7 +1163,7 @@ def file_changes(root, body, language=None, about='', server=None):  # noqa: C90
     if gi := setup.ignore_text(root):  # so the installed skills and the runner's own files are never staged
         out.append((root / '.gitignore', gi[0], gi[1] or None))
     readme = root / 'README.md'
-    old = readme.read_text() if readme.exists() else ''
+    old = readme.read_text(encoding='utf-8') if readme.exists() else ''
     if set_up_as_existing(root, body):  # an existing project's own README is not ours to change
         return out
     new = with_block(old.rstrip() + '\n\n' + about + '\n' if about else old, owner_block(body), OWNER_BEGIN, OWNER_END)
@@ -1171,7 +1182,7 @@ def run(root, ask=input, out=print, answers=None, **kwargs):  # `file=True`: the
     a time in a folder, and a killed one is said by the next."""
     WRITING['on'] = False
     repo_words.stop(root, None, '', out, True)  # the repository and the folder, before any lock, question or call
-    with guard.session(root, 'set-up', out, ask, answers), adapters.guard(lambda _: None, also=(signal.SIGHUP,)):
+    with guard.session(root, 'set-up', out, ask, answers), adapters.guard(lambda _: None, also=(procs.HANGUP,)):
         try:
             return _run(root, ask, out, answers, **kwargs)
         except BaseException:  # a stop before the end: the two lines the owner said yes to go back with the rest
@@ -1197,7 +1208,7 @@ def _run(root, ask=input, out=print, answers=None, env=None, prove=None, gh=None
     current, garbled = {}, False
     if path.exists():
         try:
-            current = json.loads(path.read_text())
+            current = json.loads(path.read_text(encoding='utf-8'))
         except ValueError:  # garbled by hand: kept aside when the new ones are written, and the questions start again
             garbled = True
             out(
@@ -1282,11 +1293,13 @@ def _run(root, ask=input, out=print, answers=None, env=None, prove=None, gh=None
     listed = body.pop('_hidden_list', [])  # the whole list of the files hidden, when it is too long to print
     body = older.stamp(body)  # the digest of what is written, so the pops come first
     text = json.dumps(body, indent=2) + '\n'
-    old_text = path.read_text() if path.exists() else None
+    old_text = path.read_text(encoding='utf-8') if path.exists() else None
     files = file_changes(root, body, language, about, server) + grade.files(root, rules)
     if listed:
         there = path.with_name('hidden-files.txt')
-        files.append((there, ''.join(x + '\n' for x in listed), there.read_text() if there.exists() else None))
+        files.append(
+            (there, ''.join(x + '\n' for x in listed), there.read_text(encoding='utf-8') if there.exists() else None)
+        )
     unsaved = [  # a file set-up edits that holds changes git has not saved would reach the pull request as set-up's
         os.path.relpath(str(f), str(root))
         for f, _, was in files
@@ -1505,7 +1518,7 @@ def _run(root, ask=input, out=print, answers=None, env=None, prove=None, gh=None
 
             def keep(kept_body):
                 new_text = shape(rel, json.dumps(older.sign(root, dict(kept_body)), indent=2) + '\n')
-                if new_text != path.read_text():
+                if new_text != path.read_text(encoding='utf-8'):
                     filesafe.put(root, path, new_text)
                 madeby.note_files(root, [(path, new_text)])  # what the kit wrote: a leftover of it is not the owner's
 
@@ -1514,7 +1527,7 @@ def _run(root, ask=input, out=print, answers=None, env=None, prove=None, gh=None
                     os.path.relpath(str(f), fresh): new
                     for f, new, _ in file_changes(fresh, body, language, about, server)
                 }
-            own = {k: (root / k).read_text() if (root / k).exists() else v for k, v in own.items()}
+            own = {k: (root / k).read_text(encoding='utf-8') if (root / k).exists() else v for k, v in own.items()}
             try:
                 if why := guard.records_problem(root):  # before the first call to GitHub
                     raise FactoryError(why)
@@ -1564,6 +1577,8 @@ def _run(root, ask=input, out=print, answers=None, env=None, prove=None, gh=None
             out(endings.pull_line(root, [rel] + [r for r, _ in extra], run_command))  # what is true of the pull now
         if not bad:  # the note for tomorrow, at its one fixed name: kept whatever doctor said, it is the way back
             kind, step = (body.get('project') or 'new') + ' project', 'merge the settings pull request, then run doctor'
+            if pr == 0:  # main already held the settings: there was no pull request
+                step = 'main already holds the settings (nothing to merge): run doctor'
             for line in handoff.write(
                 root, cfg, kind, step, (answers or {}).get('chat_family'), [x for x in seen if x[:7] == 'PROBLEM']
             ):

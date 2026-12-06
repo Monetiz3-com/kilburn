@@ -12,7 +12,10 @@ from sfk.gateprofile import gates_of
 
 def unit_tests(d):
     """Whether a test file of Python's unittest is in `d` (at most twenty are read)."""
-    return any('import unittest' in f.read_text(errors='replace') for f in list(d.glob('test*/test_*.py'))[:20])
+    return any(
+        'import unittest' in f.read_text(errors='replace', encoding='utf-8')
+        for f in list(d.glob('test*/test_*.py'))[:20]
+    )
 
 
 def shows(folder):
@@ -21,7 +24,7 @@ def shows(folder):
     d = Path(folder)
 
     def text(f):
-        return (d / f).read_text(errors='replace') if (d / f).is_file() else ''
+        return (d / f).read_text(errors='replace', encoding='utf-8') if (d / f).is_file() else ''
 
     try:
         pkg = json.loads(text('package.json') or '{}')

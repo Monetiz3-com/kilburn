@@ -109,7 +109,15 @@ class TheAnswersFileIsDeleted(unittest.TestCase):
 
 def typed(prompt=''):
     """The owner at a terminal: practice, and no to writing; Enter for anything else."""
-    return 'practice' if 'practice or real' in prompt else 'n' if 'Write it' in prompt else ''
+    return (
+        'practice'
+        if 'practice or real' in prompt
+        else 'n'
+        if 'Write it' in prompt
+        else 'no'
+        if 'When a change' in prompt
+        else ''
+    )
 
 
 class TheKindOfProjectIsNeverChosenSilently(Setup):

@@ -176,7 +176,7 @@ The reader was run once on a large private project. Only one commit of its histo
 private: its shape is not described here, only what the reader did.
 
 What held: a cold build took seconds and a rebuild less; the largest process used a small part of a laptop's memory; a second clone gave
-the same bytes; no odd file crashed it; of 60 files checked by hand no import pointed at the wrong file; the counts
+the same bytes; no odd file crashed it; of the files checked by hand no import pointed at the wrong file; the counts
 of who imports the ten most imported files agreed with a plain search wherever the file's name was not shared.
 
 What did not hold. Each is a task, with a test through `factory map` on a generated repository of the same shape,
@@ -219,7 +219,7 @@ and a removal proof.
   tests and the commands. The tests and the commands are the last to go; a test holds the count exactly.
 - **D9. The default limit, measured.** `map_task_lines` defaults to 20,000 lines of code (documents and data are
   not counted towards it). Measured on the one large project, over its real units of work (a code file with
-  the files that import it, or a folder three levels down), 20,000 lets nineteen in twenty through and stops
+  the files that import it, or a folder three levels down), 20,000 lets nearly all of them through and stops
   a task that names a whole subsystem. It is one project and no history: the setting's row says so, and the first
   real run on a second project measures it again. `map_prompt_lines` stays 120: a slice for one file is under ten
   lines; most folder slices are cut at it.
@@ -239,10 +239,10 @@ what the kit did.
 Held at that size: a cold build in seconds, a commit already mapped in a moment with nothing
 rewritten, the same bytes in a second clone; code counted apart from documents and data; copies counted once, with
 the source side kept as the original in every pair checked; lock files and generated files out of the code count;
-the two kinds of missed import followed, with none missed and none wrong in 60 files read by hand; 15 files the map
-calls tested and 15 it calls untested all right by hand; nothing but plain words on the screen; a prompt slice that
+the two kinds of missed import followed, with none missed and none wrong in the files read by hand; the files the map
+calls tested and those it calls untested all right by hand; nothing but plain words on the screen; a prompt slice that
 names only the task's own tests, cuts no path and never passes its limit; the default limit of 20,000 lines of code
-refusing about one real unit of work in fifteen and nearly every whole subsystem; the four cases of a file a task
+refusing a small share of real units of work and nearly every whole subsystem; the four cases of a file a task
 creates.
 
 Not held, each a task with a test on a generated repository of the same shape and a removal proof.

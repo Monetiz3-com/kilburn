@@ -13,13 +13,14 @@ import re
 import time
 from pathlib import Path
 
+from hostos import textio
 from management import controls
 
 from sfk import approvals, release, services
 from sfk.common import FactoryError, git, maker
 
 from . import words
-from .page import plans
+from .page import MARK, plans
 
 CONTEXT = 'factory/infra-apply'
 ENVIRONMENT = 'infra-apply'
@@ -107,7 +108,7 @@ def spent(gh, cfg, root):
     limit, seen = cfg['infra_spend_limit'], {}
     if limit and (lost(gh, cfg, root) or (seen := record(gh, cfg, root)) is None):
         return None
-    costs = [bigger(number(p.read_text()), seen.get(p.parent.name[:12])) for p in kept(root)]
+    costs = [bigger(number(p.read_text(encoding='utf-8')), seen.get(p.parent.name[:12])) for p in kept(root)]
     return None if None in costs else sum(costs) + rebuilt(gh, cfg, root)
 
 
@@ -283,6 +284,30 @@ def once(gh, cfg, root, sha, environment):
     return next((why for v in pending(gh, cfg, root, sha) if (why := one(gh, cfg, root, v))), '')
 
 
+def replanned(gh, cfg, root, sha, n, old):
+    """The words that say a new plan was made and is put to the owner ('' when none was): the plan of the landed version
+    is made again against the account as it is now, kept for its apply and put on the change's pull request, where the
+    owner reads it and presses its own yes (a yes is for one plan's hash: the old one does not cover it). A plan that
+    is the same as the stale one, or cannot be made (no wrapper, a spend limit), is not put: the old words stand."""
+    from sfk import halts, queue
+
+    from . import run
+
+    if halts.agents_held(cfg, root):  # a pause or a halt runs no plan, as the pass of plans holds it
+        return ''
+    try:
+        if bad := run.reasons(root, cfg, sha):  # the refusals a plan is held to before it is made
+            return words.REFUSED % '; '.join(bad)
+        got, said = run.made(gh, root, cfg, sha)
+    except FactoryError:
+        return ''
+    if got['hash'] == old:  # nothing differs: pressing it would only try the same apply again
+        (keep_dir(root, old) / SAVED).unlink(missing_ok=True)
+        return ''
+    gh.comment(n, '%s\n\n%s' % (queue.neutralised(said.replace('<', '&lt;')), MARK % ('plan', sha, got['hash'])))
+    return words.REPLANNED % got['hash'][:12]
+
+
 def one(gh, cfg, root, sha):
     """'' when the infrastructure of this one version is applied, else why the release waits."""
     context = CONTEXT
@@ -310,9 +335,10 @@ def one(gh, cfg, root, sha):
     env.update(FACTORY_INFRA_PLAN=str(keep_dir(root, h) / SAVED))
     r = release.run_at(root, cfg, sha, cfg['infra_apply_cmd'], env)
     if r.returncode == STALE:
-        (keep_dir(root, h) / SAVED).unlink(missing_ok=True)  # the next plan is made again: this one is dropped
-        release.post(gh, sha, context, 'failure', 'failed: ' + words.MOVED)
-        return words.MOVED
+        (keep_dir(root, h) / SAVED).unlink(missing_ok=True)  # this plan is dropped
+        said = replanned(gh, cfg, root, sha, n, h) or words.MOVED  # the new plan is made here, or the owner is told to
+        release.post(gh, sha, context, 'failure', 'failed: ' + said)
+        return said
     if r.returncode:
         said = services.scrub(
             r.stderr or r.stdout or 'it stopped', [env[k] for k in services.secret_names(cfg) if k in env]
@@ -320,7 +346,7 @@ def one(gh, cfg, root, sha):
         release.post(gh, sha, context, 'failure', ('failed: ' + said)[:140])
         return words.FAILED % said
     cost = number(got.get('cost'))
-    (keep_dir(root, h) / 'spent').write_text('unknown' if cost is None else repr(cost))
+    textio.write_text((keep_dir(root, h) / 'spent'), 'unknown' if cost is None else repr(cost))
     release.post(gh, sha, context, 'success', words.APPLIED % h[:12] + ('' if cost is None else words.COSTED % cost))
     SEEN.clear()  # what GitHub says was applied has changed
     return ''

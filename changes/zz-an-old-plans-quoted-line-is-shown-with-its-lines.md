@@ -1,0 +1,1 @@
+When you bring an old plan with `oldplan evidence`, each task said to be there is now shown with the two lines before and after the quoted line, and a quote inside a block comment or a docstring is marked as a comment, as a test file and a vendored copy already were. Fixed in 0.9.3.

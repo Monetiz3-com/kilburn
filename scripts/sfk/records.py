@@ -21,6 +21,8 @@ import sys
 import threading
 from pathlib import Path
 
+from hostos import textio
+
 from . import leaks
 from .common import FactoryError, fmt, now
 
@@ -58,7 +60,7 @@ class Records:
     def _head(self):
         if not self.head.exists():
             return 0, GENESIS
-        h = json.loads(self.head.read_text())
+        h = json.loads(self.head.read_text(encoding='utf-8'))
         return int(h['seq']), h['hash']
 
     def _last(self):
@@ -84,7 +86,7 @@ class Records:
         if not (e and e.get('seq') == seq + 1 and e.get('prev') == prev and self.digest(e) == e.get('hash')):
             return False
         tmp = self.head.with_name('head.json.tmp')
-        tmp.write_text(json.dumps({'seq': e['seq'], 'hash': e['hash']}))
+        textio.write_text(tmp, json.dumps({'seq': e['seq'], 'hash': e['hash']}))
         os.replace(str(tmp), str(self.head))
         print(
             'records: head.json was one entry behind the file (a stop between the two writes): now %d' % e['seq'],
@@ -121,7 +123,7 @@ class Records:
                 f.flush()
                 os.fsync(f.fileno())
             tmp = self.head.with_name('head.json.tmp')
-            tmp.write_text(json.dumps({'seq': entry['seq'], 'hash': entry['hash']}))
+            textio.write_text(tmp, json.dumps({'seq': entry['seq'], 'hash': entry['hash']}))
             os.replace(str(tmp), str(self.head))
             return entry
 
@@ -129,7 +131,7 @@ class Records:
         if not self.file.exists():
             return []
         out = []
-        for ln in self.file.read_text(errors='replace').splitlines():
+        for ln in self.file.read_text(errors='replace', encoding='utf-8').splitlines():
             try:
                 e = json.loads(ln)
             except ValueError:  # a cut-off line is told by `verify`, which every reader of the entries runs first
@@ -145,7 +147,7 @@ class Records:
         problems, prev, seq, e = [], GENESIS, 0, None
         if not self.file.exists():
             return [] if not self.head.exists() else ['records.jsonl is missing but head.json exists']
-        for i, ln in enumerate(self.file.read_text(errors='replace').splitlines(), 1):
+        for i, ln in enumerate(self.file.read_text(errors='replace', encoding='utf-8').splitlines(), 1):
             try:
                 e = json.loads(ln)
                 if not isinstance(e, dict):
@@ -182,7 +184,7 @@ def ingest_run(rec, run_id, agent, run_dir, text_limit=TEXT_LIMIT):
     meta = {}
     if (run_dir / 'meta.json').exists():
         try:
-            meta = json.loads((run_dir / 'meta.json').read_text())
+            meta = json.loads((run_dir / 'meta.json').read_text(encoding='utf-8'))
         except ValueError:
             meta = {'unreadable': True}
     rec.append('run', dict(meta, run_dir=run_dir.name), run=run_id, agent=agent)
@@ -195,7 +197,7 @@ def ingest_run(rec, run_id, agent, run_dir, text_limit=TEXT_LIMIT):
         rec.append('tool_call', {'from_the_box': row} if src == 'box' else row, run=run_id, agent=agent)
     log = run_dir / 'agent.log'
     if log.exists():
-        text = log.read_text(errors='replace')
+        text = log.read_text(errors='replace', encoding='utf-8')
         text = text.split('\n--- stdout\n', 1)[-1]  # the agent's own output; the prompt is the runner's
         rec.append(
             'transcript',

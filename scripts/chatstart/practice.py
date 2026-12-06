@@ -8,6 +8,8 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+from hostos import textio
+
 SHOWN, NOT, FAILED, SAID = 'shown', 'not shown yet', 'shown to have failed', 'seen by the owner'
 SETUP = 'Did set-up say an earlier set-up did not finish, and offer to take back its files?'
 CHAT = 'When the chat was asked to run `factory resume`, was it refused with words telling you to type it yourself?'
@@ -146,6 +148,7 @@ def card_landed(f):
     from sfk import common, flow
 
     builder, lander, runner = f.who(0), f.who(1), f.who(2)
+    main = f.cfg.get('main', 'main')
     reviewer = (f.cfg.get('accounts') or {}).get('reviewer', '').strip().lower()
     if not reviewer:
         raise LookupError(NOBODY)
@@ -155,7 +158,10 @@ def card_landed(f):
         for n, p in f.builds(c['number']).items():
             head, sha = p['head']['sha'], p.get('merge_commit_sha') or ''
             by = ((f.gh.pr(n).get('merged_by') or {}).get('login') or '').lower()
-            if not (p.get('merged_at') and f.late(p['merged_at']) and by == lander):
+            if (
+                not (p.get('merged_at') and f.late(p['merged_at']) and by == lander)
+                or (p.get('base') or {}).get('ref') != main
+            ):  # a merge into another branch is no landing
                 continue
             graded = [s for s in f.status(head, 'factory/grader') if s.get('state') == 'success']
             latest = [v[0] for (who, _), v in flow.latest_marked(f.gh.reviews(n), head).items() if who == reviewer]
@@ -211,13 +217,19 @@ def runner_killed(f):
 def check_failed(f):
     from sfk import flow
 
+    main = f.cfg.get('main', 'main')
+
     for c in f.cards():
         if not all(w in (c.get('body') or '') for w in ('practice-notes.txt', 'goodbye')):
             continue
         fails = flow.ledger(f.runner_says(c['number']), f.who(2)).get('fails', 0)
         for n, p in f.builds(c['number']).items() if fails > 0 else ():
             grade = f.status(p['head']['sha'], 'factory/grader')
-            if p.get('merged_at') and not (grade and grade[0].get('state') == 'success'):
+            if (
+                p.get('merged_at')
+                and (p.get('base') or {}).get('ref') == main
+                and not (grade and grade[0].get('state') == 'success')
+            ):
                 return FAILED, 'card #%d landed (pull request #%d) without a passing grade' % (c['number'], n)
         if fails > 0:
             return SHOWN, 'card #%d: the runner counted %d failed build(s), and nothing failing landed' % (
@@ -275,7 +287,7 @@ def earlier(cfg, root):
 
 def started(root):
     try:
-        return _t(Path(root, *START).read_text())
+        return _t(Path(root, *START).read_text(encoding='utf-8'))
     except OSError:
         return None
 
@@ -285,7 +297,7 @@ def begin(root, at=None):
 
     old, path = started(root), Path(root, *START)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(at or fmt(now()))
+    textio.write_text(path, at or fmt(now()))
     return (
         'An earlier walk started at %s: this starts a new one, and what came before is ignored.' % old
         if old
@@ -340,7 +352,7 @@ def record(rows, cfg, root, version):
     lines += [
         'Kit version %s, commit %s' % (version, (sha or '').strip() or 'unknown'),
         'Repository %s' % cfg.get('repo', ''),
-        'Walk started %s' % (Path(root, *START).read_text().strip() if started(root) else 'never'),
+        'Walk started %s' % (Path(root, *START).read_text(encoding='utf-8').strip() if started(root) else 'never'),
         '',
     ]
     lines += [line(r) for r in rows if r[1] != SAID] + [
@@ -397,7 +409,7 @@ def go(a, root, cfg, runner_gh, ready, version):
     if out:
         try:
             base.mkdir(exist_ok=True)
-            out.write_text(record(rows, cfg, root, version))
+            textio.write_text(out, record(rows, cfg, root, version))
         except OSError:
             print('The record could not be written there.')
             return 1

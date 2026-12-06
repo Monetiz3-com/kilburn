@@ -22,8 +22,8 @@ agent's process (GitHub, the runner, the merge job), not by a sandbox, unless th
 | Done is a `Task:` trailer on protected main written by the merge job (`merge_mode: job`; in the default `merge_mode: person` a person merges, and the trailer is whatever that person's squash commit carries) | enforced in job mode | enforced in job mode | enforced in job mode | branch protection and the merge job | `test_mergejob.py`, `test_e2e.py` |
 | Grading runs pull request code with a scrubbed environment | enforced | enforced | enforced | merge job | `test_mergejob.py` |
 | Pushes only to `task/*`, never to main | advisory | advisory | advisory | kit pre-push hook via `core.hooksPath`; `git push --no-verify` skips it, so branch protection is the authority | `test_setup.py` |
-| Pre-tool hook on every tool call (`scripts/sfk/hook.py`) | advisory: the runner wires it into every Claude Code run as its `PreToolUse` hook; it stops an honest mistake, not a program the agent writes | wired, shown with a stand-in only, not on a real run (counted as not guarded) | not in place | the hook, in the runtime's own process | `test_hook.py`, `test_adapters.py` (`pretool_hook`) |
-| Action classifier on every tool call (`scripts/sfk/classifier.py`) | advisory: it runs in the same hook, after the deterministic rules | as the hook row: not shown on a real run | not in place | the hook | `test_hook.py`, `test_redteam.py` |
+| Pre-tool hook on every tool call (`scripts/sfk/hook.py`) | advisory: the runner wires it into every Claude Code run as its `PreToolUse` hook; it stops an honest mistake, not a program the agent writes | wired and tested with a stand-in, not yet run against a real Codex (counted as not guarded) | not in place | the hook, in the runtime's own process | `test_hook.py`, `test_adapters.py` (`pretool_hook`) |
+| Action classifier on every tool call (`scripts/sfk/classifier.py`) | advisory: it runs in the same hook, after the deterministic rules | as the hook row: not yet run against a real Codex | not in place | the hook | `test_hook.py`, `test_redteam.py` |
 | Container around the agent (`scripts/sfk/sandbox.py`) | enforced when `sandbox.runtime` is `docker` or `podman` (always in real mode) | enforced when set | enforced when set | the container runtime | `test_sandbox.py` |
 | Runtime's own sandbox and approval policy | not set by the kit | not set by the kit | not set by the kit | the runtime's own settings | — |
 
@@ -45,12 +45,12 @@ Recorded from `codex exec --help` of codex-cli 0.153 (23 Nov 2026):
   the allow rules saved in the project's own `.claude/settings.json` stop deciding what that agent may do: the hook is
   the gate, and a rule you built for your own sessions is not a limit on the factory's. `factory precheck` counts the
   saved allow rules it finds.
-- **Hooks:** the kit has wired its pre-tool hook for Codex and shown it with a stand-in only, not on a real run, so the
+- **Hooks:** the kit has wired its pre-tool hook for Codex; it is tested with a stand-in, and not yet run against a real Codex, so the
   guard for Codex rests on Codex's own sandbox and approval settings until a real run records otherwise. The adapter
   reports `pretool_hook = False` for Codex (the kit counts it as not guarded, which is what the rule about a project
   that reaches the cloud reads) and `hook_state()` says `standin`; `proven` is for a tool whose hook a real run has
-  shown working (Claude Code), `none` for a tool with no wired hook. The words for `standin` are "wired, shown with a
-  stand-in, not yet shown on a real run". In real mode a Codex agent runs inside the kit's container as well. The
+  shown working (Claude Code), `none` for a tool with no wired hook. The words for `standin` are "wired and tested with a
+  stand-in, not yet run against the real tool". In real mode a Codex agent runs inside the kit's container as well. The
   sections below say what is wired, what was read and what is unproven.
   On a project that can reach a cloud or a server (`destructive_reach` is yes or not sure) the kit does not start a
   Codex agent outside a container, and says so; a hook wired for Codex stays unproven, and that rule stays, until a
@@ -165,7 +165,7 @@ and obeys its refusal is the real-run item (`docs/REAL-RUN.md`, "A pre-tool hook
 
 **For the first screen of a chat in this tool** (placed by the chat's own page): "this chat's own commands are not
 guarded; the agents the kit starts are guarded by the kit's own checks and the container in real mode, and not yet by
-a pre-tool hook shown working in Codex (wired and shown with a stand-in only)".
+a pre-tool hook shown working in Codex (wired and tested with a stand-in)".
 
 - **Exec policy rules:** Codex reads user and project `.rules` files unless `--ignore-rules` is given. The kit adds
   none.

@@ -37,7 +37,8 @@ ORDINARY = frozenset(  # ordinary words that start a sentence, a heading or a ti
     'Name Names Explain List Show Write Choose Decide Define Include Exclude Allow Ensure Provide Support Handle Store '
     'Send Receive Return Accept Reject Approve Verify Validate Delete Edit View Save Load Import Export Install '
     'Architecture Services Service Outside Inside Data Design Process Rules Rule Goal Part Parts Area Areas Item Items '
-    'Section Sections Document Documents File Files Page Pages Key Keys Value Values Type Types Field Fields'.split()
+    'Section Sections Document Documents File Files Page Pages Key Keys Value Values Type Types Field Fields '
+    'Final Prohibited Deciding Environment Number'.split()  # (the labels of the goal contract)
 )
 LOOKS = (
     'This is a list of words that look like names, for you to look over; it does not know which words are private: add '

@@ -139,7 +139,13 @@ class TheContainerTheOwnerNamedIsKept(Setup):
         self.assertEqual(self.again()['sandbox'], {'runtime': 'podman', 'image': 'mine', 'where': 'container'})
 
     def real_run(self, stamped, **kw):
-        replies = {'practice or real': 'real', 'I understand this has not run': 'yes', 'Write it': 'y', 'Send the': 'n'}
+        replies = {
+            'practice or real': 'real',
+            'I understand this has not run': 'yes',
+            'When a change': 'no',
+            'Write it': 'y',
+            'Send the': 'n',
+        }
         replies['To accept, type'] = 'this computer'  # when it is asked, the owner types the words
         asked = []
 
@@ -188,8 +194,8 @@ class TheContainerTheOwnerNamedIsKept(Setup):
             asked.append(prompt)
             return {'practice or real': 'real', 'I understand this has not run': 'yes'}.get(
                 next((k for k in ('practice or real', 'I understand this has not run') if k in prompt), ''),
-                {'Write it': 'y', 'Send the': 'n'}.get(
-                    next((k for k in ('Write it', 'Send the') if k in prompt), ''), ''
+                {'When a change': 'no', 'Write it': 'y', 'Send the': 'n'}.get(
+                    next((k for k in ('When a change', 'Write it', 'Send the') if k in prompt), ''), ''
                 ),
             )
 
@@ -355,7 +361,12 @@ class TheNamedImageMustBeHere(Setup):
         self.assertFalse(problem, line)
 
     def test_set_up_in_real_work_stops_for_a_missing_image_and_writes_nothing(self):
-        replies = {'practice or real': 'real', 'I understand this has not run': 'yes', 'Write it': 'y'}
+        replies = {
+            'practice or real': 'real',
+            'I understand this has not run': 'yes',
+            'When a change': 'no',
+            'Write it': 'y',
+        }
         asked = []
 
         def ask(prompt):
@@ -647,7 +658,7 @@ class TheWholeDayAtATerminal(unittest.TestCase):
     """The real command, a real terminal, on a project with code and on an empty repository, to the end."""
 
     TYPED_REAL_NO_FILE = [
-        (r'same repository', 'y'),
+        (r'the repository you mean', 'y'),
         (r'must never appear', 'none'),
         (r'Which tool is this chat', 'claude'),
         (r'Allow one model family for both', 'y'),
@@ -760,7 +771,7 @@ class TheWholeDayAtATerminal(unittest.TestCase):
         day = firstday.Day(files, executable, kept=kept)
         self.addCleanup(day.close)
         typed = [
-            (r'same repository', 'y'),
+            (r'the repository you mean', 'y'),
             (r'must never appear', 'none'),
             (r'Which tool is this chat', 'claude'),
             (r'Allow one model family for both', 'y'),
@@ -798,7 +809,9 @@ class TheWholeDayAtATerminal(unittest.TestCase):
         typed = [(a, '1' if 'Numbers of the lines' in a else b) for a, b in self.TYPED_REAL_NO_FILE]
         typed = [(r'Who set your checks up', '-'), (r'Does this repository already hold work', 'existing')] + typed
         r = day.run('setup', tty=True, typed=typed, limit=240)
-        self.assertEqual(r.out.count('is this the same repository?'), 1, r.out)  # the typed words are not asked twice
+        self.assertEqual(
+            r.out.count('Is this the repository you mean?'), 1, r.out
+        )  # the typed words are not asked twice
         self.assertEqual(r.out.count('I understand this has not run for real" (yes or no)'), 1, r.out)
         self.assertNotIn('You did not say yes', r.out)
         self.assertNotIn('The answers file', r.out)  # no answers file in this run

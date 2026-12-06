@@ -1,17 +1,17 @@
 # The faults it is built to prevent
 
-> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
+> **Kilburn**: From functional spec to finished software.
+
+This page gets you what Kilburn is built to prevent, and how, so that you can check it. Software built by AI agents goes
+wrong in a few common ways. This page names each one, the part of the kit built to stop it, the tests that hold that
+part, and what the kit does not stop. A test name here is a claim you can rerun: `python3 -m unittest discover -s tests
+-p 'test_<file>.py' -k <name>`. Each proof line says what the test holds. Where two parts back each other up, so that
+removing one alone leaves the tests green, the line says so; where no test isolates a part, the section says so under
+"Not stopped". A test (`tests/test_faults_doc.py`) fails if any test this page names no longer exists; it does not check
+what each test holds. Words such as card, spec, acceptance test, re-cut, relay and observe mode are explained in the
+[glossary](HOW-IT-WORKS.md#glossary).
 
 In this page `factory COMMAND` is short for `python3 $KIT/scripts/factory.py COMMAND`, run in your project's folder; `$KIT` is the folder the kit was cloned into.
-
-This page helps you check what Kilburn is built to prevent, and how. Software built by AI agents goes wrong in a few
-common ways. This page names each one, the part of the kit built to stop it, the tests that hold that part, and what the
-kit does not stop. A test name here is a claim you can rerun: `python3 -m unittest discover -s tests -p 'test_<file>.py'
--k <name>`. Each proof line says what the test holds. Where two parts back each other up, so that removing one alone
-leaves the tests green, the line says so; where no test isolates a part, the section says so under "Not stopped". A test
-(`tests/test_faults_doc.py`) fails if any test this page names no longer exists; it does not check what each test holds.
-Words such as card, spec, acceptance test, re-cut, relay and observe mode are explained in the
-[glossary](HOW-IT-WORKS.md#glossary).
 
 Read this with two facts in mind. Every test runs against an in-memory GitHub, real `git` and scripted stand-ins for the
 model tools: nothing here has met a real run. And while the kit was being built, every check of it was made by one model

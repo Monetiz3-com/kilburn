@@ -77,6 +77,21 @@ def id_column(head, rows):
     return 0 if ok and len(set(first)) == len(first) else None
 
 
+TICKED = re.compile(r'\s*[-*+]\s*\[[xX]\](?![\[(])')
+
+
+def blanks_named(head, row, col):
+    """The cells of `row` but its id, joined; a blank cell between two others says its column's heading and `(blank)`,
+    so no neighbour's words stand in its place; blank cells at the end say nothing."""
+    rest = [(n, c) for n, c in enumerate(row) if n != col]
+    while rest and not rest[-1][1]:
+        rest.pop()
+    return ' | '.join(
+        c or '%s (blank)' % (plain(head[n]) if n < len(head) and plain(head[n]) else 'column %d' % (n + 1))
+        for n, c in rest
+    )
+
+
 def closed_rows(out, rows, state):
     """Mark the rows of a table whose status cell says closed or done: they are no requirements, they are for the
     evidence step. Returns how many."""
@@ -97,6 +112,8 @@ def tidy(lines):
     for k, e in enumerate(out):
         if e[4] == 'text' and ANCHOR.match(e[1]):
             out[k] = e[:4] + ('anchor',)
+        elif e[4] == 'text' and TICKED.match(e[1]):  # a ticked item is a closed task: no requirement
+            out[k] = e[:4] + ('closed',)
     while i < len(out) - 1:
         e, nxt = out[i], out[i + 1]
         if (
@@ -120,10 +137,7 @@ def tidy(lines):
             info = {'at': e[0], 'head': plain(head[col]) or 'first column', 'rows': j - i - 2, 'bad': []}
             for k in range(i + 2, j):
                 row = cells(out[k][2])
-                own, rest = (
-                    (plain(row[col]) if col < len(row) else ''),
-                    ' | '.join(c for n, c in enumerate(row) if n != col and c),
-                )
+                own, rest = (plain(row[col]) if col < len(row) else ''), blanks_named(head, row, col)
                 if not own:
                     continue  # a row with no id of its own is read as the plain row it is
                 if KIT_ID.fullmatch(own):
@@ -165,9 +179,11 @@ def cut(body, n, name):
 def survey(lines, pieces):
     """{'cut': [(line, characters)], 'prose': [line], 'anchor': [line], 'empty': [line], 'tables': [...]} of read lines:
     what was not taken whole, with the table counts (rows, taken, left)."""
-    got = {'cut': [], 'prose': [], 'anchor': [], 'empty': [], 'closed': [], 'tables': []}
-    for n, _, line, spans, kind in lines:
-        if kind in ('prose', 'anchor', 'empty', 'closed'):
+    got = {'cut': [], 'prose': [], 'anchor': [], 'empty': [], 'closed': [], 'ticked': [], 'tables': []}
+    for n, raw, line, spans, kind in lines:
+        if kind == 'closed' and TICKED.match(raw):  # a ticked item, not a table row that says done
+            got['ticked'].append(n)
+        elif kind in ('prose', 'anchor', 'empty', 'closed'):
             got[kind].append(n)
         elif kind == 'text' and len(body := pieces(line, spans)[2]) > MOST_ITEM:
             got['cut'].append((n, len(body)))
@@ -226,6 +242,11 @@ def report(got, name):
             'closed',
             'table row says closed or done: it is no requirement, it is for `oldplan evidence`',
             'table rows say closed or done: they are no requirements, they are for `oldplan evidence`',
+        ),
+        (
+            'ticked',
+            'ticked item is no requirement: it is for `oldplan evidence`',
+            'ticked items are no requirements: they are for `oldplan evidence`',
         ),
     ):
         if got[key]:

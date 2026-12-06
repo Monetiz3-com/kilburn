@@ -1,10 +1,10 @@
 # Contributing
 
-> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
+> **Kilburn**: From functional spec to finished software.
 
-This page is for someone changing the kit itself. It gives the rules a change keeps, the checks to run before you
-push, how to push and how to describe the change. Thank you for helping; the kit is small on purpose, so please keep it
-that way.
+This page gets you the rules a change keeps, the checks to run before you push, how to push and how to describe the
+change, for anyone changing the kit itself. Thank you for helping; the kit is small on purpose, so please keep it that
+way.
 
 ## Before you start
 
@@ -44,7 +44,7 @@ holds the rest.
    `scripts/kitkeeping/` (the kit maintainers' own tools), `scripts/maintainers/` (the maintainers' release commands), `scripts/mapquery/` (asking a built code map: find, paged
    lists), `scripts/onboarding/` (set-up, install and the interview), `scripts/planning/` (what helps write a plan,
    and what reports how a spec has aged), `scripts/prompting/` (what an agent is told), `scripts/readers/` (the language readers: one file in, names, imports and
-   kind out), `scripts/reporting/` (what tells someone what happened and decides nothing), `scripts/management/` (the run records, the roster, the owner's controls and the hand-over between chat sessions (what a control holds back is core)), `scripts/inbox/` (what the owner or an agent says to the factory, kept as said, proposed and confirmed (nothing in it is an instruction before the owner's press, which the core holds)), `scripts/modelchoice/` (asking each model tool which levels it offers (which level a run takes is decided in the core)), `scripts/analysis/` (a model-written description of the code, dated and checked against quoted lines (advice only: nothing that decides reads it)), `scripts/infra/` (the probe of what the owner's wrapper mounts and allows, and the helpers of the infrastructure card (what refuses is core)), `scripts/pace/` (the owner's pace of work as a command and its words (the number of agents that binds is decided in the core)), `scripts/circling/` (the words for work that goes in circles and for the drill (what counts as the same failure, the hold and the park are core)), `scripts/setupguard/` (what guards set-up and install against a second run, a hard kill and a half-made state (every refusal is core)), `scripts/secretshapes/` (what a secret looks like, as a table of shapes and a reader of a whole key block (whether to withhold or refuse is core)), `scripts/protection/` (what `protect` says and does around a branch that already has rules of its own (what the factory's protection is and must keep is core)), `scripts/freshstart/` (taking over a project that already has its own way of working with coding agents: it looks, lists, asks, words and copies (the call and every refusal are core)), `scripts/chatstart/` (the first day through a chat: the check of the computer, the questions, the practice walk and the hand-over for the next day (what may land is core)), `scripts/monitoring/` (the monitor's table and the replay of a review: reports that decide nothing), `scripts/depspecs/` (the reader of a project's dependency specifications (what is refused is core)), `scripts/evidencewords/` (the text a reviewer is given about what a change reaches and the list of what to try again (what counts as evidence is core)), `scripts/projectasks/` (what set-up asks about the project itself: its own checks, the shape of its repository and whether its tests notice a fault (what is required and refused is core)), `scripts/lessons/` (what the factory proposes to teach its agents: it reads comments, groups refusals and words one line (what a grade refuses about lessons, and the owner's approval, are core)), `scripts/hiddenproof/` (the proof that the hidden checks catch a planted fault: it plants, runs the core's own grade on a scratch copy and reports (which checks are hidden and what is refused is core)) and `scripts/teampack/`
+   kind out), `scripts/reporting/` (what tells someone what happened and decides nothing), `scripts/management/` (the run records, the roster, the owner's controls and the hand-over between chat sessions (what a control holds back is core)), `scripts/inbox/` (what the owner or an agent says to the factory, kept as said, proposed and confirmed (nothing in it is an instruction before the owner's press, which the core holds)), `scripts/modelchoice/` (asking each model tool which levels it offers (which level a run takes is decided in the core)), `scripts/analysis/` (a model-written description of the code, dated and checked against quoted lines (advice only: nothing that decides reads it)), `scripts/infra/` (the probe of what the owner's wrapper mounts and allows, and the helpers of the infrastructure card (what refuses is core)), `scripts/pace/` (the owner's pace of work as a command and its words (the number of agents that binds is decided in the core)), `scripts/circling/` (the words for work that goes in circles and for the drill (what counts as the same failure, the hold and the park are core)), `scripts/setupguard/` (what guards set-up and install against a second run, a hard kill and a half-made state (every refusal is core)), `scripts/secretshapes/` (what a secret looks like, as a table of shapes and a reader of a whole key block (whether to withhold or refuse is core)), `scripts/protection/` (what `protect` says and does around a branch that already has rules of its own (what the factory's protection is and must keep is core)), `scripts/freshstart/` (taking over a project that already has its own way of working with coding agents: it looks, lists, asks, words and copies (the call and every refusal are core)), `scripts/agentguard/` (what the guard judges of code an agent writes and runs, each kind refused only when the settings name it (whether a command runs is core)), `scripts/reviewing/` (a review's blocker lines read as data, their words and the page line for suggestions (what a review does to the work is core)), `scripts/planchange/` (opening a plan change: the kept card, the lookup of its pull request and the restore of the owner's files (whether a card is closed or reused is core)), `scripts/hostos/` (what differs on the computer the kit runs on, and the one seam that says which it is (whether an agent may start is core)), `scripts/namesearch/` (the search of names on a large main, in pieces (what is held and refused is core)), `scripts/plandecide/` (what decides a line of a plan or a spec, a table's rows and the lookup of names (what is refused is core)), `scripts/releasing/` (the published version written into the kit's own files (whether a release may be made is core)), `scripts/rerun/` (the kit's own rerun of the acceptance tests and the report it reads (whether a change may land is core)), `scripts/readback/` (the builder's read-back before a build, checked against main and the code map (what holds a build is core)), `scripts/goalcheck/` (the independent goal check on the delivered version: the journey and its control run and read (whether the goal is verified is core)), `scripts/brief/` (the task's brief as every role reads it, its signature and the reader of the runner's round lines (what voids and what is refused is core)), `scripts/chatstart/` (the first day through a chat: the check of the computer, the questions, the practice walk and the hand-over for the next day (what may land is core)), `scripts/monitoring/` (the monitor's table and the replay of a review: reports that decide nothing), `scripts/depspecs/` (the reader of a project's dependency specifications (what is refused is core)), `scripts/evidencewords/` (the text a reviewer is given about what a change reaches and the list of what to try again (what counts as evidence is core)), `scripts/projectasks/` (what set-up asks about the project itself: its own checks, the shape of its repository and whether its tests notice a fault (what is required and refused is core)), `scripts/lessons/` (what the factory proposes to teach its agents: it reads comments, groups refusals and words one line (what a grade refuses about lessons, and the owner's approval, are core)), `scripts/hiddenproof/` (the proof that the hidden checks catch a planted fault: it plants, runs the core's own grade on a scratch copy and reports (which checks are hidden and what is refused is core)) and `scripts/teampack/`
    (the reader of a team's own packs and what each part would have the kit read or run; the checks and proofs of a
    pack's parts are core). Code is never moved out one function at a
    time to dodge the count. Count the core with `cat scripts/factory.py scripts/sfk/*.py | wc -l` and a package with
@@ -93,66 +93,88 @@ holds the rest.
    (`tests/test_ceilings.py`) reads the numbers from the lines below, counts each folder and fails above its number;
    it fails a number higher than the one main states for the same folder (a change may not edit its own judge), and
    a line edited upward instead of followed by a raised line.
-   - core: Ceiling decided: 25,300 lines, by the maintainers, in the release that carried this work, because it held
-     25,288 when the work landed: the next hundred above.
-   - adoption: Ceiling decided: 1,800 lines, by the maintainers, in the release that carried this work, because it held
-     1,799 when the work landed: the next hundred above.
+   - core: Ceiling decided: 27,000 lines, by the maintainers, in the release that carried this work, because it held
+     26,998 when the work landed: the next hundred above.
+   - adoption: Ceiling decided: 1,900 lines, by the maintainers, in the release that carried this work, because it held
+     1,821 when the work landed: the next hundred above.
+   - agentguard: Ceiling decided: 700 lines, by the maintainers, in the release that carried this work, because it held
+     697 when the work landed: the next hundred above.
    - analysis: Ceiling decided: 1,000 lines, by the maintainers, in the release that carried this work, because it held
-     976 when the work landed: the next hundred above.
+     981 when the work landed: the next hundred above.
+   - brief: Ceiling decided: 400 lines, by the maintainers, in the release that carried this work, because it held 380
+     when the work landed: the next hundred above.
    - chatstart: Ceiling decided: 5,600 lines, by the maintainers, in the release that carried this work, because it held
-     5,562 when the work landed: the next hundred above.
+     5,595 when the work landed: the next hundred above.
    - circling: Ceiling decided: 200 lines, by the maintainers, in the release that carried this work, because it held
      195 when the work landed: the next hundred above.
    - codemap: Ceiling decided: 2,800 lines, by the maintainers, in the release that carried this work, because it held
-     2,779 when the work landed: the next hundred above.
+     2,780 when the work landed: the next hundred above.
    - commandline: Ceiling decided: 600 lines, by the maintainers, in the release that carried this work, because it held
-     522 when the work landed: the next hundred above.
+     538 when the work landed: the next hundred above.
    - depspecs: Ceiling decided: 100 lines, by the maintainers, in the release that carried this work, because it held
      100 when the work landed: the next hundred above.
    - evidencewords: Ceiling decided: 200 lines, by the maintainers, in the release that carried this work, because it
      held 140 when the work landed: the next hundred above.
-   - freshstart: Ceiling decided: 13,100 lines, by the maintainers, in the release that carried this work, because it
-     held 13,007 when the work landed: the next hundred above.
+   - freshstart: Ceiling decided: 13,300 lines, by the maintainers, in the release that carried this work, because it
+     held 13,241 when the work landed: the next hundred above.
+   - goalcheck: Ceiling decided: 250 lines, by the maintainers, in the release that carried this work, because it held
+     245 when the work landed: the next hundred above.
    - hiddenproof: Ceiling decided: 200 lines, by the maintainers, in the release that carried this work, because it held
-     144 when the work landed: the next hundred above.
+     146 when the work landed: the next hundred above.
+   - hostos: Ceiling decided: 400 lines, by the maintainers, in the release that carried this work, because it held 399
+     when the work landed: the next hundred above.
    - inbox: Ceiling decided: 1,300 lines, by the maintainers, in the release that carried this work, because it held
-     1,216 when the work landed: the next hundred above.
+     1,229 when the work landed: the next hundred above.
    - infra: Ceiling decided: 1,500 lines, by the maintainers, in the release that carried this work, because it held
-     1,448 when the work landed: the next hundred above.
-   - kitkeeping: Ceiling decided: 700 lines, by the maintainers, in the release that carried this work, because it held
-     676 when the work landed: the next hundred above.
-   - lessons: Ceiling decided: 300 lines, by the maintainers, in the release that carried this work, because it held 218
+     1,478 when the work landed: the next hundred above.
+   - kitkeeping: Ceiling decided: 800 lines, by the maintainers, in the release that carried this work, because it held
+     712 when the work landed: the next hundred above.
+   - lessons: Ceiling decided: 300 lines, by the maintainers, in the release that carried this work, because it held 220
      when the work landed: the next hundred above.
    - maintainers: Ceiling decided: 250 lines, by the maintainers, in the release that carried this work, because it held
      250 when the work landed: the next hundred above.
-   - management: Ceiling decided: 2,400 lines, by the maintainers, in the release that carried this work, because it
-     held 2,343 when the work landed: the next hundred above.
+   - management: Ceiling decided: 2,500 lines, by the maintainers, in the release that carried this work, because it
+     held 2,462 when the work landed: the next hundred above.
    - mapquery: Ceiling decided: 500 lines, by the maintainers, in the release that carried this work, because it held
      498 when the work landed: the next hundred above.
    - modelchoice: Ceiling decided: 300 lines, by the maintainers, in the release that carried this work, because it held
-     274 when the work landed: the next hundred above.
+     277 when the work landed: the next hundred above.
    - monitoring: Ceiling decided: 400 lines, by the maintainers, in the release that carried this work, because it held
      340 when the work landed: the next hundred above.
-   - onboarding: Ceiling decided: 3,800 lines, by the maintainers, in the release that carried this work, because it
-     held 3,706 when the work landed: the next hundred above.
-   - pace: Ceiling decided: 200 lines, by the maintainers, in the release that carried this work, because it held 154
+   - namesearch: Ceiling decided: 200 lines, by the maintainers, in the release that carried this work, because it held
+     191 when the work landed: the next hundred above.
+   - onboarding: Ceiling decided: 3,900 lines, by the maintainers, in the release that carried this work, because it
+     held 3,860 when the work landed: the next hundred above.
+   - pace: Ceiling decided: 200 lines, by the maintainers, in the release that carried this work, because it held 155
      when the work landed: the next hundred above.
-   - planning: Ceiling decided: 600 lines, by the maintainers, in the release that carried this work, because it held
-     513 when the work landed: the next hundred above.
+   - planchange: Ceiling decided: 200 lines, by the maintainers, in the release that carried this work, because it held
+     179 when the work landed: the next hundred above.
+   - plandecide: Ceiling decided: 450 lines, by the maintainers, in the release that carried this work, because it held
+     418 when the work landed: the next hundred above.
+   - planning: Ceiling decided: 900 lines, by the maintainers, in the release that carried this work, because it held
+     899 when the work landed: the next hundred above.
    - projectasks: Ceiling decided: 1,100 lines, by the maintainers, in the release that carried this work, because it
-     held 1,001 when the work landed: the next hundred above.
+     held 1,018 when the work landed: the next hundred above.
    - prompting: Ceiling decided: 500 lines, by the maintainers, in the release that carried this work, because it held
-     445 when the work landed: the next hundred above.
+     458 when the work landed: the next hundred above.
    - protection: Ceiling decided: 400 lines, by the maintainers, in the release that carried this work, because it held
-     346 when the work landed: the next hundred above.
+     348 when the work landed: the next hundred above.
+   - readback: Ceiling decided: 200 lines, by the maintainers, in the release that carried this work, because it held
+     126 when the work landed: the next hundred above.
    - readers: Ceiling decided: 1,700 lines, by the maintainers, in the release that carried this work, because it held
-     1,699 when the work landed: the next hundred above.
-   - reporting: Ceiling decided: 2,400 lines, by the maintainers, in the release that carried this work, because it held
-     2,400 when the work landed: the next hundred above.
+     1,700 when the work landed: the next hundred above.
+   - releasing: Ceiling decided: 100 lines, by the maintainers, in the release that carried this work, because it held
+     82 when the work landed: the next hundred above.
+   - reporting: Ceiling decided: 2,500 lines, by the maintainers, in the release that carried this work, because it held
+     2,496 when the work landed: the next hundred above.
+   - rerun: Ceiling decided: 450 lines, by the maintainers, in the release that carried this work, because it held 413
+     when the work landed: the next hundred above.
+   - reviewing: Ceiling decided: 400 lines, by the maintainers, in the release that carried this work, because it held
+     346 when the work landed: the next hundred above.
    - secretshapes: Ceiling decided: 200 lines, by the maintainers, in the release that carried this work, because it
-     held 161 when the work landed: the next hundred above.
+     held 198 when the work landed: the next hundred above.
    - setupguard: Ceiling decided: 700 lines, by the maintainers, in the release that carried this work, because it held
-     633 when the work landed: the next hundred above.
+     641 when the work landed: the next hundred above.
    - teampack: Ceiling decided: 700 lines, by the maintainers, in the release that carried this work, because it held
      670 when the work landed: the next hundred above.
 6. **One name, one function.** Before you add a setting, a helper or a branch name, search every module for one that

@@ -201,6 +201,7 @@ def push(
     if sh('git', 'fetch', '-q', 'origin', '+main:refs/remotes/origin/main') != 0:
         say('not pushed: main could not be fetched, and the change-note check needs it')
         return 1
+    os.environ['FACTORY_LINT_REQUIRED'] = '1'  # an upload's checks never close with the lint unrun (tests/fast.py)
     for attempt in range(TRIES):
         if sh('git', 'fetch', '-q', 'origin', name) != 0:
             say('not pushed: the head of %s could not be fetched' % name)

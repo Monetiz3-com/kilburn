@@ -4,6 +4,7 @@ whoever administers GitHub, the folders of approvals and of what was applied). I
 import os
 from pathlib import Path
 
+from hostos import textio
 from setupguard import guard
 
 from sfk import approvals
@@ -48,10 +49,10 @@ def keep_out_of_git(root, entry='.factory/work/'):
     if r.returncode:
         return
     path = Path(root) / r.stdout.strip()
-    have = path.read_text().splitlines() if path.exists() else []
+    have = path.read_text(encoding='utf-8').splitlines() if path.exists() else []
     if entry not in have:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text('\n'.join(have + [entry]) + '\n')
+        textio.write_text(path, '\n'.join(have + [entry]) + '\n')
         madeby.note_exclude(root, [entry])
 
 

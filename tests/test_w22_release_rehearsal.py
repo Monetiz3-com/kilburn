@@ -85,7 +85,7 @@ def replaced_once(text, old, new):
 
 def release(work):
     """The guide's steps for the release, in the working copy; the entry's numbers are made up."""
-    for start in ("python3 - <<'VERSION'", "python3 - <<'EOF'"):
+    for start in ('python3 scripts/releasing/setversion.py', "python3 - <<'EOF'"):
         done = sh(block(start), work)
         assert done.returncode == 0 and 'NOT CHANGED' not in done.stdout, done.stdout + done.stderr
     shutil.copy(work / 'docs' / 'program' / 'CHANGELOG-for-0.9.0.md', work / 'CHANGELOG.md')
@@ -165,7 +165,8 @@ class TheReleaseLeavesNoRedTest(unittest.TestCase):
         shown = subprocess.run(
             [sys.executable, 'scripts/factory.py', '--version'], cwd=str(self.snap), capture_output=True, text=True
         )
-        self.assertIn('0.9.0', shown.stdout + shown.stderr)
+        given = re.search(r'setversion\.py (\d+\.\d+\.\d+)\n', PAGE).group(1)  # the version the guide's own line sets
+        self.assertEqual(shown.stdout.strip(), given)
         log = (self.snap / 'CHANGELOG.md').read_text()
         self.assertEqual(len(re.findall(r'(?m)^## \[Unreleased\]', log)), 1)
         self.assertEqual(

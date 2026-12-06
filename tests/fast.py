@@ -156,11 +156,25 @@ def closing_line(ran, seconds, cores, failed, checks, label='the fast set'):
     )
 
 
-def lint(root=None):
-    """[(closing line, refused)] for ruff check and ruff format --check over the code and the tests."""
+RUFF = 'ruff==0.16.9'  # the version the checks workflow pins (.github/workflows/ci.yml)
+
+
+LINT_REQUIRED = 'FACTORY_LINT_REQUIRED'  # set by tests/push.py: an upload's checks never close with the lint unrun
+
+
+def lint(root=None, elsewhere=False, required=None):
+    """[(closing line, refused)] for ruff check and ruff format --check over the code and the tests. In an upload's
+    checks (`required`, which tests/push.py sets) a run with no ruff is refused, so an upload never closes with its
+    lint unrun; the non-root pass, whose lint the pass as root of the same upload runs (`elsewhere`), says so and goes
+    on. Anywhere else (the checks workflow, whose own job runs the lint) it is said and not refused."""
     root = Path(root or TESTS.parent)
+    required = os.environ.get(LINT_REQUIRED) == '1' if required is None else required
     if not shutil.which('ruff'):
-        return [('lint not run: ruff is not installed', False)]
+        if elsewhere:
+            return [('lint not run here: the pass as root runs it', False)]
+        if required:
+            return [('lint NOT run: ruff is not installed (pip install %s)' % RUFF, True)]
+        return [('lint not run: ruff is not installed (the checks workflow runs it in its own job)', False)]
     folders = [d for d in ('scripts', 'tests', 'examples', 'cloud') if (root / d).is_dir()]
     out = []
     for name, argv in (('check', ['check']), ('format', ['format', '--check'])):
@@ -196,6 +210,22 @@ def memory_folder(path='/dev/shm', room=os.statvfs):
         return path if os.access(path, os.W_OK) and free.f_bavail * free.f_frsize >= MEMORY_NEEDED else None
     except OSError:
         return None
+
+
+def outside_home(where=None, home=None):
+    """The folder for the scratch folders when the temporary folder is inside the user's real home: `/tmp`, else None
+    (the temporary folder as it is). A test's project made under the home would sit below the user's own tool settings
+    there, which set-up counts as loaded from above and refuses, as it should for a real folder; the tests' projects
+    are each in a home of their own, so the real home is only a folder above them, not the home set-up skips."""
+    try:
+        import pwd
+
+        home = home or pwd.getpwuid(os.getuid()).pw_dir
+    except (ImportError, KeyError):
+        home = home or os.path.expanduser('~')
+    where, home = os.path.realpath(where or tempfile.gettempdir()), os.path.realpath(home)
+    inside = where == home or where.startswith(home.rstrip(os.sep) + os.sep)
+    return '/tmp' if inside and os.path.isdir('/tmp') and os.access('/tmp', os.W_OK) else None
 
 
 NOBODY = 65534
@@ -250,7 +280,7 @@ def non_root(argv):
             HOME=home, TMPDIR=home, PATH=os.pathsep.join(x for x in env['PATH'].split(os.pathsep) if searchable(x))
         )
         print('--non-root: the fast set as user %d, in a copy of the checkout it owns' % NOBODY, flush=True)
-        args = [a for a in argv if a != '--non-root']
+        args = [a for a in argv if a != '--non-root'] + ['--lint-in-root-pass']
         return subprocess.run(
             [sys.executable, str(kit / 'tests' / 'fast.py')] + args, cwd=str(kit), env=env, preexec_fn=as_nobody
         ).returncode
@@ -369,6 +399,9 @@ def main(argv):
     order = sorted(counts, key=lambda n: -(SECONDS.get(n) or counts[n] * 0.3))  # the heaviest first
     began, ran, failed, took = time.monotonic(), 0, [], {}
     memory = memory_folder()  # folders in memory where the computer has them and room for them
+    if memory is None and outside_home():
+        memory = outside_home()
+        print('the temporary folder is inside your home folder: the tests make their projects under /tmp', flush=True)
     scratch = tempfile.mkdtemp(
         prefix='fast-tmp-', dir=memory
     )  # every process makes its temporary folders here: none may stay
@@ -398,7 +431,7 @@ def main(argv):
         signing_line(),
         config_line(config_before, kit_config()),
     ]
-    checks += lint()
+    checks += lint(elsewhere='--lint-in-root-pass' in argv)
     for line, refused in checks:
         print(line)
         failed += [(line, 'gate')] if refused else []

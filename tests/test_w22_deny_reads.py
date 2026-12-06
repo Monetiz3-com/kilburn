@@ -15,6 +15,7 @@ from unittest import mock
 import _paths  # noqa: F401
 
 import test_hook
+from agentguard import tooloptions
 from freshstart import deny, runsigns, wrapped
 
 from sfk import hook
@@ -1674,6 +1675,7 @@ class TheMoreRunners(unittest.TestCase):
         for cmd in MORE_RUNNERS_OK:
             self.assertFalse(refused(cmd), cmd)
 
+    @mock.patch.object(tooloptions, 'RUNNERS', {})
     def test_removals(self):
         with mock.patch.object(wrapped, 'PKGBIN', {}):
             self.assertFalse(refused('npx firebase-tools deploy'))
@@ -1685,14 +1687,17 @@ class TheMoreRunners(unittest.TestCase):
             self.assertFalse(refused(r'find . -exec cdk deploy \;'))
         with mock.patch.object(wrapped, '_carried', lambda prog: prog in deny.PROGRAMS):  # no nested runner
             self.assertFalse(refused('npx npx cdk deploy'))
-        with mock.patch.object(
-            wrapped,
-            'LEAD',
-            {
-                k: v
-                for k, v in wrapped.LEAD.items()
-                if k not in ('poetry', 'pdm', 'hatch', 'rye', 'mise', 'asdf', 'direnv', 'deno', 'node', 'nodejs')
-            },
+        with (
+            mock.patch.object(tooloptions, 'RUNNERS', {}),
+            mock.patch.object(  # (the launcher words are read twice)
+                wrapped,
+                'LEAD',
+                {
+                    k: v
+                    for k, v in wrapped.LEAD.items()
+                    if k not in ('poetry', 'pdm', 'hatch', 'rye', 'mise', 'asdf', 'direnv', 'deno', 'node', 'nodejs')
+                },
+            ),
         ):
             for cmd in (
                 'poetry run cdk deploy',
@@ -1718,6 +1723,7 @@ class TheRunners(unittest.TestCase):
         for cmd in RUNNERS_OK:
             self.assertFalse(refused(cmd), cmd)
 
+    @mock.patch.object(tooloptions, 'RUNNERS', {})  # (the launcher words are read twice: here and by the loader rule)
     def test_removal_of_the_runners(self):
         with mock.patch.object(wrapped, '_runner', lambda *a: None):
             for cmd in (

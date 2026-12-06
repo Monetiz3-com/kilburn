@@ -14,7 +14,7 @@ import _paths  # noqa: F401  (puts scripts/ on the import path)
 from lessons import propose as learn
 from test_page import commit
 
-from fake import CFG, FakeGitHub
+from fake import CFG, REQ_MIN, FakeGitHub
 from helpers import repo_with_origin
 from repo_helpers import commit_all, git_, write
 from sfk import plan
@@ -38,7 +38,7 @@ class PointerLines(unittest.TestCase):
         self.cfg = copy.deepcopy(CFG, memo={})
         self.cfg.update(main='main', project='existing', page_issue=7, status_docs=['README.md'], format_cmd=fmt)
         self.gh = FakeGitHub()
-        write(self.root, {'docs/plan/requirement.md': '# Requirement\n'})
+        write(self.root, {'docs/plan/requirement.md': REQ_MIN})
 
     def test_the_pointer_line_goes_through_the_formatter(self):
         self.project(formatter())

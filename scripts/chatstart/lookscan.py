@@ -16,6 +16,7 @@ from pathlib import Path
 
 from freshstart import leaving
 from freshstart.signscan import checkout_name
+from secretshapes import strength
 
 from sfk import adapters
 from sfk.common import run
@@ -36,12 +37,11 @@ NAME = re.compile(rb'(?:password|passwd|secret|token|key|_auth|credential)[\w.-]
 SPECIAL = [re.compile(x) for x in (rb'sg\.[a-z0-9_-]{16}', rb'sk[0-9a-f]{32}', rb'://[^\s:/@]*:[^\s:/@]{3,}@')]
 EVERY = 5  # seconds between two lines of progress
 SECONDS, BYTES = 300, 5000000  # the defaults of `tracked_look_seconds` and `tracked_look_bytes`
-FOUND_SHOWN = 5  # tracked files that look like secrets named one by one; the rest are counted
 
 
 def holds(data):
-    """Whether `data` (a file's bytes) holds a secret, as `leaving.value_secret` says of its text: that one rule, run
-    only on a file that holds a literal the rule needs."""
+    """What kind of secret `data` (a file's bytes) holds ('' when none), as `leaving.value_secret` says of its text:
+    that one rule, run only on a file that holds a literal the rule needs."""
     # a letter that folds to an ASCII one (a long s, the Kelvin sign) is read as the rule reads it: folded
     low = data.lower() if data.isascii() else data.decode('utf-8', 'replace').casefold().replace('ı', 'i').encode()
     if (
@@ -52,8 +52,8 @@ def holds(data):
         or any(n in low for n in _WORDS)
         and NAME.search(low)
     ):
-        return bool(leaving.value_secret(data.decode('utf-8', 'replace')))
-    return False
+        return leaving.value_secret(data.decode('utf-8', 'replace'))
+    return ''
 
 
 class Look:
@@ -61,6 +61,7 @@ class Look:
 
     def __init__(self):
         self.found, self.big, self.binary, self.unopened, self.read, self.total, self.stopped = [], [], [], [], 0, 0, 0
+        self.kinds = {}
 
     def unread(self):
         return len(self.big) + len(self.binary) + len(self.unopened) + self.stopped
@@ -72,7 +73,7 @@ def _part(job):
     got = [[], 0, [], [], []]
     for name in names:
         if leaving.named(name):
-            got[0].append(name)
+            got[0].append((name, strength.NAMED))
             continue
         try:
             with open(Path(root) / name, 'rb') as f:
@@ -86,12 +87,12 @@ def _part(job):
             got[3].append(name)
         else:
             got[1] += 1
-            if holds(data):
-                got[0].append(name)
+            if kind := holds(data):
+                got[0].append((name, kind))
     return got
 
 
-_MEMO = []  # [(key, Look)]: the look at one state of the files, kept for the run
+_MEMO = []  # [(key, seconds, Look)]: the looks at states of the files, kept for the run (four)
 
 
 def look(root, head=1 << 20, over=None, seconds=None, say=None, jobs=4, chunk=100):
@@ -99,11 +100,12 @@ def look(root, head=1 << 20, over=None, seconds=None, say=None, jobs=4, chunk=10
     the same way, are the same look (the minutes a large project takes are not spent twice). The files are known by the
     index and by the size and time of each one that differs from it; a folder with no repository is read each time."""
     state = checkout_name(root)
-    key = (str(root), state, head, over, seconds)
-    if state and _MEMO and _MEMO[0][0] == key:
-        return _MEMO[0][1]
+    key = (str(root), state, head, over)  # a look that was not cut is the look for any limit of time
+    hit = next((o for k, s, o in _MEMO if k == key and (s == seconds or not o.stopped)), None) if state else None
+    if hit:
+        return hit
     out = _look(root, head, over, seconds, say, jobs, chunk)
-    _MEMO[:] = [(key, out)] * bool(state)
+    _MEMO[:] = ([(key, seconds, out)] + [m for m in _MEMO if m[0] != key])[:4] if state else _MEMO
     return out
 
 
@@ -154,6 +156,8 @@ def _look(root, head=1 << 20, over=None, seconds=None, say=None, jobs=4, chunk=1
         for f in futures:
             f.cancel()
         pool and pool.shutdown(wait=False)
+    out.kinds = dict(out.found)  # each file found, and what was found in it
+    out.found = sorted(out.kinds, key=lambda n: strength.tier(out.kinds[n]))  # the strongest first, in path order
     return out
 
 
@@ -191,19 +195,7 @@ def tracked_said(root, cfg=None):
     lk = look(root, over=over, seconds=secs, say=progress)
     kept = (said(lk, secs, over),) * bool(lk.unread())
     if lk.found:
-        more = len(lk.found) - FOUND_SHOWN
-        kept += (
-            "In the %d of %d tracked files I read, %d look like secrets: %s%s. They are in the project's history, so "
-            'each must be rotated (revoked and replaced), not only deleted%s'
-            % (
-                lk.read,
-                lk.total,
-                len(lk.found),
-                ', '.join(lk.found[:FOUND_SHOWN]),
-                ' and %d more' % more if more > 0 else '',
-                '; the files not read may hold more' if lk.unread() else '',
-            ),
-        )
+        kept += (strength.sentence(lk.found, getattr(lk, 'kinds', {}), lk.read, lk.total, bool(lk.unread())),)
     return kept + (
         'Switch on GitHub secret scanning with push protection for the repository (Settings, Code security): an '
         "agent's own git can skip a local hook, and this is the stop that does not depend on the agent",

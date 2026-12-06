@@ -8,19 +8,23 @@ its line, marked `(retired)`.
 """
 
 import json
+import posixpath
 import re
+import shlex
 import unicodedata
 from pathlib import Path
 
+from brief import signature as brief_signature
 from chatstart import problemgroups
 from freshstart import planmeaning
-from planning import trace_words
+from planning import goals, trace_words
 from planning.formatting import format_file
+from reviewing import goalcontract
 from setupguard.guard import MASTER_TAKEN
 
 from . import codemap, functional, queue, tasks, trace, words
 from .adapters import INSTALL_TARGETS
-from .common import DEFAULTS, NOTES_FILE, FactoryError, git, glob_re, push_to, tree_path
+from .common import DEFAULTS, NOTES_FILE, FactoryError, git, glob_re, tree_path
 from .pack import ROOT as PACK_ROOT
 
 REQUIREMENT = 'docs/plan/requirement.md'
@@ -82,7 +86,7 @@ def master_collision(root):
     """The one sentence for a project that already has its own file where the factory keeps its master requirements
     document, or '': the same words in the wizard's check, the plan's problems and the requirement-ids refusal."""
     path = Path(root) / PRD
-    text = path.read_text(errors='replace') if path.is_file() else None
+    text = path.read_text(errors='replace', encoding='utf-8') if path.is_file() else None
     if text is None or (REQ_BEGIN in text and REQ_END in text):
         return ''
     return MASTER_TAKEN % (PRD, REQ_BEGIN, REQ_END)
@@ -191,7 +195,31 @@ def later_list(text):
     return {m.group(1): (n, m.group(2).lstrip(': \t').strip()) for n, m in found if m}
 
 
-def coverage_problems(prd, reqs, parsed):
+def splits(prd):
+    """{id of a whole-table requirement: [ids of its rows]} from the `row of R-n` mark on the PRD lines."""
+    from plandecide import rows
+
+    out = {}
+    for rid, line in requirement_texts(prd).items():
+        if whole := rows.row_of(line):
+            out.setdefault(whole, []).append(rid)
+    return out
+
+
+def split_notes(split, known, cited):
+    """One note for each whole-table requirement that is live (or retired and still cited by a task): its rows are
+    requirements now, and the tasks name them when the owner next replans."""
+    num = lambda r: int(r[2:])  # noqa: E731
+    out = []
+    for whole, rows in sorted(split.items(), key=lambda x: num(x[0])):
+        if whole in known or whole in cited:
+            rows = sorted(rows, key=num)
+            span = rows[0] if len(rows) == 1 else '%s to %s' % (rows[0], rows[-1])
+            out.append('%s was split into %s: name them when you next replan' % (whole, span))
+    return out
+
+
+def coverage_problems(prd, reqs, parsed, split=None):
     """Every requirement that is not retired is served by a task in some wave file, or is on the later list with a
     reason; the later list names no requirement that does not exist."""
     out = []
@@ -200,6 +228,9 @@ def coverage_problems(prd, reqs, parsed):
         for t in (w.get('tasks') or []) if isinstance(w, dict) else []:
             if isinstance(t, dict) and isinstance(t.get('requirements'), list):
                 served |= {r for r in t['requirements'] if isinstance(r, str)}
+    for whole, rows in (split or {}).items():  # a row is served by the tasks that still name the table it came from
+        if whole in served:
+            served |= set(rows)
     later = later_list(prd)
     ids = {r for r, _, _ in reqs}
     for rid, n, retired in reqs:
@@ -230,7 +261,7 @@ def section_problems(prd):
 
 def readme_problems(root, ref=None):
     p = Path(root) / 'README.md'
-    text = tasks.show(root, ref, 'README.md') or '' if ref else p.read_text() if p.is_file() else ''
+    text = tasks.show(root, ref, 'README.md') or '' if ref else p.read_text(encoding='utf-8') if p.is_file() else ''
     begin, end = OWNER_MARKS
     if begin in text and end in text:  # the owner section is the kit's, not the project's own words
         text = text.split(begin)[0] + text.split(end, 1)[1]
@@ -312,7 +343,7 @@ def line_of(text, task_id):
     return 1
 
 
-def task_problems(path, text, t, known, retired, max_lines=400):
+def task_problems(path, text, t, known, retired, max_lines=400, split=()):
     """What `factory queue` does not check: the acceptance lines and the requirements a task serves."""
     n, name = line_of(text, t.get('id')), 'task %s' % t.get('id')
     out = []
@@ -339,6 +370,8 @@ def task_problems(path, text, t, known, retired, max_lines=400):
         out.append('%s:%d: %s names no requirement' % (path, n, name))
         return out
     for r in reqs:
+        if r in retired and r in split:
+            continue  # a whole table that was split into rows: said once as a note, not refused
         if r in retired:
             out.append('%s:%d: %s names retired requirement %s' % (path, n, name, r))
         elif r not in known:
@@ -346,7 +379,98 @@ def task_problems(path, text, t, known, retired, max_lines=400):
     return out
 
 
-def wave_problems(path, text, w, known, retired, wave_size, max_lines=400, first_of_new=False, limited=False):
+def deciders(root, ref, wave_dir, parsed, texts, cfg, notes):
+    """The acceptance lines that name no test, command or check: notes by default, new lines refused when the owner sets
+    `plan_acceptance` to refuse (`plandecide.decider`)."""
+    from plandecide import decider
+
+    refuse = (cfg or DEFAULTS).get('plan_acceptance', 'note') == 'refuse'
+    found, said = decider.plan_lines(
+        parsed, texts, line_of, decider.lines_on_main(root, ref, wave_dir) if refuse and ref else set(), refuse, unseen
+    )
+    if notes is not None:
+        notes += said
+    return found
+
+
+def flat(path):
+    """A path as the kit compares it: no `./`, no `a/../`, no trailing slash, and in one case (a Mac does not tell
+    `Scenario` from `scenario`)."""
+    return posixpath.normpath(str(path).strip()).casefold()
+
+
+RUNNERS = re.compile(r'(python[\d.]*|sh|bash|zsh|node|ruby|perl|php)$')
+SHELL_WORDS = {'&&', '||', ';', '|', '>', '>>', '<', '&'}
+
+
+def check_words(wave, kind):
+    """The words of a goal check's journey or control command, or None when it is not written as shell words."""
+    raw = wave.get('goal_check')
+    try:
+        return shlex.split(raw.get(kind) or '') if isinstance(raw, dict) else None
+    except ValueError:
+        return None
+
+
+def runs_by_another_name(wave):
+    """The kinds (`journey`, `control`) of the wave's goal check that are not a plain path to a file, or a known
+    interpreter given a plain path: what such a command runs by another name (`cd x && ./y`, `make`, `python -m`,
+    `pytest folder`, a variable) is not seen by `check_files_written`."""
+    out = []
+    for kind in ('journey', 'control'):
+        words = check_words(wave, kind)
+        if words is None:
+            continue
+        shell = any(w in SHELL_WORDS or '$' in w or '`' in w or w.startswith('~') or w.startswith('/') for w in words)
+        target = words[0] if words and '/' in words[0] else next((w for w in words[1:] if not w.startswith('-')), '')
+        plain = (
+            bool(words) and (words[0] != 'cd') and (RUNNERS.match(words[0]) or '/' in words[0]) and '-m' not in words
+        )
+        if shell or not plain or not re.search(r'\.\w+$', target):
+            out.append(kind)
+    return out
+
+
+def check_files_written(wave):
+    """[(task id, kind, file)] for each file the wave's goal check names (its journey or control command) that a task of
+    the same wave lists in its paths, by the kit's own rule for a path (a file, a folder or a pattern): a wave that
+    writes its own check is not an independent one. It sees only a file the command names."""
+    out = set()
+    for kind in ('journey', 'control'):
+        for word in (w for w in check_words(wave, kind) or [] if ('/' in w or '.' in w) and not w.startswith('-')):
+            if flat(word).startswith(('../', '/')) or flat(word) == '..':
+                continue  # outside the repository: no task can write it, and `runs_by_another_name` says so in a note
+            for t in (t for t in wave.get('tasks') or [] if isinstance(t, dict)):
+                for path in (p for p in t.get('paths') or [] if isinstance(p, str) and p.strip()):
+                    if trace.covers(flat(path), flat(word)):
+                        out.add((str(t.get('id')), kind, word))
+    return sorted(out)
+
+
+def goal_check_problems(path, wave):
+    """What is wrong with a `goal_check` that the wave wrote: the reader would treat it as no check at all, and the
+    report would say "not checked" with no word that one was written."""
+    if 'goal_check' not in wave:
+        return []
+    raw = wave['goal_check']
+    if not isinstance(raw, dict):
+        found = 'text' if isinstance(raw, str) else 'a list' if isinstance(raw, list) else type(raw).__name__
+        return [
+            '%s:1: goal_check: it must be an object, and this one is %s: "journey": <command>, "control": <command>, '
+            '"expects": <whole number above zero> (see docs/FORMATS.md)' % (path, found)
+        ]
+    out = [
+        '%s:1: goal_check: "%s" is missing or is not a command written as text' % (path, k)
+        for k in ('journey', 'control')
+        if not isinstance(raw.get(k), str) or not raw[k].strip()
+    ]
+    expects = raw.get('expects')
+    if not isinstance(expects, int) or isinstance(expects, bool) or expects < 1:
+        out.append('%s:1: goal_check: "expects" is missing or is not a whole number above zero' % path)
+    return out
+
+
+def wave_problems(path, text, w, known, retired, wave_size, max_lines=400, first_of_new=False, limited=False, split=()):
     from .tasks import path_problem  # `tasks` is the wave's list here
 
     tasks = w.get('tasks')
@@ -362,6 +486,12 @@ def wave_problems(path, text, w, known, retired, wave_size, max_lines=400, first
         out.append('%s:1: the first wave of a new project holds one task, and this one holds %d' % (path, len(tasks)))
     if limited:  # once the first wave has landed, a later wave carries its own limits and the number it should move
         out += limit_problems(path, w)
+    out += goal_check_problems(path, w)
+    out += [  # the check of a goal is independent only if the wave does not write its own journey or control
+        '%s:1: goal_check: task %s lists the %s file %s in its paths: a wave must not write its own check '
+        '(paths are compared without case, as a Mac does)' % (path, t, k, f)
+        for t, k, f in check_files_written(w)
+    ]
     # an adopted project is planned one area at a time: every task is inside the wave's area; a wave may name several
     # (`areas`, a list; `area` is a list of one) and a task is inside when each of its paths is inside one of them
     named = w.get('areas', w.get('area'))
@@ -375,7 +505,7 @@ def wave_problems(path, text, w, known, retired, wave_size, max_lines=400, first
         areas = None
     served = set()
     for t in tasks:
-        out += task_problems(path, text, t, known, retired, max_lines)
+        out += task_problems(path, text, t, known, retired, max_lines, split)
         for p in [p for p in t.get('paths') or [] if areas and isinstance(p, str)]:
             if not any((p + '/').startswith(a.rstrip('/') + '/') for a in areas):
                 out.append(
@@ -387,6 +517,8 @@ def wave_problems(path, text, w, known, retired, wave_size, max_lines=400, first
     if not wanted or not isinstance(wanted, list):
         out.append('%s:1: the wave names no requirements, so nothing says what it must cover' % path)
     for r in wanted if isinstance(wanted, list) else []:
+        if r in retired and r in split:
+            continue  # a whole table split into rows: said once as a note
         if r in retired:
             out.append('%s:1: wave names retired requirement %s' % (path, r))
         elif r not in known:
@@ -475,7 +607,7 @@ def changed_requirements(root, ref, text=None):
     root)."""
     if text is None:
         p = Path(root) / PRD
-        text = p.read_text() if p.is_file() else ''
+        text = p.read_text(encoding='utf-8') if p.is_file() else ''
     old = git(root, 'show', '%s:%s' % (ref, PRD), check=False)
     if old.returncode != 0:
         return {}
@@ -494,7 +626,18 @@ def landed_wave_keys(root, ref):
     return {m['wave_task'] for tid, m in tasks.manifests_at(root, ref).items() if tid in landed and m.get('wave_task')}
 
 
-TASK_FIELDS = ('goal', 'acceptance', 'paths')  # what a task is built to: a change to any of them reaches its card
+# what a task is built to: a change to any of them reaches its card (`risk` is kept as its labels, `depends` sorted)
+TASK_FIELDS = ('goal', 'acceptance', 'paths', 'must_not', 'undo', 'reach')
+SIGNATURE_VERSION = '2'
+
+
+def _plain(v):
+    """A task field with the whitespace runs of its words collapsed to one space and the ends cut."""
+    if isinstance(v, str):
+        return ' '.join(v.split())
+    if isinstance(v, list):
+        return [_plain(x) for x in v]
+    return {k: _plain(x) for k, x in v.items()} if isinstance(v, dict) else v
 
 
 def requirement_signature(root, ref, cfg, key):
@@ -503,15 +646,7 @@ def requirement_signature(root, ref, cfg, key):
     in a wave file on `ref`. A card keeps the signature it was built under; a different one means the change landed."""
     import hashlib
 
-    base = cfg.get('wave_dir', WAVE_DIR).rstrip('/') + '/'
-    names = [
-        x
-        for x in git(root, 'ls-tree', '-r', '--name-only', ref, '--', base).stdout.splitlines()
-        if queue.is_wave_file(x)
-    ]
-    texts = {x: tasks.show(root, ref, x) or '' for x in names}
-    found, _ = queue.validate(texts, {'risk_labels': cfg.get('risk_labels') or DEFAULTS['risk_labels']}, base)
-    mine = next((t for t in found if t['key'] == key), None)
+    found, mine = wave_task(root, ref, cfg, key)
     if mine is None:
         return None
     prd = tasks.show(root, ref, PRD) or ''
@@ -523,7 +658,55 @@ def requirement_signature(root, ref, cfg, key):
     }
     for field in TASK_FIELDS:  # the task's own words are tracked like its requirements
         sig['task:' + field] = hashlib.sha1(json.dumps(mine.get(field), sort_keys=True).encode()).hexdigest()[:10]
+    for field in TASK_FIELDS:  # the same words with their whitespace collapsed: an editorial edit is not a change
+        if field == 'paths':
+            continue  # (paths are file patterns: a doubled space in one names another path)
+        sig['task:%s~n' % field] = hashlib.sha1(
+            json.dumps(_plain(mine.get(field)), sort_keys=True).encode()
+        ).hexdigest()[:10]
+    deps = sorted(d for d in mine.get('depends') or [] if isinstance(d, str))
+    sig['task:depends'] = hashlib.sha1(json.dumps(deps).encode()).hexdigest()[:10]
+    sig['task:risk'] = ','.join(sorted(r for r in mine.get('risk') or [] if isinstance(r, str)))  # kept as it is: a
+    # risk the plan drops is no change (its label stays), one it adds is
+    sig['_v'] = SIGNATURE_VERSION
+    for other in (t for t in found if t['id'] in (mine.get('depends') or [])):  # what the task consumes of others
+        sig['depends:' + other['id']] = hashlib.sha1(json.dumps(other.get('acceptance')).encode()).hexdigest()[:10]
     return sig
+
+
+def wave_task(root, ref, cfg, key):
+    """(every task of the wave files on `ref`, the task `key` or None)."""
+    base = cfg.get('wave_dir', WAVE_DIR).rstrip('/') + '/'
+    names = [
+        x
+        for x in git(root, 'ls-tree', '-r', '--name-only', ref, '--', base).stdout.splitlines()
+        if queue.is_wave_file(x)
+    ]
+    texts = {x: tasks.show(root, ref, x) or '' for x in names}
+    found, _ = queue.validate(texts, {'risk_labels': cfg.get('risk_labels') or DEFAULTS['risk_labels']}, base)
+    mine = next((t for t in found if t['key'] == key), None) or next(
+        (t for t in found if t['id'] == brief_signature.task_key(key)), None
+    )  # ids are unique: a task moved to another wave file is the same task
+    return found, mine
+
+
+def wave_problem(root, ref, cfg):
+    """The first problem the wave files on `ref` have, or '': a wave file that fails its check hides its tasks."""
+    base = cfg.get('wave_dir', WAVE_DIR).rstrip('/') + '/'
+    names = [
+        x
+        for x in git(root, 'ls-tree', '-r', '--name-only', ref, '--', base).stdout.splitlines()
+        if queue.is_wave_file(x)
+    ]
+    texts = {x: tasks.show(root, ref, x) or '' for x in names}
+    _, problems = queue.validate(texts, {'risk_labels': cfg.get('risk_labels') or DEFAULTS['risk_labels']}, base)
+    return problems[0] if problems else ''
+
+
+def consumed_paths(root, ref, cfg, key):
+    """{task id: its paths} for the tasks the wave task `key` depends on (where a defect of what it consumes lies)."""
+    found, mine = wave_task(root, ref, cfg, key)
+    return {t['id']: list(t.get('paths') or []) for t in found if t['id'] in ((mine or {}).get('depends') or [])}
 
 
 def serving(wave_tasks, rid):
@@ -564,7 +747,7 @@ def impact(root, cfg, gh=None, out=print):
     changed = changed_requirements(root, ref)
     base = cfg.get('wave_dir', WAVE_DIR).rstrip('/') + '/'
     texts = {
-        str(p.relative_to(root)): p.read_text()
+        str(p.relative_to(root)): p.read_text(encoding='utf-8')
         for p in sorted((Path(root) / base).glob('*.json'))
         if queue.is_wave_file(p.name)
     }
@@ -617,22 +800,25 @@ def check(
     max_task_lines=400,
     cfg=None,
     notes=None,
+    contract=False,
 ):
     """Every problem with the plan files under `root`. `ref` is main, to find ids that were on it and are gone. With
-    `cfg` (the settings) and the map on, the tasks are held against the code too; what that counts goes to `notes`."""
+    `cfg` (the settings) and the map on, the tasks are held against the code too; what that counts goes to `notes`.
+    With `contract` (`plan check`, `plan open` and the plan card's gate say so; the queue's pass does not) the
+    requirement file must hold its goal contract: of a project with no landed build, or one whose file has it."""
     root, out = Path(root), []
     texts = {}
     for path in (REQUIREMENT, PRD):
         p = root / path
         if p.is_file():
-            texts[path] = p.read_text()
+            texts[path] = p.read_text(encoding='utf-8')
         else:
             out.append('%s:1: missing' % path)
     waves = [w for w in sorted((root / wave_dir).glob('*.json')) if queue.is_wave_file(w.name)]
     if not waves:
         out.append('%s/wave-<n>.json:1: no wave file' % wave_dir)
     for p in waves:
-        texts[str(p.relative_to(root))] = p.read_text()
+        texts[str(p.relative_to(root))] = p.read_text(encoding='utf-8')
     for path, text in texts.items():
         out += unfinished(path, text)
         if path.endswith('.md'):
@@ -644,6 +830,7 @@ def check(
     out += readme_problems(root) + case_problems(root) + functional.problems(root)
     known = {r for r, _, retired in reqs if not retired}
     retired = {r for r, _, gone in reqs if gone}
+    split = splits(prd) if prd is not None else {}
     parsed = {}
     for path, text in texts.items():
         if not path.endswith('.json'):
@@ -657,14 +844,9 @@ def check(
         for t in (w.get('tasks') if isinstance(w, dict) else 0) or []:
             if isinstance(t, dict) and (why := unmarked(t, (cfg or DEFAULTS)['risk_paths'])):
                 out.append('%s:%d: task %s %s' % (p, line_of(texts[p], t.get('id')), t.get('id'), why))
-    started = False  # has anything landed on main from the plan yet?
-    if ref:
-        try:
-            started = any(
-                not t.endswith(tasks.RESERVED) for t in tasks.landed(root, ref)
-            )  # a build, not a plan or spec
-        except FactoryError:
-            started = False
+    started = has_started(root, ref)  # has anything landed on main from the plan yet?
+    if contract and (not started or goalcontract.present(texts.get(REQUIREMENT))):
+        out += goalcontract.problems(texts.get(REQUIREMENT)) if REQUIREMENT in texts else []
     for path, w in parsed.items():
         if isinstance(w, dict) and (isinstance(w.get('wave'), bool) or not isinstance(w.get('wave'), int)):
             out.append('%s:1: the "wave" number is missing or is not a whole number' % path)
@@ -676,19 +858,41 @@ def check(
                 )
         first = project == 'new' and isinstance(w, dict) and bool(order) and path == order[0]
         limited = started and bool(order) and path != order[0]
+        if notes is not None and isinstance(w, dict):  # a check the kit cannot read the files of is said, not refused
+            notes += [
+                '%s:1: goal_check: the %s is not a plain path to a file: the plan check cannot see which files it runs'
+                % (path, kind)
+                for kind in runs_by_another_name(w)
+            ]
         out += (
-            wave_problems(path, texts[path], w, known, retired, wave_size, max_task_lines, first, limited)
+            wave_problems(path, texts[path], w, known, retired, wave_size, max_task_lines, first, limited, split)
             if isinstance(w, dict)
             else ['%s:1: a wave file holds an object with a "tasks" list of objects' % path]
         )
     if prd is not None:
-        out += coverage_problems(prd, reqs, parsed)
+        out += coverage_problems(prd, reqs, parsed, split)
+        if notes is not None:
+            cited = {
+                r
+                for w in parsed.values()
+                for t in (w.get('tasks') if isinstance(w, dict) and isinstance(w.get('tasks'), list) else [])
+                for r in (t.get('requirements') if isinstance(t, dict) else None) or []
+                if isinstance(r, str)
+            }
+            notes += split_notes(split, known, cited)
+    out += deciders(root, ref, wave_dir, parsed, texts, cfg, notes)
     good = [  # only a wave `wave_problems` accepted in form goes to the queue's rule: it reads each task as an object
         p
         for p, w in parsed.items()
         if isinstance(w, dict) and isinstance(w.get('tasks'), list) and all(isinstance(t, dict) for t in w['tasks'])
     ]
     out += queue_problems(good, texts, risk_labels or DEFAULTS['risk_labels'], wave_dir)
+    out += goals.problems(  # the links of a replacement to the task it replaces
+        [(p, t) for p in good for t in parsed[p]['tasks']],
+        wave_dir.rstrip('/') + '/',
+        lambda p, i: line_of(texts[p], i),
+        notes if notes is not None else [],
+    )
     if ref and cfg is not None and codemap.on(cfg, root):
         out += codemap.plan_problems(root, ref, cfg, parsed, texts, line_of, [] if notes is None else notes)
     if prd is not None:
@@ -713,7 +917,15 @@ def frozen_problems(root, ref, cfg):
     return ['%s:1: this is %s' % (f, FROZEN) for f in changed if matches(f, frozen)]
 
 
-def check_cfg(root, ref, cfg, notes=None):
+def has_started(root, ref):
+    """True when a build (not a plan or a spec) has landed on `ref`."""
+    try:
+        return bool(ref) and any(not t.endswith(tasks.RESERVED) for t in tasks.landed(root, ref))
+    except FactoryError:
+        return False
+
+
+def check_cfg(root, ref, cfg, notes=None, contract=False):
     """`check` with every setting it reads taken from `cfg`, the one way in: the command line, the merge job's grade of
     a plan and the queue all call it, so the first-wave rule and the size limits hold on every path."""
     return frozen_problems(root, ref, cfg) + check(
@@ -726,14 +938,15 @@ def check_cfg(root, ref, cfg, notes=None):
         cfg.get('task_lines_max', 400),
         cfg,
         notes,
+        contract,
     )
 
 
-def run(root, cfg, out=print):
+def run(root, cfg, out=print, contract=False):
     """`factory plan check`: returns the number of problems."""
     git(root, 'fetch', '-q', 'origin', '+refs/heads/%s:refs/remotes/origin/%s' % ((cfg['main'],) * 2), check=False)
     notes = []
-    bad = check_cfg(root, 'refs/remotes/origin/' + cfg['main'], cfg, notes)
+    bad = check_cfg(root, 'refs/remotes/origin/' + cfg['main'], cfg, notes, contract)
     for line in problemgroups.report(bad):
         out(line)
     note = case_note(root)
@@ -878,7 +1091,7 @@ def is_map(root, name):
     return (
         name in {t['instructions'] for t in INSTALL_TARGETS.values()}
         and path.is_file()
-        and MAP_BEGIN in path.read_text()
+        and MAP_BEGIN in path.read_text(encoding='utf-8')
     )
 
 
@@ -886,8 +1099,14 @@ def changed_files(root):
     """The files that differ from the last commit, tracked or new."""
     from .mergejob import matches
 
-    out = git(root, 'status', '--porcelain', '-uall').stdout.splitlines()
-    files = (x[3:].strip().strip('"') for x in out if x.strip())
+    # NUL-separated, so a name is never quoted or escaped; a rename or copy is followed by the path it came from
+    out, files = git(root, 'status', '--porcelain', '-z', '-uall').stdout.split('\0'), []
+    while out:
+        entry = out.pop(0)
+        if len(entry) > 3:
+            files.append(entry[3:])
+            if out and ('R' in entry[:2] or 'C' in entry[:2]):
+                files.append(out.pop(0))
     return sorted(
         f
         for f in files
@@ -916,7 +1135,7 @@ def adopt_docs(root, cfg, ref, skip):
             or not (Path(root) / path).is_file()
         ):
             continue
-        if not (Path(root) / path).read_text().startswith(POINTER):
+        if not (Path(root) / path).read_text(encoding='utf-8').startswith(POINTER):
             out.append(path)
     return out
 
@@ -942,7 +1161,7 @@ def add_pointers(root, cfg, ref, skip):
             or not (Path(root) / path).is_file()
         ):
             continue
-        text = (Path(root) / path).read_text()
+        text = (Path(root) / path).read_text(encoding='utf-8')
         if text.startswith(POINTER):
             continue
         filesafe.put(root, Path(root) / path, line + '\n\n' + text)
@@ -954,7 +1173,7 @@ def add_pointers(root, cfg, ref, skip):
 def pending_text(root, files=None):
     """The text of the files a plan change would post (the changed files of the tree, or those named)."""
     paths = [Path(tree_path(root, f)) for f in (changed_files(root) if files is None else files)]
-    return '\n'.join(p.read_text(errors='replace') for p in paths if p.is_file())
+    return '\n'.join(p.read_text(errors='replace', encoding='utf-8') for p in paths if p.is_file())
 
 
 def names_unconfirmed(root, cfg, files):
@@ -979,20 +1198,19 @@ def names_unconfirmed(root, cfg, files):
 def open_change(root, cfg, gh, kind='plan', out=print, note=''):
     """`factory plan open` (and the lessons twin): commit the changed plan (or lessons) files on a branch the factory
     creates, open the pull request as the builder account would, and a card that tracks it."""
-    from .flow import PLAN_LABEL, lessons_branch, lessons_task, plan_branch, plan_task
+    from planchange import openchange
+
     from .mergejob import matches
     from .words import say
 
     main = cfg['main']
     git(root, 'fetch', '-q', 'origin', '+refs/heads/%s:refs/remotes/origin/%s' % ((main,) * 2), check=False)
+    kept = openchange.kept_card(gh, cfg, kind)  # a card an earlier run made and never recorded a pull request on
     if kind == 'plan':  # one change of requirements is open at a time; a second waits and says for which
         for open_pr in gh.open_prs():
             ref = (open_pr.get('head') or {}).get('ref') or ''
-            if re.fullmatch(r'task/[^/]+\.p', ref):
-                raise FactoryError(
-                    'this plan change waits: plan pull request #%s (%s) is still open. Your edits stay as they are; '
-                    'run `factory plan open` again once that one has landed or been closed' % (open_pr['number'], ref)
-                )
+            if re.fullmatch(r'task/[^/]+\.p', ref) and not (kept and ref == openchange.branch_of(kind, kept['number'])):
+                raise FactoryError(openchange.waits(open_pr['number'], ref))
     allowed = list(cfg.get('plan_paths') or DEFAULTS['plan_paths']) if kind == 'plan' else [LESSONS_FILE, NOTES_FILE]
     allowed = (
         [PACK_ROOT + '**'] if kind == 'pack' else allowed
@@ -1026,6 +1244,8 @@ def open_change(root, cfg, gh, kind='plan', out=print, note=''):
             'a lessons change and a notes change are separate pull requests: keep one of the two files for later'
         )
     if not files:
+        if kept and (done := openchange.take_on(gh, kind, kept, out)):
+            return done  # its files are on the kept card's branch already
         raise FactoryError(
             'nothing to open: no %s file has changed. Edit one of these (%s), then run %s again'
             % (kind, ', '.join(allowed), again)
@@ -1039,45 +1259,10 @@ def open_change(root, cfg, gh, kind='plan', out=print, note=''):
     found = leaks.scan_paths([Path(tree_path(root, f)) for f in files], root)  # before anything leaves this computer
     if found:
         raise FactoryError(namefold.refusal(found, root, again))
-    label = PLAN_LABEL if kind == 'plan' else 'lessons'  # a pack change takes the lessons card's path
-    body = '## Goal\nApprove this %s change.\n\n## Acceptance\n- the checks pass\n- the owner approves it\n' % kind
-    if note:
-        body += '\n' + note + '\n'
-    lead = next((f for f in files if f in (PRD, REQUIREMENT)), None) or next(  # the plan's own files name the card
-        (f for f in files if not f.startswith(('docs/history/', 'docs/plan/functional/'))), files[0]
-    )
-    issue = gh.create_issue(
-        '%s: %s%s' % (kind.title(), lead, ' and %d more' % (len(files) - 1) if len(files) > 1 else ''),
-        body,
-        [cfg['label'], label],
-    )
-    n = issue['number']
-    br, tid = (plan_branch(n), plan_task(n)) if kind == 'plan' else (lessons_branch(n), lessons_task(n))
-    here, tmp = git(root, 'rev-parse', '--abbrev-ref', 'HEAD').stdout.strip(), 'tmp-%s-%d' % (kind, n)
-    git(root, 'checkout', '-q', '-b', tmp, 'HEAD')
-    git(root, 'add', '--', *files)
-    git(root, 'commit', '-q', '-m', '%s change for card #%d' % (kind.title(), n))
-    try:
-        push_to(root, cfg, 'HEAD', br, check=True)
-        git(root, 'checkout', '-q', here)
-        pr = gh.create_pr(br, main, '%s change' % kind.title(), 'Task: %s\n\nPart of #%d\n' % (tid, n))
-    except FactoryError as e:  # an interrupted open leaves the plan where the owner wrote it: the rerun can open it
-        git(root, 'checkout', '-q', here, check=False)
-        try:  # a lost reply: the pull request may be open all the same, and a second one would be a duplicate
-            pr = next((p for p in gh.prs_for_branch(br) if p.get('state') == 'open'), None)
-        except FactoryError:
-            pr = None
-        if not pr:
-            git(root, 'restore', '--source', tmp, '--worktree', '--', *files, check=False)
-            try:
-                gh.close_issue(n)  # the card of this run: the rerun makes its own
-            except FactoryError:
-                pass
-            raise FactoryError(
-                'the pull request could not be opened (%s). Your files are as you left them: run %s again' % (e, again)
-            ) from e
-    gh.comment(
-        n, 'Factory: opened pull request #%d for this card.\n\n<!-- factory-opened %d -->' % ((pr['number'],) * 2)
-    )
-    out('opened card #%d and pull request #%d on %s' % (n, pr['number'], br))
-    return n, pr['number']
+    req = root / REQUIREMENT
+    if kind == 'plan' and req.is_file():  # the goal contract: of a project with no landed build, or one that has it
+        text = req.read_text(encoding='utf-8')
+        ask = not has_started(root, 'refs/remotes/origin/' + main) or goalcontract.present(text)
+        if ask and (why := goalcontract.problems(text)):
+            raise FactoryError('%s. Nothing was opened' % why[0])
+    return openchange.open_pull_request(root, cfg, gh, kind, files, out, again, note, kept)

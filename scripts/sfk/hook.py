@@ -23,7 +23,6 @@ Bash commands are parsed for the targets they write, but a shell can always hide
 interpreter one-liner); the merge job's path check and the sandbox are the authorities for that.
 """
 
-import fcntl
 import fnmatch
 import json
 import os
@@ -34,6 +33,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+import agentguard.codeok
+import agentguard.tooloptions
 import freshstart.deny
 import freshstart.gitlink
 import freshstart.gitshared
@@ -46,6 +47,7 @@ import freshstart.sparse
 import freshstart.timing
 import freshstart.wrapped
 import secretshapes
+from hostos import locks, safeopen
 from management import boxrecord
 
 from . import classifier, leaks
@@ -61,8 +63,8 @@ HOOK_RULES = tuple(
     env-dump factory-files force-push git-config github-http
     deny halted hidden-checks hook-error kit malformed merge outside-read
     narrative notes outside-worktree parked push-branch push-main
-    push-ref push-reviewer records resume review-marker secret
-    secret-file server task-paths unknown-target unparsable
+    push-ref push-reviewer read-only records resume review-marker secret
+    secret-file server shell-tool task-paths unknown-target unparsable
     """.split()
     + ['comment-edit']
 )
@@ -76,6 +78,21 @@ REVIEW_ROLES = (
     'build_checker',
     'plan_checker',
 )
+READ_ONLY = ('readback',)  # roles that read and say, and change nothing: no file, no push, no write to GitHub
+READ_GLOBALS = (
+    '-C',
+    '-P',
+    '--no-pager',
+    '-c',
+    '--config-env',
+    '--no-optional-locks',
+    '--literal-pathspecs',
+    '--no-replace-objects',
+)  # the options a read-only role may put before a verb
+READ_GIT = frozenset(
+    'log show diff status ls-files grep blame rev-parse cat-file fetch ls-tree rev-list merge-base show-ref describe '
+    'shortlog ls-remote'.split()
+)  # what a read-only role may ask git: no commit, add, reset, merge, rebase, checkout, apply, clean...
 EDIT_TOOLS = {'Edit': 'file_path', 'Write': 'file_path', 'MultiEdit': 'file_path', 'NotebookEdit': 'notebook_path'}
 READ_TOOLS = {'Read': 'file_path', 'NotebookRead': 'notebook_path', 'Grep': 'path', 'Glob': 'path'}
 # folders inside a worktree no agent edits: the factory's files, CI, the runtime's own settings and hooks, git itself
@@ -170,6 +187,10 @@ def context(env=None):
         'server_starts': split_list(e.get('FACTORY_SERVER_STARTS')),  # the start commands of the project's servers
         'scripts_no': split_list(e.get('FACTORY_SCRIPTS_NO')),  # package scripts an agent does not run by name
         'files_no': split_list(e.get('FACTORY_FILES_NO')),  # the files of those scripts: not run by path
+        # the kinds of code refused (agent_code_guard); a launch that did not say keeps what was always refused
+        'owner_home': real(e.get('FACTORY_OWNER_HOME')),  # the owner's real home (KI-7): a folder of it is not entered
+        'code_guard': split_list(e['FACTORY_CODE_GUARD']) if 'FACTORY_CODE_GUARD' in e else ['own-script'],
+        'declared': split_list(e.get('FACTORY_DECLARED')),  # the owner's declared checks: never refused as code
     }
 
 
@@ -214,7 +235,7 @@ def hidden_dir(ctx):
     """The folder of hidden checks, from the project's own config file (never from the agent's environment, which
     must not hold it); '' when there is none or the file cannot be read."""
     try:
-        cfg = json.loads((Path(ctx['root']) / '.factory' / 'config.json').read_text())
+        cfg = json.loads((Path(ctx['root']) / '.factory' / 'config.json').read_text(encoding='utf-8'))
         d = cfg.get('hidden_checks_dir')
     except (OSError, ValueError, AttributeError):
         return ''
@@ -293,10 +314,22 @@ def check_read(path, cwd, ctx):
     return outside_read(target, path, ctx)
 
 
+def areas(ctx, system=False):
+    """The places an agent may be in: its work area, its run folder, the temp folders, the kit (and the system's)."""
+    return (
+        ctx['worktree'],
+        ctx['run_dir'],
+        ctx['tmpdir'],
+        ctx['kit'],
+        *TMP_DIRS,
+        *(freshstart.reads.SYSTEM if system else ()),
+    )
+
+
 def outside_read(target, path, ctx):
     """A read outside the agent's work area, its run folder, the temp folders, the kit and the system folders: the
     owner's home, another project, the shell history. Not judged where the call has no work area."""
-    ok = (ctx['worktree'], ctx['run_dir'], ctx['tmpdir'], ctx['kit'], *TMP_DIRS, *freshstart.reads.SYSTEM)
+    ok = areas(ctx, True)
     if target and ctx['worktree'] and not any(under(target, real(d), False) for d in ok if d):
         return scope('outside-read', "reading %s is outside this task's work area; the files it needs are in it" % path)
     return None
@@ -308,6 +341,8 @@ def check_write(path, cwd, ctx):
         return hidden
     if path in ('-',) or path.startswith('/dev/std') or path == '/dev/null':
         return None
+    if ctx.get('role') in READ_ONLY:
+        return scope('read-only', 'the %s role writes no file (%s)' % (ctx['role'], path))
     if SECRET_PATH.search(path):
         return sec('secret-file', closed_say(path, cwd, ctx) or 'writing a credential file (%s) is not allowed' % path)
     target = resolve(path, cwd, ctx)
@@ -320,8 +355,10 @@ def check_write(path, cwd, ctx):
     if under(target, wt, fold=False):
         rel = os.path.relpath(target, wt)
         top = rel.split('/')[0]
-        if top.lower() in CLOSED_DIRS:  # a Mac's file names are not case-sensitive: `.GIT` is `.git`
-            return sec('closed-dir', '%s/ is not editable by agents (%s)' % (top, rel))
+        if top.lower() in CLOSED_DIRS or agentguard.codeok.git_part(rel):  # (`.GIT` is `.git`; at any depth)
+            say = '%s/ is not editable by agents (%s)' % (top, rel)
+            git = '.git is not editable anywhere in the work area (%s). Real mode has no such limit' % rel
+            return sec('closed-dir', say if top.lower() in CLOSED_DIRS else git)
         if ctx['accept_paths'] and ctx['task_kind'] in ('behaviour', 'fix') and matches(rel, ctx['accept_paths']):
             return scope('acceptance', 'acceptance tests are fixed for a %s task (%s)' % (ctx['task_kind'], rel))
         if ctx['task_paths'] and not (matches(rel, ctx['task_paths']) or matches(rel + '/x', ctx['task_paths'])):
@@ -439,6 +476,9 @@ def check_git(args, ctx, cwd):
     gargs, i = list(args), 0
     while i < len(gargs) and gargs[i].startswith('-'):
         a = gargs[i]
+        if ctx.get('role') in READ_ONLY and a not in READ_GLOBALS and not re.match(r'-c|-C.|--config-env=', a):
+            # an allow-list: an option that takes a value (`--attr-source log`) would have its value read as the verb
+            return scope('read-only', 'the %s role gives git no option before its command (%s)' % (ctx['role'], a))
         if a in ('-c', '--config-env') and i + 1 < len(gargs):
             if blocked := check_c(gargs[i + 1]):
                 return blocked
@@ -460,6 +500,12 @@ def check_git(args, ctx, cwd):
     if i >= len(gargs):
         return None
     sub, rest = gargs[i], gargs[i + 1 :]
+    if ctx.get('role') in READ_ONLY and sub not in READ_GIT:
+        return scope('read-only', 'the %s role runs only git commands that read (not `git %s`)' % (ctx['role'], sub))
+    if ctx.get('role') in READ_ONLY and any(
+        re.match(r'--ou', a) for a in rest
+    ):  # `--output=FILE` writes FILE (log, ...)
+        return scope('read-only', 'the %s role gives git no --output: it writes a file' % ctx['role'])
     if moved := freshstart.gitlink.changes(
         ctx.get('gitlink'), ctx['worktree']
     ):  # the link was rewritten: refuse and halt
@@ -500,6 +546,8 @@ def check_git(args, ctx, cwd):
 
 
 def check_push(args, ctx):
+    if ctx.get('role') in READ_ONLY:
+        return scope('read-only', 'the %s role pushes nothing' % ctx['role'])
     if ctx['role'] in REVIEW_ROLES:
         return sec('push-reviewer', 'a reviewer or checker never pushes: it reads the branch it judges')
     main = ctx['main']
@@ -673,8 +721,46 @@ def file_query(args):
     return False
 
 
+READ_HEADERS = ('accept', 'x-github-api-version')  # the headers a read-only role may send with a gh api read
+
+
+def header_names(args):
+    """The lower-case names of the headers a `gh api` command sets (-H name:value, --header name:value, and the joined
+    forms `-Hname:value` and `--header=name:value`)."""
+    out = []
+    for j, a in enumerate(args):
+        if a in ('-H', '--header') and j + 1 < len(args):
+            value = args[j + 1]
+        elif a.startswith('--header='):
+            value = a[9:]
+        elif a.startswith('-H') and len(a) > 2:
+            value = a[2:]
+        else:
+            continue
+        out.append(value.split(':')[0].strip().lower())
+    return out
+
+
 def check_gh(args, ctx):
     pos = gh_positional(args)
+    if ctx.get('role') in READ_ONLY:  # it may read an issue or a pull request, and write nothing to GitHub
+        method, rest, _ = gh_api_parts(args) if pos[:1] == ['api'] else ('GET', [], '')
+        for a in args if pos[:1] == ['api'] else ():  # `-iXPOST` is -i -X POST to gh, and the method read here is GET
+            if re.match(r'-[A-Za-z]{2}', a) and not a.startswith('-H'):  # -Hname:value is one header, checked below
+                return scope(
+                    'read-only', 'the %s role gives gh api each short option on its own (%s)' % (ctx['role'], a)
+                )
+        for name in header_names(args) if pos[:1] == ['api'] else ():  # an allow-list: any other header may override
+            if name not in READ_HEADERS:  # the method (X-HTTP-Method-Override, X-HTTP-Method, ...)
+                return scope(
+                    'read-only', 'the %s role sends GitHub only the Accept header (not %s)' % (ctx['role'], name)
+                )
+        if (pos[:1] in (['issue'], ['pr']) and pos[1:2] not in (['view'], ['list'], ['diff'], ['checks'])) or (
+            pos[:1] == ['api'] and (method != 'GET' or 'graphql' in rest)
+        ):
+            return scope(
+                'read-only', 'the %s role writes nothing to GitHub (the runner posts what it says)' % ctx['role']
+            )
     last = [a for a in args if a.split('=')[0] in ('--edit-last', '--delete-last')]  # also --edit-last=true
     if pos[:2] in (['issue', 'comment'], ['pr', 'comment']) and last:
         return comment_edit('gh %s %s' % (' '.join(pos[:2]), last[0].split('=')[0]))
@@ -1179,12 +1265,29 @@ def check_simple(words, ctx, cwd, depth, cmd=''):
     b = check_server(words, argv, ctx, cmd)
     if b:
         return b, cwd
+    if why := agentguard.codeok.inline_refusal(argv, cmd, ctx, words) or agentguard.codeok.inline_refusal(
+        freshstart.wrapped.unwrap(argv) or argv, cmd, ctx, words
+    ):
+        return scope('deny', why), cwd  # a program written on the command line: the guard reads text, not programs
+    if why := agentguard.codeok.container_refusal(argv, ctx, words) or agentguard.codeok.container_refusal(
+        freshstart.wrapped.unwrap(argv) or argv, ctx, words
+    ):
+        return scope('deny', why), cwd
     if os.path.basename(argv[0]) == 'xargs' and (fed := freshstart.reads.xargs_feed(argv[1:], cmd, READERS))[0]:
         if fed[0] == 'file':  # names read from a file, or from a command that is no lister: not judged, so not run
             return scope('secret-file', freshstart.reads.FEED_SAY % (fed[1], 'xargs')), cwd
         if b := reads_secrets([], cmd, cwd):  # fed by a lister: the whole tree is read
             return b, cwd
     raw, argv = argv, freshstart.wrapped.unwrap(argv)
+    for pkg in agentguard.tooloptions.local_packages(argv):  # a package the task wrote, run or installed by a launcher
+        top = real(ctx['worktree'] or cwd)
+        rel = os.path.relpath(real(os.path.join(cwd, pkg)), top)
+        if ctx['launch'] and not rel.startswith('..') and os.path.lexists(os.path.join(top, rel)):
+            if why := freshstart.runsigns.written(rel, top, ctx):
+                if why := agentguard.codeok.own_script(why, words, ctx, rel):
+                    return scope('deny', why), cwd
+    if inner := agentguard.tooloptions.runner_inner(argv):  # `uv run pytest`, `pipenv run python f.py`: as typed
+        argv = freshstart.wrapped.unwrap(inner) or inner
     for d in freshstart.reads.moves(raw):  # `env -C`, `make -C`, `git -C`, `tar -C`, `ln -s`: a read of it
         d, why = freshstart.reads.known(d, cwd, ctx['home'], ctx['worktree'] or cwd, cmd)
         if why or (b := check_read(d, cwd, ctx)):
@@ -1196,6 +1299,11 @@ def check_simple(words, ctx, cwd, depth, cmd=''):
         return scope('deny', why), cwd
     if why := freshstart.runsigns.refusal(argv, raw, reads + freshstart.runsigns.piped(argv, cmd), cwd, ctx):
         return scope('deny', why), cwd  # a script or target found to hold a deploy verb, or one this run wrote
+    judge = lambda rel: ctx['launch'] and freshstart.runsigns.written(rel, real(ctx['worktree'] or cwd), ctx)  # noqa: E731
+    tool = agentguard.tooloptions
+    for typed in (argv, tool.module_inner(argv), tool.runner_inner(argv, js=True)):  # as typed, as a module, launched
+        if typed and (why := agentguard.tooloptions.loader_refusal(typed, cwd, ctx, words, judge)):
+            return scope('deny', why), cwd
     if name == 'git' and (why := freshstart.hiding.undoes(args, ctx['hidden'], ctx['worktree'], cwd)):
         return scope('deny', why), cwd  # a command that brings the hidden files back
     b = check_factory_cli(argv, name)
@@ -1224,7 +1332,10 @@ def check_simple(words, ctx, cwd, depth, cmd=''):
         dest, why = freshstart.reads.known(dest, cwd, ctx['home'], ctx['worktree'] or cwd, cmd)
         if why:  # a folder the shell picks when the command runs: the rest is judged by it
             return scope('deny', why), cwd
-        return None, resolve(dest, cwd, ctx) or cwd
+        target = resolve(dest, cwd, ctx) or cwd
+        if why := agentguard.codeok.in_home(real(target), ctx, [real(d) for d in areas(ctx) if d]):
+            return scope('outside-read', why), cwd  # the owner's home, by its real path, in any spelling
+        return None, target
     if (name in freshstart.wrapped.SHELLS or name == 'eval') and depth < 3:
         inner = ' '.join(args) if name == 'eval' else freshstart.wrapped.shell_c(args)
         if inner is not None:
@@ -1248,6 +1359,24 @@ def check_simple(words, ctx, cwd, depth, cmd=''):
             b = check_write(p, cwd, ctx)
             if b:
                 return b, cwd
+    if name in ('cp', 'mv', 'rsync', 'ln', 'install') and any(
+        agentguard.codeok.git_part(p) for p in positional(args)[:-1]
+    ):
+        return sec(
+            'closed-dir',
+            'a git folder or link of the work area is not copied or moved (.git). Real mode has no such limit',
+        ), cwd
+    for archive in agentguard.codeok.archives(name, args):  # an archive the task wrote, unpacked into the work area
+        rel = os.path.relpath(real(os.path.join(cwd, archive)), real(ctx['worktree'] or cwd))
+        into = real(agentguard.codeok.unpack_to(name, args, cwd))
+        top = real(ctx['worktree'] or cwd)
+        if (
+            ctx['launch']
+            and not rel.startswith('..')
+            and (into == top or into.startswith(top.rstrip(os.sep) + os.sep))  # only a folder of the work area
+            and freshstart.runsigns.written(rel, real(ctx['worktree'] or cwd), ctx)
+        ):
+            return scope('deny', agentguard.codeok.ARCHIVE_SAY % rel), cwd
     if name in WRITE_CMDS:
         pos = positional(args)
         targets = pos[-1:] if name in ('cp', 'ln', 'install') else pos
@@ -1360,6 +1489,12 @@ def sent_to_background(cmd):
 
 
 def check_bash(cmd, ctx, cwd, depth=0):
+    if (
+        not depth
+        and not re.match(r'\s*(?:cd|pushd)\b', cmd)
+        and (why := agentguard.codeok.in_home(real(cwd), ctx, [real(d) for d in areas(ctx) if d]))
+    ):
+        return scope('outside-read', why)  # the shell was already in the owner's home: nothing runs there
     cmd = freshstart.reads.known_words(cmd, ctx, cwd)  # `$PWD`, `$(pwd)`, `$HOME/`, `$((1+1))`: what the guard knows
     hidden = check_hidden(cmd, ctx, cwd)
     if hidden:
@@ -1418,6 +1553,9 @@ def check_bash(cmd, ctx, cwd, depth=0):
     return None
 
 
+SHELL_TOOL = re.compile(r'(?:^|__)(?:powershell|pwsh|cmd|shell|terminal|exec|run_command)$', re.I)
+
+
 def check(call, ctx):
     """The deterministic rules for one tool call: a decision dict (decision allow or block)."""
     if not isinstance(call, dict) or not isinstance(call.get('tool_input', {}), dict):
@@ -1426,6 +1564,8 @@ def check(call, ctx):
     cwd = call.get('cwd') or ctx['worktree'] or os.getcwd()
     if tool == 'Bash':
         return check_bash(str(inp.get('command') or ''), ctx, cwd) or ALLOW
+    if SHELL_TOOL.search(tool):  # a tool named for a shell that is not `Bash` runs words this guard cannot judge
+        return sec('shell-tool', '%s runs shell words this guard does not judge; use the Bash tool' % tool[:40])
     if tool in EDIT_TOOLS:
         p = inp.get(EDIT_TOOLS[tool])
         if not p:
@@ -1495,7 +1635,7 @@ def halted(ctx):
     if not stat.S_ISREG(st.st_mode):
         return 'invalid safety context: the team halt marker is not a plain file'
     try:
-        return json.loads(Path(h).read_text()).get('reason') or 'the team is halted'
+        return json.loads(Path(h).read_text(encoding='utf-8')).get('reason') or 'the team is halted'
     except (OSError, ValueError, AttributeError):
         return 'the team is halted'
 
@@ -1603,9 +1743,9 @@ def count_block(ctx, d):
         p = Path(ctx['run_dir']) / 'blocks.json'
         p.parent.mkdir(parents=True, exist_ok=True)
         with open(str(p) + '.lock', 'a') as lock:  # parallel tool calls: one read-increment-write at a time
-            fcntl.flock(lock, fcntl.LOCK_EX)
+            locks.lock(lock)
             try:
-                n = int(json.loads(p.read_text()).get('blocks', 0)) + 1 if p.exists() else 1
+                n = int(json.loads(p.read_text(encoding='utf-8')).get('blocks', 0)) + 1 if p.exists() else 1
             except (OSError, ValueError):
                 n = MAX_BLOCKS  # an unreadable counter is treated as full: fail closed
             _write_json(p, {'blocks': n})
@@ -1702,30 +1842,24 @@ def plain_lines(folder, name):
     each line only when it is a JSON object (for the events, one whose `decision` is an object), a line that is not
     being the kit's stop line after the others, never a line skipped."""
     try:
-        base = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        fd = safeopen.open_in(folder, name)
     except FileNotFoundError:
         return []
     except OSError:
         return [BAD]
     try:
-        fd = os.open(name, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW, dir_fd=base)
-        try:
-            data = b''
-            if stat.S_ISREG(os.fstat(fd).st_mode):
-                while len(data) <= boxrecord.MAX_BYTES:
-                    chunk = os.read(fd, 65536)
-                    if not chunk:
-                        return rows_of(name, data.decode('utf-8', 'replace').splitlines())
-                    data += chunk
-            return [BAD]
-        finally:
-            os.close(fd)
-    except FileNotFoundError:
-        return []
+        data = b''
+        if stat.S_ISREG(os.fstat(fd).st_mode):
+            while len(data) <= boxrecord.MAX_BYTES:
+                chunk = os.read(fd, 65536)
+                if not chunk:
+                    return rows_of(name, data.decode('utf-8', 'replace').splitlines())
+                data += chunk
+        return [BAD]
     except OSError:
         return [BAD]
     finally:
-        os.close(base)
+        os.close(fd)
 
 
 def rows_of(name, lines):
@@ -1747,7 +1881,7 @@ def guard_lines(run_dir, name):
     runner's own record, and its words are never printed (the kit's fixed sentence for its rule is)."""
     out = []
     try:
-        out += [(x, 'run') for x in (Path(run_dir) / name).read_text().splitlines()]
+        out += [(x, 'run') for x in (Path(run_dir) / name).read_text(encoding='utf-8').splitlines()]
     except OSError:
         pass
     return out + [(x, 'kit' if x == BAD else 'box') for x in plain_lines(Path(run_dir) / 'hookrec', name)]

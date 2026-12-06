@@ -1,9 +1,9 @@
 # Kilburn: what it is, in the words every document uses
 
-> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
+> **Kilburn**: From functional spec to finished software.
 
-This page is the one source of the name, the tagline, the short description, the problems Kilburn answers and what it
-does about each. The line above is quoted, word for word, under the title of each reader-facing document that carries
+This page gets you the one source of the name, the tagline, the short description, the problems Kilburn answers and what
+it does about each. The line above is quoted, word for word, under the title of each reader-facing document that carries
 it, and `tests/test_doc_positioning.py` holds each of those to this page. The name is for the documents: the repository,
 the `factory` command, the package names and the copyright line keep theirs.
 
@@ -11,7 +11,7 @@ the `factory` command, the package names and the copyright line keep theirs.
 
 **Kilburn**
 
-**From functional spec to finished software, built and checked by two AI models.**
+**From functional spec to finished software.**
 
 Named after Tom Kilburn, who wrote the first program to run on an electronic stored-program computer, in Manchester in 1948.
 
@@ -19,13 +19,13 @@ Kilburn, the project, is about what it takes to ship programs now that models wr
 
 ## The description
 
-Kilburn is an open-source pipeline that runs coding agents, Claude Code and Codex, through a fixed process: plan,
-specification with tests written first, build, review, testing on the exact version, and a landing that needs the
-owner's recorded approval. Each move from one step to the next is checked by the pipeline's own scripts, not left to the
-agents; the tests that judge a change come from the main branch; and in a project Kilburn set up, a second model family
-approves every specification [except a small or urgent card's](HOW-IT-WORKS.md#4-spec-approval) and reviews every risky
-build. It runs on the model subscriptions you already have and adopts large existing codebases without stopping the team
-that works on them.
+Give Kilburn a goal or a functional spec, and it turns it into a plan, technical specs with tests written first, and
+working code, delivered task by task by two AI model families, Claude Code and Codex, that check each other's work,
+until every requirement has landed or is set aside with a reason. Each move between steps is checked by the pipeline's
+own scripts, not the models; the tests that judge a change come from the main branch; in a project Kilburn set up, the
+other model family approves every specification [except a small or urgent card's](HOW-IT-WORKS.md#4-spec-approval) and reviews every
+risky build; and by default nothing lands without the owner's recorded approval. For new products and large existing
+projects alike, on the model subscriptions you already have; an open-source beta.
 
 ## Why building with frontier models breaks down
 
@@ -124,8 +124,8 @@ ledger](program/BUILD-LEDGER.md), under "Where this build broke the rules it is 
 
 ## Limits
 
-Kilburn is built and tested against stand-ins and has had no real run yet and wants testers; every check of it so far was
-made by one model family, so its rule of two families is first met in a real run. What is planned and not built is
+Kilburn is in beta: it is built and tested against stand-ins, has not yet run on a real project and wants testers. Every
+check of it so far was made by one model family, so its rule of two families is first met in a real run. What is planned and not built is
 [the README's roadmap](../README.md#roadmap-planned-not-built); the limits in full are [the README's project
 status](../README.md#project-status).
 

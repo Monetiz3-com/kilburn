@@ -6,6 +6,7 @@ and the refusal to show an agent the hidden checks folder (`agents.prompt`, the 
 
 import re
 
+from brief import text as brief_text
 from teampack import testwords
 
 from sfk import agents, flow
@@ -28,8 +29,12 @@ OPEN_PR = (
 SUBMIT = (
     'submit exactly one review of exactly that head: `gh api repos/{repo}/pulls/{pr}/reviews -f commit_id={head} '
     '-f event=APPROVE -f body="{first}\\n<why>"`, or the same with `-f event=REQUEST_CHANGES '
-    '-f body="{first}\\n<what to fix>"`. The first line of the body must be exactly as shown, '
-    'and `\\n` stays the two characters backslash and n. '
+    '-f body="{first}\\nBlocker: <id> <file:line> actual: <what the code does> expected: <what it must do>"`. '
+    'The first line of the body must be exactly as shown, and `\\n` stays the two characters backslash and n. '
+    'A request for changes counts only with such a line: the id is a requirement of the card (`R-n`) or one '
+    'acceptance line of a task it builds on (`A#1`), the evidence a line of a file this pull request changes or '
+    '`trace:<a failing check>`. '
+    'Anything else you notice is a suggestion on a line of its own: it is never sent back. '
     'Never merge and never push.'
 )
 # A reviewer judges evidence, never the builder's account of its own work
@@ -71,6 +76,14 @@ FINISH = {
         'line is `RECUT: right as written - <one line saying why>`, with `gh issue comment {n} --repo {repo} '
         '--body-file <file>`.\n'
         'Never merge and never change anything else.{feedback}'
+    ),
+    'readback': (
+        'Before the build of task {task} of issue #{n}, read the card, the spec on main and the files the spec names, '
+        'and print your read-back as plain lines, one for each thing you say: `ASSUMES: <what the build relies on>` '
+        '(or `ASSUMES: BLOCKING: <the question>` when the build has to stop for an answer), '
+        '`CALLER: <file>:<line> <name>` for each place in the code on main that uses a name this task changes, and '
+        '`UNRELATED: <file> <why>` for a file that looks like a user and is not one. Change no file, open no pull '
+        'request, comment nowhere and never merge. The runner reads what you print.{feedback}'
     ),
     'sorter': (
         'Sort issue #{n} once. Post exactly one comment on it, with `gh issue comment {n} --repo {repo} '
@@ -145,8 +158,8 @@ def text(
     spec = role.startswith('spec_')
     tid = flow.recut_task(n) if role == 'recut' else flow.spec_task(n) if spec else flow.task_id(n)
     body = re.sub(r'<!--.*?-->', '', issue.get('body') or '', flags=re.S).strip()
-    if f.get('replies'):  # sections a person with write access supplied in a reply (they win over the body's)
-        body += '\n\nFrom replies by people with write access:\n\n' + f['replies']
+    if f.get('replies'):  # sections a person with write access supplied in a reply: they stand where the body's were
+        body = brief_text.resolved(body, f['replies'])
     head = (
         'You are the {role} of Kilburn, a software factory, acting on GitHub as {account}. Work only on what this '
         'issue asks; anything else becomes a note in your final answer.\n\nIssue #{n}: {title}\n\n{body}\n\n'

@@ -29,6 +29,9 @@ import stat
 import time
 from pathlib import Path
 
+from agentguard import codeok
+from hostos import textio
+
 from . import runners, taskfiles
 
 SKIP = set('.git node_modules .factory vendor .venv venv __pycache__ dist build tests test docs'.split())
@@ -102,7 +105,7 @@ IGNORED = (
 
 def _text(path):
     try:
-        return path.read_text(errors='replace') if 0 <= _readable(path) < CAP else ''
+        return path.read_text(errors='replace', encoding='utf-8') if 0 <= _readable(path) < CAP else ''
     except OSError:
         return ''
 
@@ -894,7 +897,8 @@ TAKES = {  # the options of each interpreter that take the NEXT word as their va
     'sh': '-o +o -O +O --rcfile --init-file',
     'tsx': '--tsconfig --import -r --require --env-file --conditions --loader',
     'ts-node': '-r --require -P --project -O --compiler-options --cwd -C --compiler --loader --transpiler',
-    'deno': '-c --config --import-map --lock --cert --location --seed --env-file',
+    'deno': '-c --config --import-map --lock --cert --location --seed --env-file -n --name --root --ext --filter'
+    ' --reporter --junit-path',
     'bun': '-r --preload --env-file --cwd -c --config --port',
 }
 FAMILY = {
@@ -903,22 +907,35 @@ FAMILY = {
     '.': 'sh',
     **dict.fromkeys('bash zsh dash ksh mksh ash fish csh tcsh'.split(), 'sh'),
 }
-SUBS = {'deno': 'run', 'bun': 'run', 'tsx': 'watch'}  # a word before the file that is no file
+MODULE_TAKES = {  # the options of a `python -m` module that runs a file and take the NEXT word (`pdb -c continue f.py`)
+    'pdb': '-c --command',
+    'cProfile': '-o -s',
+    'profile': '-o -s',
+    'trace': '-f --file -C --coverdir --ignore-module --ignore-dir',
+}
+SUBS = {'deno': 'run test bench install', 'bun': 'run', 'tsx': 'watch'}  # a word before the file that is no file
 
 
-def first_file(name, args):
+def first_file(name, args, takes_too=''):
     """[the file an interpreter is given]: the first word that is no option, no option's value and no subcommand; for
-    `deno` and `bun` only one that looks like a path (`bun run test` runs a package script, not a file)."""
+    `deno` and `bun` only one that looks like a path (`bun run test` runs a package script, not a file). `deno test`,
+    `bench` and `install` take every path-like word, and `deno` passes over a word that is no path: an option's value
+    it does not list (`--jobs 2`) must not hide the file behind it."""
     fam = FAMILY.get(name) or ('python' if name.startswith('python') else name)
-    takes, skip = TAKES.get(fam, '').split(), False
+    takes, skip, out = (TAKES.get(fam, '') + ' ' + takes_too).split(), False, []
+    every = fam == 'deno' and any(a in ('test', 'bench', 'install') for a in args[:1])
     for a in args:
-        if skip or a == SUBS.get(fam):
+        if skip or a in SUBS.get(fam, '').split():
             skip = False
         elif a.startswith(('-', '+')) and a != '-':
             skip = a in takes
-        else:
-            return [a] if fam not in ('deno', 'bun') or '.' in a or '/' in a else []
-    return []
+        elif fam not in ('deno', 'bun') or '.' in a or '/' in a:
+            out.append(a)
+            if not every:
+                return out
+        elif fam == 'bun':
+            return []
+    return out
 
 
 CODE = re.compile(r'-[a-zA-Z]*[ceE]|--eval')  # code given on the line, not a file (an interpreter not named below)
@@ -1022,15 +1039,16 @@ def files_run(raw, argv, reads, cwd):
                 for a in args
                 if a.partition('=')[0] in LOADS and a.partition('=')[2][:2] in ('./', '..')
             ]
-        if '-m' in args and args.index('-m') + 1 < len(args):
-            mod = args[args.index('-m') + 1]
-            path = mod.replace('.', '/') + '.py'
-            out.append('-m' + path)  # a module: only if it is there
-            for w in raw:  # `PYTHONPATH=<folder> python3 -m mod`: the module is looked for there first
-                if w.startswith('PYTHONPATH='):
-                    out += ['-m' + os.path.join(d, path) for d in w.partition('=')[2].split(':') if d]
-            if mod == 'runpy':  # `python3 -m runpy <file>` runs the file
-                out += first_file(name, args[args.index('-m') + 2 :])
+        mod, after = codeok.module_of(args) if name.startswith('python') else ('', 0)
+        if mod:
+            for ending in ('.py', '/__main__.py', '/__init__.py'):  # a module, or a package folder: only if it is there
+                path = mod.replace('.', '/') + ending
+                out.append('-m' + path)
+                for w in raw:  # `PYTHONPATH=<folder> python3 -m mod`: the module is looked for there first
+                    if w.startswith('PYTHONPATH='):
+                        out += ['-m' + os.path.join(d, path) for d in w.partition('=')[2].split(':') if d]
+            if mod in codeok.FILE_MODULES:  # `python3 -m runpy <file>`, `cProfile`, `trace`, `pdb`: they run the file
+                out += first_file(name, args[after:], MODULE_TAKES.get(mod, ''))
         elif not code_given(name, args):  # no code given on the line
             out += first_file(name, args)
     elif '/' in argv[0] and not (argv[0][0] == '@' and not os.path.lexists(os.path.join(cwd, argv[0]))):
@@ -1153,7 +1171,7 @@ def _hash(path):
 
 def _snapshot(path):
     try:
-        return json.loads(Path(path).read_text())
+        return json.loads(Path(path).read_text(encoding='utf-8'))
     except (OSError, ValueError):
         return {}
 
@@ -1168,7 +1186,7 @@ def record(where, run_dir):
     """Write the snapshot of the work area `where` into the run's folder; the path of the file."""
     path = Path(run_dir) / 'deps.json'
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(snapshot(where)))
+    textio.write_text(path, json.dumps(snapshot(where)))
     return str(path)
 
 
@@ -1240,6 +1258,7 @@ def refusal(argv, raw, reads, cwd, ctx):
     nested = [n[len(NESTED) :] for n in names if n.startswith(NESTED)]
     hid = [h.lower() for h in ctx['hidden'] if h != '?']
     no = dict(x.split('\t', 1) for x in ctx.get('files_no', ()) if '\t' in x)
+    typed = list(raw)
     inner, into, workspaces = launched(
         argv
     )  # `pnpm exec tsx file`, `yarn node file`, `npx tsx file`: the file is tsx's
@@ -1270,9 +1289,15 @@ def refusal(argv, raw, reads, cwd, ctx):
                 OUTSIDE % rel
             )  # the project's own checkout above the work area: its scripts are not the agent's to run
         if run == 1 and os.path.realpath(p) in ctx.get('wrote', ()):
-            return WRITTEN_AND_RUN
+            if sentence := codeok.own_script(WRITTEN_AND_RUN, typed, ctx, rel):
+                return sentence
         if rel.startswith('..') and run and not module and not os.path.isdir(p) and (why := far(p, ctx, cwd)):
             return why
+        if run == 1 and rel.startswith('..') and not module and p.endswith(codeok.OUTSIDE_EXT) and os.path.isfile(p):
+            from . import reads
+
+            if why := codeok.outside_script(p, ctx, typed, (ctx.get('kit') or '', *reads.SYSTEM)):
+                return why
         key = _key(rel).lower()
         if (
             run
@@ -1321,5 +1346,6 @@ def refusal(argv, raw, reads, cwd, ctx):
             if any(r.startswith(d + '/') for d in nested):
                 return NESTED_SAY
         if run == 1 and ctx['launch'] and (why := written(rel, base, ctx)):  # (a test runner takes a file in)
-            return why
+            if sentence := codeok.own_script(why, typed, ctx, rel):
+                return sentence
     return ''

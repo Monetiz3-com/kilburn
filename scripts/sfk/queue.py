@@ -21,6 +21,12 @@ from datetime import timedelta
 from pathlib import Path
 
 from adoption import adopt
+from brief import body as brief_body
+from brief import cards as brief_cards
+from brief import guard as brief_guard
+from brief import labels as brief_labels
+from brief import signature as brief_signature
+from hostos import textio
 from pace import choice
 
 from . import flow, page, runner, selfreport, tasks, words
@@ -28,6 +34,7 @@ from .common import FactoryError, git, glob_re, links_out, now, shared_git_folde
 from .leaks import safe
 
 MARK = re.compile(r'^Wave task: (\S+)\s*$', re.M)
+GOAL_ROOT = re.compile(r'^Goal root: (\S+)\s*$', re.M)  # the goal a replacement belongs to, written when its card opens
 WAVE_FILE = re.compile(r'^(?:wave-|w)\d+\.json$')  # only files named so are wave files: the as-is findings are not one
 
 
@@ -96,15 +103,20 @@ def sort_out(root, cfg):
             for t in out:
                 if t['wave'] == wave:
                     held.setdefault(t['key'], reason)
+    spread(out, held)
+    return out, held, whole
+
+
+def spread(out, held):
+    """A task that waits on a held one is held for it."""
     key_of = {}
     for t in out:
         key_of.setdefault(t['id'], t['key'])  # a repeated id names the first task that carried it
-    for _ in out:  # a task that waits on a held one is held for it
+    for _ in out:
         for t in out:
             gone = next((d for d in t.get('depends', []) if key_of.get(d) in held), None)
             if gone and t['key'] not in held:
                 held[t['key']] = 'it waits for %s, which is held: %s' % (key_of[gone], held[key_of[gone]])
-    return out, held, whole
 
 
 def validate(texts, cfg, base):
@@ -180,7 +192,7 @@ def cycles(items):
 def neutralised(text):
     """Task text copied into a card, with every line that would act as one of the factory's own marks (the machine's,
     a sorter's, a trust comment, the queue's own lines) turned into plain words by a leading quote mark."""
-    marks = (flow.MAIN_FIX, flow.SORT_LINE, flow.PLANNED, flow.NAMED, selfreport.LINE, flow.TRUST_RE, MARK)
+    marks = (flow.MAIN_FIX, flow.SORT_LINE, flow.PLANNED, flow.NAMED, selfreport.LINE, flow.TRUST_RE, MARK, GOAL_ROOT)
     return '\n'.join('> ' + ln if any(rx.match(ln.strip()) for rx in marks) else ln for ln in str(text).split('\n'))
 
 
@@ -189,30 +201,108 @@ def _flat(v):
     return [v] if isinstance(v, str) else [x for x in v if isinstance(x, str)] if isinstance(v, list) else []
 
 
-def card_body(t):
+def card_body(t, v1=False):
+    """The card a task is opened as. `v1`: as the queue wrote it before the must-not and undo sections and the mark."""
     acceptance = '\n'.join('- ' + a for a in t['acceptance'])
     paths = ', '.join('`%s`' % neutralised(p) for p in t['paths']) or 'none named'
     reach = '## Reach\n%s\n\n' % neutralised(json.dumps(t['reach'], sort_keys=True)) if t.get('reach') else ''
-    return '## Goal\n%s\n\n## Acceptance\n%s\n\n%sPaths it may change: %s\n\nWave task: %s\n' % (
+    held = (
+        ''
+        if v1
+        else ''.join(
+            '## %s\n%s\n\n' % (head, neutralised(t[k]))
+            for k, head in (('must_not', 'Must not change'), ('undo', 'How it is undone'))
+            if isinstance(t.get(k), str) and t[k].strip()
+        )
+    )
+    root = 'Goal root: %s\n' % t['root'] if t.get('replaces') and t.get('root') not in (None, t['key']) else ''
+    body = '## Goal\n%s\n\n## Acceptance\n%s\n\n%s%sPaths it may change: %s\n\nWave task: %s\n%s' % (
         neutralised(t['goal']),
         neutralised(acceptance),
+        held,
         reach,
         paths,
         t['key'],
+        root,
     )
+    return body if v1 else brief_body.stamp(body)
+
+
+def reconcile_labels(gh, cfg, issue, t):
+    """An open card's risk labels follow its task, add-only: a risk the plan now names is put on the card; one it no
+    longer names stays (an owner takes it off by hand, and only then is its review released), and the card is told so
+    once. A label a person added is never the plan's, so nothing is said of it."""
+    n, risk, have = issue['number'], list(t.get('risk') or []), flow.label_names(issue)
+    add = brief_labels.to_add(risk, have)
+    spare = [lb for lb in have if lb in cfg['risk_labels'] and lb not in risk]
+    if add:
+        gh.add_labels(n, add)
+    if not (add or spare) or not hasattr(gh, 'label_events'):
+        return
+    kit = {x.lower() for x in (gh.login(), cfg['accounts'].get('runner'), cfg['accounts'].get('merger')) if x}
+    try:
+        events = gh.label_events(n)
+        comments = gh.comments(n)
+    except FactoryError:
+        return  # the history cannot be read this pass: this card's notes wait for the next, and nothing new is said
+    put = {
+        (e.get('label') or {}).get('name')
+        for e in events
+        if e.get('event') == 'labeled' and str((e.get('actor') or {}).get('login') or '').lower() in kit
+    }
+    taken = {(e.get('label') or {}).get('name') for e in events if e.get('event') == 'unlabeled'}
+    for lb in brief_labels.unsaid(brief_labels.dropped(risk, have, set(cfg['risk_labels']), put), comments, kit):
+        gh.comment(n, brief_labels.NOTE % lb)
+    for lb in brief_labels.unsaid_back([x for x in add if x in taken], comments, kit):
+        gh.comment(n, brief_labels.BACK % lb)  # the plan wins: the label is back, and the card says how to release it
+
+
+def rewrite_body(gh, cfg, issue, t):
+    """An open card's body follows its task: a change to what the task is built to reaches the card, and a card from
+    before the must-not and undo sections gets them. A body a person edited is theirs and is left. A card that only
+    gains sections keeps the approvals it has: the brief line it was judged under is put right in the same step."""
+    old, new = issue.get('body') or '', card_body(t)
+    how = brief_body.how(old, new, card_body(t, v1=True))
+    if not how:
+        return
+    n = issue['number']
+    comments = gh.comments(n)
+    kit = (gh.login(), cfg['accounts'].get('runner'), cfg['accounts'].get('merger'))
+    replies = flow.replied_sections(gh, cfg, comments)
+    answers = flow.owner_answers(cfg, comments)
+    judged = brief_guard.seen(comments, kit) == brief_guard.current(old, replies, answers)
+    if (gh.issue(n).get('body') or '') != old:  # a person edited it while this was being read: theirs
+        return
+    gh.set_issue_body(n, new)
+    if how == 'upgrade' and judged:
+        gh.comment(n, brief_guard.line(brief_guard.current(new, replies, answers), 'rewrite'))
 
 
 def opened(gh, cfg):
     """{wave/id: card issue} for the cards the queue opened (open and closed), by the marker line. Only an issue
     written by the queue's own accounts counts: anyone can label an issue and paste a marker into it."""
-    # the runner's account (`factory queue`) and the checks machine's (`machine --once`): never an agent's account
-    ours = {gh.login().lower(), *((cfg['accounts'].get(k) or '').lower() for k in ('merger', 'runner'))} - {''}
-    out = {}
-    for issue in gh.issues_all(cfg['label']):
-        m = MARK.search(issue.get('body') or '')
-        if m and ((issue.get('user') or {}).get('login') or '').lower() in ours:
-            out.setdefault(m.group(1), issue)
+    # a lookup by a task's key finds its card by the task's id too: a task moved to another wave keeps its card
+    out = brief_cards.Cards()
+    for key, issue in marked(gh, cfg):
+        out.setdefault(key, issue)
     return out
+
+
+def kit_logins(gh, cfg):
+    """The accounts the kit itself writes with, as lower-case logins: the runner's account (`factory queue`) and the
+    checks machine's (`machine --once`), never an agent's account."""
+    return {gh.login().lower(), *((cfg['accounts'].get(k) or '').lower() for k in ('merger', 'runner'))} - {''}
+
+
+def marked(gh, cfg):
+    """[(wave/id, card issue)] of every card the queue opened, one for each card (a key may have had more than one)."""
+    ours = kit_logins(gh, cfg)
+    return [
+        (m.group(1), issue)
+        for issue in gh.issues_all(cfg['label'])
+        if (m := MARK.search(issue.get('body') or ''))
+        and ((issue.get('user') or {}).get('login') or '').lower() in ours
+    ]
 
 
 def prefix(pattern):
@@ -256,9 +346,11 @@ def dependency_waits(gh, cfg, t, by_id, cards, landed):
             out.append(('%s (no card yet)' % by_id[d]['key'], None))
         elif str(dep['number']) not in landed:
             if dep.get('state') == 'closed' and 'dropped' not in flow.label_names(dep):  # (not landed: tested above)
+                from reporting import queuewords
+
                 why = (
-                    'closed by hand; you choose: reopen card #%d so it is built, or drop it for good so the owner '
-                    'sees the task on the page' % dep['number']
+                    '%s; you choose: reopen card #%d so it is built, or drop it for good so the owner '
+                    'sees the task on the page' % (queuewords.closed_words(gh, cfg, dep), dep['number'])
                 )
             else:
                 why = runner.card_hold(gh, cfg, dep['number']) or 'not landed'
@@ -266,12 +358,12 @@ def dependency_waits(gh, cfg, t, by_id, cards, landed):
     return out
 
 
-def holds(root, cfg, gh, landed):
+def holds(root, cfg, gh, landed, items=None):
     """The tasks held by a card that was closed (by hand or dropped) and never landed: {key, text, since, late}. A hold
     is late once `hold_deadline_hours` have passed since the card closed (or when GitHub gives no closing time); the
-    page then lists it for the owner again."""
+    page then lists it for the owner again. `items` is the plan, when the caller has read it already."""
     try:
-        items = read(root, cfg)
+        items = read(root, cfg) if items is None else items
     except FactoryError:
         return []
     cards, by_id = opened(gh, cfg), {t['id']: t for t in items}
@@ -294,6 +386,86 @@ def holds(root, cfg, gh, landed):
                     }
                 )
     return out
+
+
+def goal_keys(items):
+    """A function from a card's key, or a `replaces`, to the key its task has in the plan now: a task moved to another
+    wave keeps its card, and an id is used once."""
+    by_id = {brief_signature.task_key(t['key']): t['key'] for t in items}
+    return lambda key: by_id.get(brief_signature.task_key(key), key)
+
+
+def goal_links(items):
+    now = goal_keys(items)
+    return {t['key']: now(t['replaces']) for t in items if isinstance(t.get('replaces'), str)}
+
+
+def goal_state(gh, cfg, items, landed):
+    """{root: {'cards', 'failed', 'keys', 'allowance', 'dropped', 'over'}} for each goal with a failed card; `over` is
+    true for a goal that has used up the replans `goal_replans_max` allows and the owner's allowances, or that the owner
+    dropped; {} when the setting is 0 (no limit)."""
+    from planning import goals
+
+    limit = cfg.get('goal_replans_max') or 0
+    if not limit:
+        return {}
+    kit = kit_logins(gh, cfg)
+    links, groups, out, names, was, now = goal_links(items), {}, {}, {}, {}, goal_keys(items)
+    pairs = marked(gh, cfg)
+    cards = [(now(k), i) for k, i in pairs]
+    kept = {k: now(m.group(1)) for k, i in cards if (m := GOAL_ROOT.search(i.get('body') or ''))}
+    for (key, issue), (marker, _) in zip(cards, pairs):
+        groups.setdefault(goals.root_of(key, links, kept)[0], []).append(issue)
+        names[issue['number']], was[issue['number']] = key, marker
+    for root, cards in groups.items():
+        ends = []
+        for i in cards:
+            why = ''
+            if i.get('state', 'open') == 'open' and flow.stage_of(i) == 'human':
+                _, st = flow.read_state(gh.comments(i['number']), gh.login())
+                why = goals.parked_end(st, i['number'], cfg) if st.get('parked') in flow.SIDES else ''
+            ends.append({'number': i['number'], 'end': goals.end_of(i, str(i['number']) in landed, why)})
+        failed = goals.failed(ends)
+        more, dropped = 0, False
+        for i in cards if failed else ():  # the owner's lines: a drop stays whatever happened to the cards since
+            a, d = goals.standing(gh.comments(i['number']), kit)
+            more, dropped = more + a, dropped or d
+        if failed:
+            out[root] = {
+                'cards': sorted(i['number'] for i in cards),
+                'failed': failed,
+                'keys': {names[n] for n in failed},
+                'moved': sorted({was[n] for n in failed if was[n] != names[n]}),  # counted by task id, from a key gone
+                'allowance': more,
+                'dropped': dropped,
+                'over': dropped or goals.limit_reached(failed, limit, more),
+            }
+    return out
+
+
+def goal_why(g):
+    """Why a task of a goal that has used up its replans is held, in words."""
+    if g['dropped']:
+        return 'its goal was dropped by the owner'
+    if g['moved']:  # counted through the task's id, from a key the plan no longer has: said so, it may be new work
+        return (
+            'a task with this name failed %d times before, as %s; if this is new work, allow one more try on the page'
+            % (len(g['failed']), ', '.join(g['moved']))
+        )
+    return 'its goal has had %d candidates fail (cards %s) and no more opens until you allow one' % (
+        len(g['failed']),
+        ', '.join('#%d' % n for n in g['failed']),
+    )
+
+
+def goal_hold(items, cards, over, held):
+    """Hold each task with no card of a goal in `over`; a task that waits on one is held for it. A card that is live
+    goes on to finish its run."""
+    for t in items:
+        g = over.get(t.get('root'))
+        if g and g['over'] and t['key'] not in cards:
+            held[t['key']] = goal_why(g)
+    spread(items, held)
 
 
 def kit_identity():
@@ -339,7 +511,7 @@ def plan_in_use_problems(root, cfg):
     memo = Path(root) / '.factory' / 'work' / 'plan-check.json'
     key = hashlib.sha256((sha + kit_identity() + json.dumps(cfg, sort_keys=True, default=str)).encode()).hexdigest()
     try:
-        kept = json.loads(memo.read_text())
+        kept = json.loads(memo.read_text(encoding='utf-8'))
     except (OSError, ValueError):
         kept = {}
     if kept.get('key') == key:  # main has not moved: no checkout of the whole project for the same answer
@@ -370,33 +542,68 @@ def plan_in_use_problems(root, cfg):
         shutil.rmtree(str(work), ignore_errors=True)
     try:
         memo.parent.mkdir(parents=True, exist_ok=True)
-        memo.write_text(json.dumps({'key': key, 'problems': problems}))
+        textio.write_text(memo, json.dumps({'key': key, 'problems': problems}))
     except OSError:
         pass  # a copy that cannot be kept only costs the next pass another check
     return problems
 
 
 def hold_items(root, cfg, gh, landed):
-    """The items for a task held too long by a card that was closed by hand and never landed: one per closed card,
+    """The items for a task held too long by a card that was closed and never landed: one per closed card,
     with its two choices (open the card again so it is built, or drop it for good). Pressing writes the choice; the
     machine applies it. The version is when the card was closed, so a press for an earlier closing does nothing."""
+    from reporting import queuewords
+
     from . import approvals, words
 
     out = {}
-    for h in holds(root, cfg, gh, landed):
+    try:
+        items = read(root, cfg)  # the plan is read once for the whole pass
+    except FactoryError:
+        items = []
+    for h in holds(root, cfg, gh, landed, items):
         if not h['late'] or h['card'] in out or h.get('dropped'):
             continue
         out[h['card']] = {
             'item': approvals.item('hold', h['card']),
-            'title': 'Card #%d was closed by hand and tasks wait for it' % h['card'],
+            'title': 'Card #%d was closed and tasks wait for it' % h['card'],
             'version': 'closed:%s' % (h['since'] or 'unknown'),
             'values': ['reopen', 'drop'],
             'sentence': words.say(
-                'Card #%d was closed by hand without landing, and %s waits for it' % (h['card'], h['key']),
+                'Card #%d did not land (%s), and %s waits for it'
+                % (h['card'], queuewords.closed_words(gh, cfg, gh.issue(h['card'])), h['key']),
                 'Nothing that depends on it can start',
                 'Reopen it so it is built, or drop it for good so the tasks that need it are shown to you',
             ),
         }
+    for goal, g in goal_state(gh, cfg, items, landed).items():
+        if g['over'] and not g['dropped']:
+            n = g['cards'][-1]
+            out['goal/%d' % n] = {
+                'item': approvals.item('goal', n),
+                'title': 'Goal %s has been tried %d times and has not landed' % (goal, len(g['failed'])),
+                'version': 'goal:%d:%d' % (len(g['failed']), g['allowance']),
+                'values': ['more', 'drop'],
+                'labels': {'more': 'Allow one more try', 'drop': 'Drop the goal for good'},
+                'sentence': words.say(
+                    (
+                        'A task with this name failed %d times before, as %s (cards %s). If this is new work, press '
+                        '"Allow one more try" to let it run'
+                        % (len(g['failed']), ', '.join(g['moved']), ', '.join('#%d' % c for c in g['failed']))
+                        if g['moved']
+                        else 'Goal %s has had %d candidates fail (cards %s) and has not landed; %d replans were allowed'
+                        % (
+                            goal,
+                            len(g['failed']),
+                            ', '.join('#%d' % c for c in g['failed']),
+                            cfg['goal_replans_max'] + g['allowance'],
+                        )
+                    ),
+                    'No new card opens for it until you say; a card of it that is running goes on to finish',
+                    'Allow one more try, or drop the goal for good: a drop is final, and to try it again write a task '
+                    'without `replaces`, which is a new goal',
+                ),
+            }
     return list(out.values())
 
 
@@ -445,7 +652,7 @@ def recent(root, repo):
     a moment ago. Read and written only by the queue run that holds `queue.lock`."""
     folder = shared_git_folder(root)
     try:
-        data = json.loads((Path(folder) / RECENT_FILE).read_text() if folder else '{}')
+        data = json.loads((Path(folder) / RECENT_FILE).read_text(encoding='utf-8') if folder else '{}')
     except (OSError, ValueError):
         return {}
     return {k: n for k, (n, when) in (data.get(repo) or {}).items() if time.time() - when < BEHIND}
@@ -457,9 +664,9 @@ def remember(root, repo, key, number):
         return  # not in a repository: the listing alone is the queue's word, as before
     try:
         path = Path(folder) / RECENT_FILE
-        data = json.loads(path.read_text()) if path.exists() else {}
+        data = json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
         data.setdefault(repo, {})[key] = [number, time.time()]
-        path.write_text(json.dumps(data))
+        textio.write_text(path, json.dumps(data))
     except (OSError, ValueError):
         pass  # a file that cannot be read or written: the listing alone is the queue's word, as before
 
@@ -480,8 +687,22 @@ def run(root, cfg, gh, out=print):
         lock.__exit__()
 
 
-def _run(root, cfg, gh, out):
+def waiting_reasons(root, cfg, gh, rows=None, landed=None):
+    """{task key: why it waits} for every task that has no card yet and is not opened by the next run (a dependency, a
+    clash of files, no free builder, a hold, a full owner list or staging), and for an opened card held at its build
+    start (dropped, waiting for a simpler version or for a person). The reading a run makes; it opens nothing. The page
+    passes the `rows` and the `landed` set it has already read, so the cards are not read twice in one pass."""
+    reasons = {}
+    _run(root, cfg, gh, lambda *_: None, reasons=reasons, dry=True, read=(rows, landed))
+    for key, issue in opened(gh, cfg).items():
+        if issue.get('state', 'open') == 'open' and (why := runner.card_hold(gh, cfg, issue['number'])):
+            reasons.setdefault(key, 'its card #%d is %s' % (issue['number'], why))
+    return reasons
+
+
+def _run(root, cfg, gh, out, reasons=None, dry=False, read=(None, None)):
     from adoption import cutover
+    from planning import goals
 
     if line := cutover.in_progress(gh, cfg, root):  # the cut-over pauses the queue by itself, and says so
         out(line)
@@ -509,7 +730,7 @@ def _run(root, cfg, gh, out):
             )
         out(line)
         return [line]
-    landed = adopt.landed(gh, cfg, root, 'refs/remotes/origin/' + cfg['main'])
+    landed = read[1] if read[1] is not None else adopt.landed(gh, cfg, root, 'refs/remotes/origin/' + cfg['main'])
     cards = opened(gh, cfg)
     for key, n in recent(root, cfg['repo']).items():  # GitHub's listing can be behind a card made a moment ago
         if key not in cards:
@@ -517,15 +738,33 @@ def _run(root, cfg, gh, out):
                 cards[key] = gh.issue(n)
             except (FactoryError, KeyError):
                 pass
+    links = goal_links(items)
+    now = goal_keys(items)
+    kept = {now(k): now(m.group(1)) for k, i in cards.items() if (m := GOAL_ROOT.search(i.get('body') or ''))}
+    for t in items:  # the goal each task belongs to: a card that recorded its root keeps it when the plan has moved on
+        t['root'] = goals.root_of(t['key'], links, kept)[0]
+    over = goal_state(gh, cfg, items, landed)
+    goal_hold(items, cards, over, held)  # a goal that has used up its replans
     by_id = {t['id']: t for t in items}
+    for key, issue in cards.items():  # an open card's body follows its task
+        task = next((t for t in items if t['key'] == key and t.get('acceptance')), None)
+        if (
+            task
+            and not dry
+            and key not in held
+            and issue.get('state', 'open') == 'open'
+            and str(issue['number']) not in landed
+        ):
+            rewrite_body(gh, cfg, issue, task)
+            reconcile_labels(gh, cfg, issue, task)
     live = [i for i in cards.values() if i.get('state', 'open') == 'open' and str(i['number']) not in landed]
     live_tasks = [(i, t) for i in live for t in items if cards.get(t['key']) is i]
     room = (choice.asked(cfg, root) or max(1, int(cfg.get('parallel') or 1))) - len(live)
-    rows = page.cards(root, cfg, gh, landed)
+    rows = read[0] if read[0] is not None else page.cards(root, cfg, gh, landed)
     backlog = page.owner_load(root, cfg, gh, rows)
     unshown = sum(1 for x in rows if x['stage'] == 'landed')
     full = backlog >= cfg['owner_items_max'] or unshown > cfg['landed_unshown_max']
-    lines = []
+    lines, reasons = [], {} if reasons is None else reasons
     if unshown > cfg['landed_unshown_max']:
         lines.append(
             '%d tasks have landed and are not yet shown working in staging (the limit is %d): the queue opens nothing '
@@ -539,32 +778,45 @@ def _run(root, cfg, gh, out):
     for key, why in held.items():
         if key not in cards:
             lines.append('%s: held, and the other tasks go on: %s' % (key, why))
+            reasons[key] = why
+    failed_tasks = {k: t for g in over.values() for k in g['keys'] for t in items if t['key'] == k}
     for t in items:
         if t['key'] in cards or t['key'] in held:
             continue
+        if 'replaces' not in t and (
+            twin := goals.lookalike(t, failed_tasks)
+        ):  # a replacement the plan does not declare
+            lines.append(
+                '%s: note: it repeats the title or the files of %s, whose card failed, and does not say `replaces`'
+                % (t['key'], twin)
+            )
         waits = [text for text, _ in dependency_waits(gh, cfg, t, by_id, cards, landed)]
-        busy = next(((i, clash(t, o)) for i, o in live_tasks if clash(t, o)), None)
+        busy = next(((i, clash(t, o), o) for i, o in live_tasks if clash(t, o)), None)
         if waits:
-            lines.append('%s: waiting on %s' % (t['key'], ', '.join(waits)))
+            reasons[t['key']] = 'waiting on %s' % ', '.join(waits)
         elif busy:
-            lines.append(
-                '%s: waiting for card #%d, which changes the same files (%s)' % (t['key'], busy[0]['number'], busy[1])
+            card = (
+                'card #%d' % busy[0]['number']
+                if busy[0]['number']
+                else 'the card the next run opens for ' + busy[2]['key']
             )
+            reasons[t['key']] = 'waiting for %s, which changes the same files (%s)' % (card, busy[1])
         elif full:
-            lines.append(
-                '%s: ready, waiting for the owner to clear the list or for staging to show landings working' % t['key']
-            )
+            reasons[t['key']] = 'ready, waiting for the owner to clear the list or for staging to show landings working'
         elif room > 0:
             labels = [cfg['label']] + [r for r in t.get('risk', [])]
-            issue = gh.create_issue(
-                safe(t['title'], 200, markup=False), card_body(t), labels
+            issue = (
+                {'number': 0} if dry else gh.create_issue(safe(t['title'], 200, markup=False), card_body(t), labels)
             )  # a title can break a page
-            remember(root, cfg['repo'], t['key'], issue['number'])
+            if not dry:
+                remember(root, cfg['repo'], t['key'], issue['number'])
             live_tasks.append((issue, t))
             room -= 1
             lines.append('%s: opened card #%d' % (t['key'], issue['number']))
+            continue
         else:
-            lines.append('%s: ready, waiting for a free builder' % t['key'])
+            reasons[t['key']] = 'ready, waiting for a free builder'
+        lines.append('%s: %s' % (t['key'], reasons[t['key']]))
     if not lines:  # a run that opens nothing says why
         lines.append(
             'Nothing to open: every task in the plan already has its card'

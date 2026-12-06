@@ -1,12 +1,12 @@
 # How it works
 
-> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
+> **Kilburn**: From functional spec to finished software.
 
-This page is the long form of the pipeline the [README](../README.md) shows in one picture, for an owner or an engineer
-who wants every step. It follows a project from set-up to production, then the paths that are not the planned one: a
-changed requirement, an urgent fix, and a project that is already half built. Each step says what happens, who acts,
-what you, the owner, see, and what your factory does when something goes wrong. The glossary at the end defines the
-words the other pages use.
+This page gets you every step of the pipeline the [README](../README.md) shows in one picture, for an owner or an
+engineer. It follows a project from set-up to production, then the paths that are not the planned one: a changed
+requirement, an urgent fix, and a project that is already half built. Each step says what happens, who acts, what you,
+the owner, see, and what your factory does when something goes wrong. The glossary at the end defines the words the
+other pages use.
 
 In this page `factory COMMAND` is short for `python3 $KIT/scripts/factory.py COMMAND`, run in your project's folder; `$KIT` is the folder the kit was cloned into.
 
@@ -205,7 +205,7 @@ outcome, the files it may touch, what it must not do, its size, how to undo it, 
 **What you see.** The wave, to approve.
 
 **What can go wrong.** A task with no undo line, no "must not", no size or too large a size is refused by the plan
-check.
+check. An acceptance line that names no test, no command in backticks and no `check: <name>` is said so on the page and in `plan check` (`plan_acceptance`: `note`, the default), or refused when it is new (`refuse`); a spec's own acceptance lines are refused either way.
 
 ### 2. Spec
 
@@ -268,7 +268,7 @@ container, a container tool that does not answer starts nothing and blames no ca
 
 **What happens.** The building side builds inside the files the spec named and opens a build pull request. Every
 role's prompt carries its skills and the project's lessons, read from main. When the project names a quick check
-(`fast_check_cmd`), the builder is told to run it first and again before it pushes.
+(`fast_check_cmd`), the builder is told to run it first and again before it pushes. Before it builds, a normal build of a task with paths is asked, in one extra read-only model run, to say what it relies on and to name the places in the code that use what the task changes (the read-back, `readback`, on by default; not asked for a small or urgent card or again for a re-cut). The kit checks each named place against `main` and the code map and shows the builder's own words, as data, to the build and to its reviewers; a builder that names a place the code does not show is asked once more, and then you choose to accept or drop. The files the map adds are shown, never held against the build.
 
 **What can go wrong.** A change outside the spec's files is refused, and the builder tries again within its attempts.
 
@@ -281,7 +281,7 @@ project may have several gates (`gates`), one per build tool, each with the fold
 time limit; a change runs the gates whose folders it touches and those of the files that import them, and every gate
 when the code map cannot tell, when a build or settings file changes, or when a file is deleted or renamed. With
 `accept_scope: affected`, only the landed acceptance tests the change reaches run (the default `all` runs every one);
-then the checks machine's own pass (never a timer of its own) runs everything on main when it is due: every
+then the kit runs the acceptance tests a second time on its own, to catch a build that ends the run early, prints a result line or loads a plug-in that decides the result (`rerun`: `report`, the default, says in the grade's log what it would have refused and refuses nothing; `acceptance` refuses a change whose acceptance test does not pass it; `all` also runs the project's own suite a second time; `off` does not run it). For the engineer: the second run is in a fresh copy made from git's objects, with the project's own test settings and plug-ins left out where the runner allows it, and its result is read from a report file the kit chose, never from printed text; it does not stop a test in the copy that rewrites its own result, which needs the separate checks machine. Then the checks machine's own pass (never a timer of its own) runs everything on main when it is due: every
 `full_run_hours` (24 by default), again when main moved after a failure, and before a release.
 How a test tool's output is read (ran, did not run, failed, did not compile) is a profile, a file under `profiles/` or
 in the project's pack, each held by what its tool prints (recorded from the real tool). The servers a gate needs are
@@ -304,7 +304,7 @@ landing, still red, opens no second card (see [work nobody planned](#work-nobody
 a clean check is the last look before you.
 
 **What can go wrong.** A new commit voids the check. A change request sends the card back to step 7, as one review
-round (three at most).
+round, when it names a blocker: a `Blocker:` line with the requirement the card serves (or a guarantee it builds on), a file and a line of a changed file, what actually happens and what was expected. A change request of remarks with no such line is not sent back and is not an approval: the same reviewer is asked once more to name a blocker or approve, a second one goes to you to accept or drop, and its remarks are kept as optional suggestions on one follow-up card. A nit written as a blocker line still costs a round ([KI-78](KNOWN-ISSUES.md)). With `plain_builds_checked_by_other_family` on, the other model family checks a plain build too, at the cost of one more model run for each. The setting `max_review_rounds` sets the rounds a card gets, and the review by the other model family adds one more: with the default of three, a card is judged four times at most. An automatic re-cut of the card gives it fresh attempts, not fresh rounds; only your "simpler" gives a fresh set. A card that still does not pass is parked for you.
 
 ### 10. Review (risky builds only)
 
@@ -347,7 +347,7 @@ with one lesson line (`propose_lessons`, on by default; `factory learn` shows th
 lesson is read into every later prompt of that kind. When a wave closes, `factory report --wave N` computes its
 measures from GitHub and main: hours from card to main, attempts, review rounds, your decisions and reverts, and, from
 the run records, each card's minutes and the tokens its model tools reported (cache reads and writes included), or
-that none were reported.
+that none were reported. A wave is reported as closed when each of its tasks has landed, been dropped or been carried over, even if its target measure was missed. Its goal is a separate line. When the wave file names a `goal_check`, the checks machine's own pass runs the journey and the deliberately wrong control once on the delivered version, in a clean checkout, and records `verified`, `failed` or `awaiting evidence` (a check that could not run is tried again after a while); the report shows that record for the current delivered version only, beside the measure's own verdict (met, missed or unknown), and says plainly when the two disagree. When it names none, the goal line says `not checked by the kit`, and for a wave with a measure `not checked by the kit (the measure says met)` (or `missed`, or `unknown`): that is the measure's word and not a check of the goal, so read the measure line ([KI-75](KNOWN-ISSUES.md)).
 
 Notes about the code work the same way. A builder or spec writer may add a few `Notes:` lines to its pull
 request, each a short fact about named files at a named commit. The merge job refuses a note that is not in that form,
@@ -412,7 +412,7 @@ planning side writes the difference as a plan change: a pull request that names 
 approve it once.
 
 `factory change impact` lists, for each changed requirement, the tasks, cards and approvals that serve it. Only those go
-stale: their verdicts are voided and their cards are sent back, and everything else carries on. An id that was on main
+stale: their verdicts are voided and their cards are sent back, and everything else carries on. Not every edit does this today: an approved card is not sent back when an existing requirement is newly assigned to its task, or when the task's must-not line, undo line, dependencies or risk change; send it back by hand ([KI-71](KNOWN-ISSUES.md)). An id that was on main
 is retired, never deleted, so the tasks that served it can always be found. A landed acceptance test is never edited;
 a new one can retire it by naming it. One change of requirements is open at a time; a second waits and says for which.
 
@@ -480,7 +480,7 @@ by item. A person does both.
 ## Practice mode and real mode
 
 A project is in practice mode until you say otherwise. In practice mode the agents run as you, and a guard reads every
-tool call of a Claude Code agent (for Codex the kit's hook is wired and shown with a stand-in only, not on a real run, so its guard rests on Codex's own sandbox and approval settings: see [CODEX.md](CODEX.md)); it stops the common mistakes, not
+tool call of a Claude Code agent (for Codex the kit's hook is wired and tested with a stand-in, and not yet run against a real Codex, so its guard rests on Codex's own sandbox and approval settings: see [CODEX.md](CODEX.md)); it stops the common mistakes, not
 an agent set on getting past it. In real mode, by your recorded choice (`factory choose where this-computer`, approved
 on the page), agents can run on this computer as you, with the reach of your account; otherwise every agent runs in a
 container that holds no GitHub token and no approval folder, and of your sign-ins only its own model tool's; it acts on

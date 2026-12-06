@@ -14,3 +14,6 @@
   already did: until now every line of a pass reached the reader only when the command ended.
 - The page's count of source files no gate guards no longer walks .git, the kit's own folder or the dependency
   folders before dropping them: on a large project it took most of the time of each pass.
+- The test that a huge folder's map is cut fast measures what the huge folder adds over the same pass on a small one,
+  not the whole pass: a hosted macOS runner took 20.2 seconds for the pass itself, over the 20-second bound meant for
+  the cut alone.

@@ -1,12 +1,12 @@
 # Architecture
 
-> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
+> **Kilburn**: From functional spec to finished software.
 
-In this page `factory COMMAND` is short for `python3 $KIT/scripts/factory.py COMMAND`, run in your project's folder; `$KIT` is the folder the kit was cloned into.
-
-This page shows how Kilburn is put together, for an engineer or a maintainer, in pictures and the tables behind them.
+This page gets you how Kilburn is put together, in pictures and the tables behind them, for an engineer or a maintainer.
 For what each file does, see [MODULES.md](MODULES.md). For each command, [COMMANDS.md](COMMANDS.md); for each file and
 mark it reads or writes, [FORMATS.md](FORMATS.md).
+
+In this page `factory COMMAND` is short for `python3 $KIT/scripts/factory.py COMMAND`, run in your project's folder; `$KIT` is the folder the kit was cloned into.
 
 `tests/test_architecture_doc.py` holds this page to the code: the parts it names exist, the sides and accounts come
 from `ROLES`, the local files are the ones the kit ignores, and each arrow of the card's picture is made by a real
@@ -110,6 +110,7 @@ Authority comes from the GitHub account a role acts as, never from a model's nam
 |---|---|---|---|
 | `spec_writer` | secondary | builder | writes the spec pull request |
 | `builder` | secondary | builder | builds inside the spec's files |
+| `readback` | secondary | reviewer | says what a build relies on, once, before it, and changes nothing |
 | `recut` | primary | builder | narrows a task whose build did not land |
 | `sorter` | primary | reviewer | sorts a card nobody gave a kind, once |
 | `spec_checker` | secondary | reviewer | reads a spec cold, as a mid-level builder |

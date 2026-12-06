@@ -1,8 +1,10 @@
 # Your first real run: one practice card and a recovery exercise
 
-> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
+> **Kilburn**: From functional spec to finished software.
 
-This page takes you through one practice card, from an idea to landed, and then through nine deliberate breaks, on a throwaway private repository, with your own chat. It is for the owner, before Kilburn is used on any project that matters; a command of the kit reads what the run left behind and writes down which steps it has shown.
+This page gets you through one practice card, from an idea to landed, and then through nine deliberate breaks, on a
+throwaway private repository, with your own chat. It is for the owner, before Kilburn is used on any project that
+matters; a command of the kit reads what the run left behind and writes down which steps it has shown.
 
 In this page `factory COMMAND` is short for `python3 $KIT/scripts/factory.py COMMAND`, run in your project's folder; `$KIT` is the folder the kit was cloned into. Section 1 sets both, and the word `factory` itself, for your own terminal, once for each window.
 
@@ -16,7 +18,7 @@ Completing the walk shows the kit's decisions and refusals working once, on a th
 - **Some steps are typed by you, in your own terminal, never by the chat.** The page says which. A chat acts as you, so an approval, a resume or a release it types is only as safe as the chat.
 - **Your own terminal.** On a Mac: press Command and Space, type `Terminal`, press Return. On Windows: this page needs WSL, as [the first hour](FIRST_HOUR.md) says; press the Start key, type `Ubuntu` (or the name of your WSL program), press Return. A new window is a new terminal, and it forgets what the last one was told.
 - **The account that lands work** is, on this page, the account the settings name for that: a third account, or, where the settings have the two-account arrangement, the reviewing account, which may also be the one that runs the runner. [The first hour](FIRST_HOUR.md) lists the accounts; either arrangement does for this page.
-- **The page** is the pinned issue titled "Factory page" on the repository's Issues tab on GitHub; the machine loop rewrites it, and it is where you approve. **The loops** are two programs you leave running, each in a window of its own: the runner, which starts the agents (`factory run`), and the checks machine, which tests and lands (`factory machine --loop`).
+- **The page** is the pinned issue titled "Factory status page" on the repository's Issues tab on GitHub (if it is not pinned, search the Issues for that title); the machine loop rewrites it, and it is where you approve. **The loops** are two programs you leave running, each in a window of its own: the runner, which starts the agents (`factory run`), and the checks machine, which tests and lands (`factory machine --loop`).
 - **An approvals folder of this project's own.** The pause, resume and halt steps read your approvals folder: use one that only this practice project uses; the kit does not tell two projects' records apart there. `factory practice` says so on every run, and warns when the folder already holds records of yours from before the walk's start.
 - **What each step says you should see** is what the kit's own tests show against stand-ins; this run is what shows it for real, and a difference is the finding.
 - **A way to write down what you see.** Each step says what you should see and what a failure looks like. If what you see is neither, stop there and keep the exact text: that is the finding.

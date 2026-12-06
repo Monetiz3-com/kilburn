@@ -27,10 +27,12 @@ WHO = {  # the steps after the upload are not this command's: each says who runs
 def quick(home):
     """The project's own quick checks the folder shows: a test script in package.json, a `test` target in a Makefile."""
     try:
-        has = (json.loads(Path(home, 'package.json').read_text()).get('scripts') or {}).get('test')
+        has = (json.loads(Path(home, 'package.json').read_text(encoding='utf-8')).get('scripts') or {}).get('test')
     except (OSError, ValueError, AttributeError):
         has = None
-    text = Path(home, 'Makefile').read_text(errors='replace') if Path(home, 'Makefile').is_file() else ''
+    text = (
+        Path(home, 'Makefile').read_text(errors='replace', encoding='utf-8') if Path(home, 'Makefile').is_file() else ''
+    )
     make = re.search(r'^test:', text, re.M)
     return [['npm', 'test', '--silent']] * bool(has) + [['make', 'test']] * bool(make)
 
@@ -162,7 +164,7 @@ def run_steps(
             % (home, have['commit'][:12], sha[:12])
         )
     made = Path(home, '.git', newhome.MADE)
-    if have and not (have.get('token') and made.is_file() and made.read_text() == have['token']):
+    if have and not (have.get('token') and made.is_file() and made.read_text(encoding='utf-8') == have['token']):
         raise FactoryError("This folder was not made by the kit's copy of this plan: nothing changed.")
     if have and (have.get('plan_key', key) != key or have.get('plan', plan) != plan):
         raise FactoryError(

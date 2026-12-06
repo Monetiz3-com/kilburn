@@ -48,7 +48,7 @@ class TheShapes(unittest.TestCase):
             for with_home in (False, True):
                 cfg, _ = self.cfg(shape, with_home)
                 self.assertEqual(mergejob.wrapper_missing(cfg), '', shape)
-                self.assertEqual(mergejob.wrapped('true', '/w', cfg)[-3:], ['sh', '-c', 'true'], shape)
+                self.assertEqual(mergejob.wrapped('true', '/w', cfg)[-2:], ['-c', 'true'], shape)
 
     def test_the_recording_and_each_wide_shape_are_refused_with_their_own_words_by_both_entries(self):
         for shape, words in REFUSED.items():

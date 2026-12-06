@@ -25,6 +25,8 @@ TYPED = (  # what is answered to which question: by a word of its prompt
     ('builder AI', 'acme-builder'),
     ('reviewing AI', 'acme-reviewer'),
     ('approve under', 'acme-owner'),
+    ('When a change is merged', 'no'),  # Enter alone asks again, so a person types these two
+    ('Can this project', 'no'),
     ('Write it', 'y'),
 )
 
@@ -45,7 +47,7 @@ class Someone(unittest.TestCase):
         test_wizard.sh('git', '-C', str(self.root), 'commit', '-q', '-m', 'files')
 
     def run_(self, says=(), **kw):
-        table = tuple(says) + (('is this the same repository', 'yes'),) + TYPED
+        table = tuple(says) + (('Is this the repository you mean', 'yes'),) + TYPED
 
         def ask(prompt):
             self.asked.append(prompt)

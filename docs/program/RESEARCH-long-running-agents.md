@@ -30,12 +30,12 @@ Written 26 Nov 2026. Method: web search plus fetching the primary pages. Facts b
 
 **4. "Building a C compiler with a team of parallel Claudes" (best fit for "code")**
 - https://www.anthropic.com/engineering/building-c-compiler . 5 Feb 2026. Nicholas Carlini, Safeguards team.
-- Done (page read): 16 parallel Claude agents (Opus 4.6) wrote a Rust C compiler from scratch, about 100,000 lines, that builds Linux 6.9 on x86, ARM and RISC-V. About 99% pass on most compiler test suites. Nearly 2,000 Claude Code sessions over about two weeks; about 2 billion input and 140 million output tokens; "just under $20,000". Not days: two weeks.
+- Done (page read): 16 parallel Claude agents wrote a Rust C compiler from scratch, about 100,000 lines, that builds Linux 6.9 on x86, ARM and RISC-V. About 99% pass on most compiler test suites. Nearly 2,000 Claude Code sessions over about two weeks; about 2 billion input and 140 million output tokens; "just under $20,000". Not days: two weeks.
 - Public code: github.com/anthropics/claudes-c-compiler (named in search results; not opened).
 
 **5. "Long-running Claude for scientific computing"**
 - https://www.anthropic.com/research/long-running-claude . 23 Mar 2026. Siddharth Mishra-Sharma, Discovery team.
-- Done (page read): Claude Opus 4.6 in Claude Code built a differentiable cosmology solver in JAX "over a few days", reaching sub-percent agreement with a reference C code. Cost not reported. Failures listed: weak early tests, elementary errors, not production grade.
+- Done (page read): a frontier model in Claude Code built a differentiable cosmology solver in JAX "over a few days", reaching sub-percent agreement with a reference C code. Cost not reported. Failures listed: weak early tests, elementary errors, not production grade.
 
 **6. "Harness design for long-running application development"**
 - https://www.anthropic.com/engineering/harness-design-long-running-apps . Page says 24 Mar 2026, Prithvi Rajasekaran, Anthropic Labs. (A search snippet showed a different date, 13 Oct 2026; the fetched page said March. Unresolved.)
@@ -72,7 +72,7 @@ Written 26 Nov 2026. Method: web search plus fetching the primary pages. Facts b
 **C. Harness design for long-running apps** (link in Part 1, item 6).
 - Separate generator and evaluator; the standalone evaluator is easier to tune to be sceptical.
 - Planner turns 1-4 sentences into a product spec; the generator works in sprints; before each sprint they agree what "done" means (sprint contract), through files.
-- Context reset (clean slate plus handoff) versus compaction. Reset was essential for Sonnet 4.5 ("context anxiety"); Opus 4.5 removed that need; with Opus 4.6 the sprint construct was dropped and the evaluator moved to one final pass. The planner stayed.
+- Context reset (clean slate plus handoff) versus compaction. Reset was essential for an earlier model ("context anxiety"); a later model removed that need; with a later one still the sprint construct was dropped and the evaluator moved to one final pass. The planner stayed.
 - Principle: each harness part encodes an assumption about model weakness; re-test the assumptions when models improve.
 - Evaluator criteria with hard thresholds; calibrate the evaluator with examples and by reading logs where it differs from the human.
 

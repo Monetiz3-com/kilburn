@@ -192,7 +192,7 @@ class NoSizeOfThePrivateProjectIsGiven(unittest.TestCase):
 
 
 class TheReleaseTakesTheFiguresOfThePrivateRunOutOfTheOldNotes(unittest.TestCase):
-    """A note already on main is not edited on a working branch, and five of them give a figure from a run on a private
+    """A note already on main is not edited on a working branch, and some of them give a figure from a run on a private
     project (its size, a build's time, its memory). docs/PUBLISHING.md step 3 holds the command that edits them, reading
     the list in scripts/maintainers/private_figures.json: this runs that very command on copies of the notes and
     requires each note to change and no listed phrase to remain."""
@@ -203,17 +203,18 @@ class TheReleaseTakesTheFiguresOfThePrivateRunOutOfTheOldNotes(unittest.TestCase
         page = (KIT / 'docs' / 'PUBLISHING.md').read_text()
         command = re.search(r"python3 - <<'EOF'\n(.*?)\nEOF\n", page, re.S).group(1)
         listed = json.loads((KIT / 'scripts' / 'maintainers' / 'private_figures.json').read_text())
-        names = [item['note'] for item in listed]
-        self.assertEqual(len(names), 5)
+        self.assertEqual(
+            len(listed), 18
+        )  # the notes that lose a figure at the release, and the phrases of the pages reworded by hand
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / 'scripts' / 'maintainers').mkdir(parents=True)
             shutil.copy(KIT / 'scripts' / 'maintainers' / 'private_figures.json', Path(tmp) / 'scripts' / 'maintainers')
+            before = released.notes_before_the_release(listed, lambda note: (KIT / note).read_text())
+            for note, text in before.items():
+                (Path(tmp) / note).parent.mkdir(parents=True, exist_ok=True)
+                (Path(tmp) / note).write_text(text)
             for item in listed:
-                (Path(tmp) / item['note']).parent.mkdir(parents=True, exist_ok=True)
-                (Path(tmp) / item['note']).write_text(
-                    released.before_the_release(item, (KIT / item['note']).read_text())
-                )
-                self.assertEqual(len(re.findall(item['old'], (Path(tmp) / item['note']).read_text())), 1, item['note'])
+                self.assertEqual(len(re.findall(item['old'], before[item['note']])), 1, item['old'])
             run = subprocess.run([sys.executable, '-c', command], cwd=tmp, capture_output=True, text=True)
             self.assertEqual(run.returncode, 0, run.stderr)
             for item in listed:
@@ -221,6 +222,30 @@ class TheReleaseTakesTheFiguresOfThePrivateRunOutOfTheOldNotes(unittest.TestCase
                 text = (Path(tmp) / item['note']).read_text()
                 self.assertEqual(re.findall(item['old'], text), [], item['note'])
                 self.assertEqual(paragraphs_giving_the_size(text), [], item['note'])  # and no size in millions remains
+
+    def test_a_note_whose_figure_an_earlier_release_took_out_is_said_to_be_already_removed(self):
+        import json
+
+        page = (KIT / 'docs' / 'PUBLISHING.md').read_text()
+        command = re.search(r"python3 - <<'EOF'\n(.*?)\nEOF\n", page, re.S).group(1)
+        listed = json.loads((KIT / 'scripts' / 'maintainers' / 'private_figures.json').read_text())
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / 'scripts' / 'maintainers').mkdir(parents=True)
+            shutil.copy(KIT / 'scripts' / 'maintainers' / 'private_figures.json', Path(tmp) / 'scripts' / 'maintainers')
+            for note in dict.fromkeys(item['note'] for item in listed):
+                (Path(tmp) / note).parent.mkdir(parents=True, exist_ok=True)
+                said = ' / '.join(item['new'] for item in listed if item['note'] == note)
+                (Path(tmp) / note).write_text('A note that says %s.\n' % said)  # as a release leaves it
+            run = subprocess.run([sys.executable, '-c', command], cwd=tmp, capture_output=True, text=True)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            for item in listed:
+                self.assertIn('%s already removed' % item['note'], run.stdout)
+            self.assertNotIn('NOT CHANGED', run.stdout)
+            (Path(tmp) / listed[0]['note']).write_text(
+                'A note with no figure and no sentence.\n'
+            )  # not the listed text
+            run = subprocess.run([sys.executable, '-c', command], cwd=tmp, capture_output=True, text=True)
+            self.assertIn('%s NOT CHANGED' % listed[0]['note'], run.stdout)  # still said where it cannot tell
 
 
 class NoWaveOrRoundNumberIsNamedInAPublishedFile(unittest.TestCase):

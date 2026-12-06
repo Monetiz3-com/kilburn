@@ -13,6 +13,7 @@ import unicodedata
 from pathlib import Path
 
 from freshstart import madeby, outside
+from hostos import safeopen
 from setupguard import guard
 
 from sfk.common import FactoryError
@@ -123,7 +124,7 @@ def stale(root, cfg):
     path = where(root)
     if not path.is_file():
         return ''
-    text = path.read_text()
+    text = path.read_text(encoding='utf-8')
     said = re.search(r'^mode: (.*?)(?: \(read it from the settings.*)?$', text, re.M)
     mode = (cfg or {}).get('mode') or 'not chosen yet'
     if said and said[1] != mode:
@@ -141,7 +142,7 @@ def refresh(root, cfg):
         return ''
     path = where(root)
     old = path.with_name(path.name + '.old')
-    guard.write(old, path.read_text())
+    guard.write(old, path.read_text(encoding='utf-8'))
     write(root, cfg)
     return (
         'The note for tomorrow, %s, was out of date (%s), so it is written again. The call and the next step it held '
@@ -234,7 +235,7 @@ def forget_draft(root):
     """The note without the sentence that names the draft answers once that file is gone (set-up deletes it last)."""
     path, place = where(root), answers.place(root)
     if path.is_file() and not place.is_file():
-        filesafe.put(root, path, path.read_text().replace(' Draft answers live at %s.' % place, ''))
+        filesafe.put(root, path, path.read_text(encoding='utf-8').replace(' Draft answers live at %s.' % place, ''))
 
 
 def show(root, cfg):
@@ -243,7 +244,7 @@ def show(root, cfg):
     line and name this project, once, is said not to be this project's."""
     path = where(root)
     try:
-        fd = os.open(str(path), os.O_RDONLY | os.O_NONBLOCK | getattr(os, 'O_NOFOLLOW', 0))  # a pipe does not block
+        fd = safeopen.open_file(path)  # a pipe does not block, a link is not followed
     except OSError:
         return [
             'There is no note for the next chat here yet (or it is a link, which I do not follow): run '

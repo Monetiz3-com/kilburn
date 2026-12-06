@@ -12,6 +12,7 @@ from pathlib import Path
 from freshstart import reposbelow
 from freshstart.words import FRESH as say
 from freshstart.words import NOT_ONE
+from hostos import textio
 
 from . import approvals, common
 from .common import FactoryError, git
@@ -113,7 +114,7 @@ def keep_members(store, files):
 
     path = _beside(store, deploysigns.head(files))
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(files, sort_keys=True))
+    textio.write_text(path, json.dumps(files, sort_keys=True))
 
 
 def kept_members(store, version):
@@ -121,7 +122,7 @@ def kept_members(store, version):
     from freshstart import deploysigns
 
     try:
-        files = json.loads(_beside(store, version).read_text())
+        files = json.loads(_beside(store, version).read_text(encoding='utf-8'))
     except (OSError, ValueError):
         return None
     ok = isinstance(files, dict) and all(isinstance(k, str) and isinstance(v, str) for k, v in files.items())
@@ -295,7 +296,7 @@ def made_by(home, plan):
 
     rec, why = newhome.record(home)
     try:
-        token = (Path(home) / '.git' / newhome.MADE).read_text()
+        token = (Path(home) / '.git' / newhome.MADE).read_text(encoding='utf-8')
     except OSError:
         return False
     same = (rec.get('source'), rec.get('commit'), rec.get('home')) == (
@@ -312,7 +313,7 @@ def genuine(home, rec):
     from freshstart import newhome
 
     try:
-        token = (Path(home) / '.git' / newhome.MADE).read_text()
+        token = (Path(home) / '.git' / newhome.MADE).read_text(encoding='utf-8')
         one = newhome.git(home, 'rev-list', '--count', 'HEAD').strip() == '1'
         said = newhome.git(home, 'log', '-1', '--format=%s').strip()
     except (OSError, FactoryError):
@@ -425,4 +426,4 @@ def fresh_push(cfg, root, plan, gh):
         raise FactoryError(say['push'] % ((r.stderr or r.stdout).strip()[:200], plan['repo']))
     done = pushed_note(cfg, root, plan_key(plan)[1])  # the page stops listing this plan's yes
     done.parent.mkdir(parents=True, exist_ok=True)
-    done.write_text(want)
+    textio.write_text(done, want)

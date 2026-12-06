@@ -15,6 +15,7 @@ import threading
 import time
 from datetime import timedelta
 
+from hostos import procs, textio
 from management import claimwatch, claimwords, controls
 from reporting import haltside
 
@@ -80,7 +81,7 @@ def marks(gh, cfg, root):
 def ident(name, path):
     """A halt's id: a hash of its name, what its file says and when it was written, so a repeat halt is a new halt."""
     try:
-        text = path.read_text(errors='replace').strip()
+        text = path.read_text(errors='replace', encoding='utf-8').strip()
     except OSError:
         text = ''
     return hashlib.sha256(('%s|%s|%s' % (name, text, path.lstat().st_mtime_ns)).encode()).hexdigest()[:12]
@@ -97,7 +98,9 @@ def owner_halt(gh, cfg, root, at):
     if kept.find(gh, cfg, root, OWNER, mine)[2].get('at') != at:
         for name, path in FILES.items():
             path(root).parent.mkdir(parents=True, exist_ok=True)
-            path(root).write_text(json.dumps({'reason': WHY, 'role': 'owner'}) if name == 'team' else WHY + '\n')
+            textio.write_text(
+                path(root), json.dumps({'reason': WHY, 'role': 'owner'}) if name == 'team' else WHY + '\n'
+            )
         kept.write(gh, cfg, root, OWNER, {'at': at}, "The owner's halt.", mine)
 
 
@@ -111,7 +114,7 @@ def sync(gh, cfg, root):
         p, on = path(root), got and got[1].get(name)
         if on and not os.path.lexists(p):  # a wiped or fresh clone: the halt stands
             p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_text(json.dumps({'reason': on[1], 'role': 'github'}) if name == 'team' else on[1] + '\n')
+            textio.write_text(p, json.dumps({'reason': on[1], 'role': 'github'}) if name == 'team' else on[1] + '\n')
         elif got and not on and os.path.lexists(p):  # a halt only a file knows: GitHub is told
             why = merge_halted(root) if name == 'lander' else hook.halted({'halt_file': str(p)}) or ''
             gh.comment(
@@ -249,13 +252,7 @@ def of(root, ref=CLAIM):
 
 def alive(pid):
     """Whether a process of this number runs on this computer."""
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except OSError:  # it exists and is another user's
-        return True
-    return True
+    return 0 < pid < 1 << 31 and procs.alive(pid)  # one that is another user's is there; a number no process has is not
 
 
 def sweep(root):

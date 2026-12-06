@@ -36,6 +36,7 @@ from reporting.pagesays import (
     risky_note,
     unstable_gate,
 )
+from reviewing import followup
 
 from . import (
     approvals,
@@ -65,6 +66,7 @@ OTHER_KINDS = (
     'release',
     'halt',
     'hold',
+    'goal',
     'finding',
     'merged',
     'main',
@@ -147,6 +149,7 @@ def cards(root, cfg, gh, landed):
     me = cfg['accounts'].get('runner') or ''
     on_main, manifest = runner.manifest_on_main(root, cfg), runner.manifest_reader(root, cfg)
     carried, owner = runner.carry_reader(root, gh, cfg), approvals.reader(root, cfg)
+    reqs, consumed = runner.reqs_reader(root, cfg), runner.consumed_reader(root, cfg)  # as the runner reads a card
     working = release.shown_working(gh, cfg, root, landed)  # None: no staging is set, so a landing is done
     rows = []
     listed = list(adopt.cards(gh, cfg, gh.issues_all(cfg['label']), root))
@@ -179,7 +182,7 @@ def cards(root, cfg, gh, landed):
             continue
         else:
             try:
-                f = flow.facts(gh, cfg, issue, me, on_main, manifest, carried, approved_by=owner)
+                f = flow.facts(gh, cfg, issue, me, on_main, manifest, carried, reqs, owner, consumed)
                 d = flow.decide(f, cfg)
             except FactoryError as e:
                 row.update(blocker='could not be read: %s' % e, owner=True)
@@ -207,7 +210,9 @@ def cards(root, cfg, gh, landed):
                 recut=flow.recut_answer(f),
                 checks='checks %s (%s)' % (f['checks'], checks_class(gh, cfg, (f['active'] or {}).get('head'))),
                 unstable=unstable(gh, cfg, (f['active'] or {}).get('head')),
-                verdict=flow.verdict_words(f, cfg),
+                verdict=' · '.join(
+                    x for x in (flow.verdict_words(f, cfg), followup.line(st.get('advisory_card'))) if x
+                ),
                 unproven=(f['active'] or {}).get('unproven') or '',
                 beside=beside.said(gh, cfg, me, notes.task_paths(f, issue)) if f['stage'] in ('spec', 'build') else '',
             )
@@ -285,7 +290,11 @@ def cards(root, cfg, gh, landed):
 def parked_values(st):
     """The choices `runner.release` will accept for a parked card, from the card's own state. A plan's `accept` is the
     owner's record on the plan's own item, offered there (`plan_items`), not on the card."""
-    return [v for v in flow.allowed_choices(st) if v != 'accept']
+    return [
+        v
+        for v in flow.allowed_choices(st)
+        if v != 'accept' or st.get('parked_why') in ('advisory', 'inherited', 'readback')
+    ]
 
 
 def plan_items(f, d, cfg):
@@ -377,7 +386,7 @@ def offer(f, d, cfg=None):
             'values': values,
             'press': pagewords.press_sentence(cfg or {}, this),
             'sentence': '%s Choose: %s.'  # how to press first: a long list of choices never cuts the command
-            % (pagewords.press_sentence(cfg or {}, this), '; '.join(pagewords.CHOICE_WORDS[v] for v in values)),
+            % (pagewords.press_sentence(cfg or {}, this), '; '.join(pagewords.choice_word(v, st) for v in values)),
         }
     return {}
 
@@ -632,7 +641,7 @@ def compute(root, cfg, gh, readings=None, notes=()):
         'notes': shown,
         'first': [text for _, text in first],  # the first items, in the ruled order: the summary leads with them
         'main_failing_since': since,
-        'waves': report_wave.summaries(root, cfg, gh),
+        'waves': report_wave.summaries(root, cfg, gh, rows, landed),
         'last_runner': heartbeat.at(gh, cfg, root, 'runner') or max([x.get('updated', '') for x in rows] or ['']),
         'last_machine': heartbeat.at(gh, cfg, root, 'machine') or machine_time(gh, sha),
         'approvals': approval_mark(cfg),
@@ -652,7 +661,7 @@ def post(root, cfg, gh, out=print, readings=None, notes=()):
         pagerender.write_files(root, cfg, gh, cfg['page_dir'], data=data)
     path = Path(root) / PAGE_FILE
     text = json.dumps(data, indent=1, sort_keys=True) + '\n'
-    if not (path.exists() and path.read_text() == text):
+    if not (path.exists() and path.read_text(encoding='utf-8') == text):
         filesafe.put(root, path, text)
     if (gh.issue(n).get('body') or '') == body:
         out('factory page unchanged on #%d (main %s)' % (n, data['main'][:12]))

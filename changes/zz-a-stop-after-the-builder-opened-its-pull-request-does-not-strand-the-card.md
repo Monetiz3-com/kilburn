@@ -1,0 +1,4 @@
+# A stop after the builder opened its pull request no longer strands the card on an adopted project
+
+- On a project being adopted, the factory acts only on a pull request the runner recorded opening. A Ctrl-C or crash between the builder's `gh pr create` and the end of the run left no record, and the card waited for good with "task/1 was opened by someone else".
+- When the next pass voids the dead run, the open pull requests a factory account made on the card's spec, build and recut branches at or after that run's newest `started` line are recorded as the runner's own, so the card goes on with them. A pull request made before the run began, by a stranger, closed or already recorded is not taken. A new project is unchanged: its one pull request is found as before and nothing is opened twice.

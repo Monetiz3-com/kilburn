@@ -8,6 +8,8 @@ import os
 import tempfile
 from pathlib import Path
 
+from hostos import shell
+
 from sfk import agents, words
 from sfk.common import run
 
@@ -36,7 +38,7 @@ def problem(timeout=30):
             'HOME': str(Path(tmp) / 'home'),
             'TMPDIR': tmp,
         }
-        r = run(['/bin/sh', '-c', cmd], cwd=str(wt), env=env, stdin=json.dumps(CALL), timeout=timeout)
+        r = run(shell.argv(cmd), cwd=str(wt), env=env, stdin=json.dumps(CALL), timeout=timeout)
     try:
         denied = json.loads(r.stdout or '{}')['hookSpecificOutput']['permissionDecision'] == 'deny'
     except (ValueError, KeyError, TypeError):
@@ -55,10 +57,13 @@ def problem(timeout=30):
 def scripts_report(root, cfg=None):
     """(a problem in words when the guard's look at the project's scripts did not finish or skipped a path, else '';
     the lines that say what the look named and why; the lines that say what the owner's list lets through)."""
+    from agentguard import codeok
+
     from . import runsigns
 
     names = runsigns.named_why(root, cfg)
     info, warn = runsigns.lines(names) + runsigns.checks_line(root, cfg or {}), runsigns.allowed(names)
+    info += [] if codeok.owner_home() else [codeok.NO_HOME]
     if not (said := runsigns.said(names)):
         return '', info, warn
     return (

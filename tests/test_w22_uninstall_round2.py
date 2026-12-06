@@ -86,12 +86,13 @@ class Listing(going.Going):
     def test_open_cards_and_task_branches_are_counted_with_a_printed_command_and_never_removed(self):
         self.runner.add_issue(20, 'a card')
         self.runner.add_issue(21, 'a card')
-        self.runner.pushed['factory/task-1'] = {}
+        self.runner.open_pr(1, author=self.cfg['accounts']['builder'])  # the kit's builder opened task/1
+        self.runner.pushed['task/1'] = {}
         items = {i.what.split(' (')[0]: i for i in self.slots().values()}
         cards, branches = items['the open cards'], items['the task branches']
         self.assertIn('(2)', cards.what)
         self.assertIn('gh issue close 20', cards.undo)
-        self.assertIn('git push origin --delete factory/task-1', branches.undo)
+        self.assertIn('git push origin --delete task/1', branches.undo)
         for item in (cards, branches):
             with self.assertRaises(uninstall.FactoryError):
                 uninstall.undo(item)
@@ -141,10 +142,11 @@ class Listing(going.Going):
         self.assertFalse(self.named('.gitignore'))
 
     def test_local_task_branches_are_named_with_a_printed_command_and_never_removed(self):
-        subprocess.run(['git', '-C', str(self.root), 'branch', 'factory/task-1'], check=True, capture_output=True)
+        subprocess.run(['git', '-C', str(self.root), 'branch', 'task/1'], check=True, capture_output=True)
+        self.runner.open_pr(1, author=self.cfg['accounts']['builder'])  # a pull request of the kit's came from it
         item = self.named('the local task branches')[0]
         self.assertIn('(1)', item.what)
-        self.assertEqual(item.undo, 'git branch -d factory/task-1')
+        self.assertEqual(item.undo, 'git branch -d task/1')
         with self.assertRaises(uninstall.FactoryError):
             uninstall.undo(item)
 

@@ -1,6 +1,6 @@
 # Quick start
 
-> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
+> **Kilburn**: From functional spec to finished software.
 
 This page gets you the whole flow watched on your computer, then Kilburn set up on a project of your own. It is for
 anyone about to try Kilburn for the first time.
@@ -178,7 +178,7 @@ offers its choices; pick one.
   again in this folder)". Without a GitHub account and repository, a trial is the demo and set-up's preview: answer `y`,
   and if it asks for the repository, type any owner/name, such as `acme/widgets`.
 - **Set-up stops** (step 3): without a git remote named `origin` the repository is the first question, with no default, and
-  three empty answers stop it. Run without a keyboard (from a script, or with its input closed) it stops with "setup: input ended before … was answered". For the where-agents-run question, any answer other than the words is asked again ("type exactly: this computer, or press Enter to skip"); when the tries run out it stops with "setup: no usable answer to …" and writes nothing. A refused set-up keeps only its log of what GitHub answered, when GitHub refused: "Nothing was
+  three empty answers stop it (the three yes-or-no questions of the first hour, about the repository, whether anything goes live and whether a command can reach a cloud, ask again on an empty Enter). Run without a keyboard (from a script, or with its input closed) it stops with "setup: input ended before … was answered". For the where-agents-run question, any answer other than the words is asked again ("type exactly: this computer, or press Enter to skip"); when the tries run out it stops with "setup: no usable answer to …" and writes nothing. A refused set-up keeps only its log of what GitHub answered, when GitHub refused: "Nothing was
   kept: your settings and files are as they were before set-up. Only .factory/runs/github-errors.log stays: it holds what
   GitHub answered, which explains the problem."
 - **The tests are not proven** (step 4): set-up says which of four things happened (too slow, services did not start,

@@ -6,6 +6,7 @@ import json
 from datetime import timedelta
 from pathlib import Path
 
+from hostos import textio
 from reporting import agentwords
 
 from pace import choice
@@ -34,14 +35,14 @@ def told(root, kind):
     """True when the help of this `kind` was said before; it is marked said by this call."""
     path = Path(root) / TOLD
     try:
-        said = json.loads(path.read_text())
+        said = json.loads(path.read_text(encoding='utf-8'))
     except (OSError, ValueError):
         said = {}
     if said.get(kind):
         return True
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(dict(said, **{kind: True})))
+        textio.write_text(path, json.dumps(dict(said, **{kind: True})))
     except OSError:
         pass  # a help that cannot be marked is said again, which does no harm
     return False

@@ -28,6 +28,7 @@ SKILLS = {
     'spec-check': '3',
     'spec-approve': '4',
     'build': '7',
+    'readback': '7',
     'build-check': '9',
     'plan-check': '1b and C',  # the plan is checked when its PRD is drawn (1b) and when a change of it is opened (C)
     'sort': 'S',

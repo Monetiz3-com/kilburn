@@ -100,10 +100,12 @@ class TheAccountsTheFileNames(Setup):
 
 
 class TheStopsComeFirst(Setup):
-    def test_practice_with_a_deploy_file_and_the_default_yes_is_refused_before_the_questions_that_follow(self):
+    def test_practice_with_a_deploy_file_and_a_typed_yes_is_refused_before_the_questions_that_follow(self):
         self.deploy_workflow()
         with self.assertRaises(FactoryError) as caught:
-            self.by_hand([('practice or real', 'practice')])  # the deploy answer is the default: yes
+            self.by_hand(
+                [('practice or real', 'practice'), ('When a change', 'yes')]
+            )  # the owner types the yes the scan names
         self.assertIn('practice mode has no sandbox', str(caught.exception))
         late = [q for q in self.asked if q.startswith(('\nWrite', 'Send the')) or 'could not find how' in q]
         self.assertEqual(late, [])  # none of the later questions was asked
@@ -113,7 +115,7 @@ class TheStopsComeFirst(Setup):
         with self.assertRaises(FactoryError) as caught:
             wizard.run(
                 self.root,
-                ask=lambda p='': 'practice' if 'practice or real' in p else '',
+                ask=lambda p='': 'practice' if 'practice or real' in p else 'yes' if 'When a change' in p else '',
                 out=self.lines.append,
                 answers=dict(FILE, project='existing'),
                 file=True,
@@ -125,7 +127,12 @@ class TheStopsComeFirst(Setup):
         self.assertIn('correct the one this refusal is about', text)
 
     def test_real_work_under_the_owners_own_login_is_refused_before_the_questions_that_follow(self):
-        replies = {'practice or real': 'real', 'this computer': 'this computer', 'I understand this has not run': 'yes'}
+        replies = {
+            'practice or real': 'real',
+            'this computer': 'this computer',
+            'I understand this has not run': 'yes',
+            'When a change': 'no',
+        }
 
         def ask(prompt=''):
             self.asked.append(prompt)

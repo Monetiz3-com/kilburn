@@ -59,7 +59,9 @@ KINDS = (  # one real key of the settings table for each kind of key: key, old, 
     ('agent_deny', ['a'], ['a', 'b'], ''),
     ('gates_unproven_ok', [], ['x'], 'lowers'),  # an allow list that grew
     ('gates_unproven_ok', ['x'], [], ''),
-    ('judge_plugins', [], ['p'], 'lowers'),  # lists that widen what runs or what is passed along
+    ('judge_plugins', [], ['p'], 'lowers'),
+    ('rerun_plugins', [], ['p'], 'lowers'),  # a plug-in the second run loads can rewrite what it says
+    ('rerun_plugins', ['p'], [], ''),  # lists that widen what runs or what is passed along
     ('judge_settings', [], ['s'], 'lowers'),
     ('secret_cmd_env', [], ['TOKEN'], 'lowers'),
     ('gate_env', [], ['TOKEN'], 'lowers'),

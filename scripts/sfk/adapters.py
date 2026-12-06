@@ -31,8 +31,10 @@ import time
 from pathlib import Path
 from subprocess import Popen as CommandPopen  # the project's own commands are born here, not as agents
 
+from hostos import procs, refusal
+
 from . import leftovers
-from .common import FactoryError, alive
+from .common import FactoryError
 
 PROMPT_MODES = ('stdin', 'arg', 'file')
 
@@ -49,10 +51,13 @@ _SPAWNING, _DEFERRED = (
 )  # a stop signal that lands while the main thread starts a child waits until it is registered
 
 
-def spawn(cmd, record=True, **kw):
+def spawn(cmd, record=True, agent=True, **kw):
     """Start a process in a group of its own and register it for `stop_all`. An agent (`record`) is also written down
     for the next runner to end, and nothing of it starts once the runner is stopping; a command of the project's (git,
-    a test run) is only registered, so it ends with its caller."""
+    a test run) is only registered, so it ends with its caller. A server of a test run (`agent` false) is written down
+    like an agent but is none: it is not refused where no agent starts."""
+    if record and agent and (why := refusal.agents_refused()):  # belt and braces: `sandbox.require` is the first guard
+        raise FactoryError(why)
     if record and _STOPPING.is_set():
         raise FactoryError('the runner is stopping: no agent starts')
     born = subprocess.Popen if record else CommandPopen  # an agent is born through `subprocess` here (test_real_guard)
@@ -60,7 +65,8 @@ def spawn(cmd, record=True, **kw):
     main = threading.current_thread() is threading.main_thread()
     _SPAWNING[0] += main
     try:
-        proc = born(cmd, start_new_session=True, **kw)
+        proc = born(cmd, **procs.new_group(), **kw)
+        procs.adopt(proc)
         with _LOCK:
             (LIVE if record else COMMANDS).add(proc)
     finally:
@@ -74,20 +80,39 @@ def spawn(cmd, record=True, **kw):
     return proc
 
 
+_NEVER = threading.Event()  # never set: `wait_heeding` pauses on it
+
+
+def wait_heeding(proc, timeout=None):
+    """`proc.wait(timeout)` that acts on a signal while it waits. With no time limit, `Popen.wait` blocks in the
+    system's own wait, and a signal that comes in the instant before that wait begins is noted by Python and acted on
+    only when the command ends: a stop, or a caller's exception, held for as long as the command runs. So a wait with
+    no limit looks at the command at most every twentieth of a second, between pauses that a signal cuts short (a
+    wait on an event nobody sets: on every system, and not `time.sleep`, which tests of the runner's own waits
+    replace). A timed wait already polls."""
+    if timeout is not None:
+        return proc.wait(timeout)
+    pause = 0.0005
+    while proc.poll() is None:
+        _NEVER.wait(pause)
+        pause = min(pause * 2, 0.05)
+    return proc.returncode
+
+
 def stop_proc(proc, grace=5.0):
     """End the process and every process left in its group: terminate, then kill what is still there after `grace`
     seconds, whether or not the leader has exited."""
-    for sig, wait in ((signal.SIGTERM, grace), (signal.SIGKILL, 5.0)):
-        if not alive(proc.pid, True):
+    for hard, wait in ((False, grace), (True, 5.0)):
+        if not procs.alive(proc.pid, True):
             break
         try:
-            os.killpg(proc.pid, sig)
+            procs.stop(proc.pid, hard)
         except (ProcessLookupError, PermissionError):
             break
         end = time.monotonic() + wait
         while time.monotonic() < end:
             proc.poll()  # reap the leader, so only live members keep the group
-            if not alive(proc.pid, True):
+            if not procs.alive(proc.pid, True):
                 break
             time.sleep(0.05)
     try:
@@ -97,6 +122,7 @@ def stop_proc(proc, grace=5.0):
     with _LOCK:
         LIVE.discard(proc)
         COMMANDS.discard(proc)
+    procs.release(proc.pid)
     leftovers.forget('group', proc.pid)
 
 
@@ -117,7 +143,7 @@ def run_tracked(cmd, cwd=None, env=None, stdin=None, timeout=None, record=True):
             return subprocess.CompletedProcess(cmd, code, '', '%s: %s (%s)' % (cmd[0], what, e.strerror))
         late = ''
         try:
-            proc.wait(timeout)
+            wait_heeding(proc, timeout)
         except subprocess.TimeoutExpired:
             late = 'timed out after %ss' % timeout
         finally:
@@ -151,7 +177,7 @@ def plain_signals():
     """The first thing a helper process the kit forks does (a pool's `initializer`): the default ending on an interrupt
     or a terminate signal, as in any process, instead of the stop handler it inherited from the kit, which a pool's
     own ending would otherwise run in each helper (a traceback each, and a helper that never ends)."""
-    for num in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+    for num in procs.STOPS:
         signal.signal(num, signal.SIG_DFL)
 
 
@@ -180,7 +206,7 @@ class guard:
             with _LOCK:
                 for p in list(LIVE) + list(COMMANDS):
                     try:
-                        os.killpg(p.pid, signal.SIGKILL)
+                        procs.stop(p.pid, True)
                     except (ProcessLookupError, PermissionError):
                         pass
             return
@@ -192,14 +218,54 @@ class guard:
         _STOPPING.clear()
         self.pid = os.getpid()  # only this process stops the agents; a forked helper inherits the handler, not the job
         if threading.current_thread() is threading.main_thread():
-            for num in (signal.SIGINT, signal.SIGTERM) + self.also:
+            stops = (signal.SIGINT, signal.SIGTERM) + self.also
+            for num in stops:
                 self.old[num] = signal.signal(num, self._handle)
+            if hasattr(signal, 'pthread_sigmask'):  # a parent may have started this process with a stop held back: a
+                signal.pthread_sigmask(signal.SIG_UNBLOCK, stops)  # handler that cannot fire would never stop anything
         return self
 
     def __exit__(self, *a):
         for num, old in self.old.items():
             signal.signal(num, old)
         _STOPPING.clear()
+
+
+_STOPS = procs.STOPS
+_HELD = {}  # thread id -> the signal mask before that thread's fork
+
+
+def _guarded():
+    return [n for n in _STOPS if isinstance(getattr(signal.getsignal(n), '__self__', None), guard)]
+
+
+def _hold_before_fork():
+    """While the kit's stop handler is set, a fork holds the stop signals back: one sent to the new child before it
+    drops that handler would be caught by it and then lost (Python drops a caught signal once its handler is the
+    default), and the child would wait for ever while its pool waited on it."""
+    if _guarded() and hasattr(signal, 'pthread_sigmask'):
+        _HELD[threading.get_ident()] = signal.pthread_sigmask(signal.SIG_BLOCK, _STOPS)
+
+
+def _release_in_parent():
+    old = _HELD.pop(threading.get_ident(), None)
+    if old is not None:
+        signal.pthread_sigmask(signal.SIG_SETMASK, old)
+
+
+def _plain_in_child():
+    """In each child the kit forks, at once: an interrupt or terminate signal ends it by default, and one sent while
+    the fork held them back is then delivered, so it ends the child instead of being lost."""
+    for num in _guarded():
+        try:
+            signal.signal(num, signal.SIG_DFL)
+        except ValueError:  # not the thread that may hold handlers: nothing to reset there
+            pass
+    _release_in_parent()
+
+
+if hasattr(os, 'register_at_fork'):
+    os.register_at_fork(before=_hold_before_fork, after_in_parent=_release_in_parent, after_in_child=_plain_in_child)
 
 
 class Handle:
@@ -337,7 +403,7 @@ class Adapter:
     def wait(self, h, timeout=None):
         if h.proc is not None:
             try:
-                h.proc.wait(timeout=timeout)
+                wait_heeding(h.proc, timeout)
             except subprocess.TimeoutExpired:
                 h.code = 124
             except BaseException:  # the runner is being stopped: nothing the agent wrote or started stays behind

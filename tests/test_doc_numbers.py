@@ -56,6 +56,7 @@ RECORDS = {
     'docs/program/RESEARCH-long-running-agents.md': 'research notes quoting outside sources, each with its date',
     'docs/program/DESIGN-W23-libraries-research-reading.md': 'a design for a later landing: estimates, nothing built',
     'docs/program/DESIGN-code-map.md': "the code map's design, with the estimates made before it was built",
+    'docs/program/DESIGN-0.9.4-code-notes.md': 'a design for 0.9.4: estimates and cited papers, nothing built',
     'docs/program/DESIGN-W23-providers-scanners-compute.md': (
         'a design of a later landing, its sizes estimated before it is built'
     ),
@@ -69,6 +70,7 @@ RECORDS = {
     ),
     'docs/program/COVERAGE-W22.md': 'the coverage of the fifth wave as counted on 28 Nov 2026, a record of that day',
     'docs/program/VERDICTS-W22.md': 'the reviewers verdicts on the fifth landing as given by 28 Nov 2026, a record',
+    'docs/program/VOICE-0.9.2.md': 'page lines and counts scanned on 2 Dec 2026, a record of that day',
     'docs/DESIGN.md': 'the first design and its decisions, kept as a record of what was decided and removed',
     'docs/COMPARISON.md': "other projects' figures, as read on the date the page gives; no number of the kit's",
     'docs/LEARNINGS.md': 'the lessons harvested from the first project, as they were written there',

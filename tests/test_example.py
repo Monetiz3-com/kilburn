@@ -40,7 +40,7 @@ class Example(unittest.TestCase):
         with mock.patch.dict(os.environ, {'FACTORY_ROOT': str(self.root)}), redirect_stdout(StringIO()) as buf:
             self.assertEqual(factory.main(['init', '--apply']), 0, buf.getvalue())
         cfg = json.loads((EXAMPLE / 'factory.json').read_text())
-        cfg.update(repo='acme/hello', owners=['the-owner'])
+        cfg.update(repo='acme/hello', owners=['the-owner'], readback='off')  # the example's agent plays no read-back
         cfg['accounts'].update(builder='bot-build', reviewer='bot-review', merger='bot-merge', runner='the-owner')
         for side in ('primary', 'secondary'):
             cfg['models'][side]['command'] = [sys.executable, str(EXAMPLE / 'agent.py')]

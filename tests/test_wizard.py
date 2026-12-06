@@ -52,9 +52,9 @@ def without_typed(answers):
 
 
 ONE_TOOL = dict(reviewer_model='claude')  # one tool does every job, so none is left without a guard (typed below)
-TYPED_ONE_TOOL = 'go on\ny\ny\n\n\n\n\ny\nn\n'  # as the next, with the yes to one family on both sides
+TYPED_ONE_TOOL = 'go on\ny\ny\n\n\nno\n\ny\nn\n'  # as the next, with the yes to one family on both sides
 TYPED_AT_THE_TERMINAL = (
-    'go on\ny\n\n\n\n\ny\nn\n'  # problems (gh is signed out), the remote, pool, mode, deploy, table, write, send
+    'go on\ny\n\n\nno\n\ny\nn\n'  # problems (gh is signed out), the remote, pool, mode, deploy, table, write, send
 )
 
 
@@ -331,8 +331,8 @@ class Setup(unittest.TestCase):
                 'acme-runner',  # no sign-in found on this computer: the one thing it cannot work out
                 'acme-owner',  # who approves
                 '',  # practice project
-                '',  # nothing goes live here
-                '',  # a cloud is reached: not sure
+                'no',  # nothing goes live here
+                'no',  # no cloud is reached
                 'make test',  # a project with code and no runner the kit knows: it is asked how the tests run
                 '',  # the commands that stay green: as found
                 '',  # the checks its main branch requires could not be read: kept as they are
@@ -383,8 +383,8 @@ class Setup(unittest.TestCase):
                 'acme-owner',
                 'practice',
                 *(
-                    '',
-                    '',
+                    'no',
+                    'no',
                     '',
                     'test',
                     '',
@@ -443,7 +443,19 @@ class Setup(unittest.TestCase):
         (self.root / '.factory' / 'config.json').write_text(json.dumps(trusted(self.root, {'repo': 'acme/widgets'})))
         replies = iter(
             [
-                *('', '', 'acme-lander', 'acme-builder', 'acme-reviewer', '', 'acme-runner', 'acme-owner', '', '', ''),
+                *(
+                    '',
+                    '',
+                    'acme-lander',
+                    'acme-builder',
+                    'acme-reviewer',
+                    '',
+                    'acme-runner',
+                    'acme-owner',
+                    '',
+                    'no',
+                    'no',
+                ),
                 *('It sells widgets.', '', '', 'y', 'n'),
             ]
         )
@@ -456,6 +468,29 @@ class Setup(unittest.TestCase):
         with mock.patch.object(wizard.setup, 'doctor', return_value=0):
             self.assertEqual(wizard.run(self.root, ask=ask, out=quiet, env={}), 0)
         self.assertEqual(self.exact(asked), OWNER_QUESTIONS['new'], asked)
+
+    def test_with_a_readable_sign_in_two_accounts_are_asked_in_the_first_hour_guides_order(self):
+        # docs/FIRST_HOUR.md lists these in this order for the practice run: the lander and the runner's sign-in are
+        # the owner's own login, read and not asked, and no second reviewer is asked
+        sh('git', 'rm', '-q', 'app.py', cwd=self.root)
+        sh('git', 'commit', '-q', '-m', 'only a README', cwd=self.root)
+        (self.root / '.factory').mkdir()
+        (self.root / '.factory' / 'config.json').write_text(json.dumps(trusted(self.root, {'repo': 'acme/widgets'})))
+        replies = iter(('', '', 'acme-builder', 'me', 'y', '', '', 'no', 'no', 'It sells widgets.', '', '', 'n'))
+        asked = []
+
+        def ask(prompt):
+            asked.append(prompt)
+            return next(replies)
+
+        with mock.patch.object(wizard, 'signed_in_login', lambda *a, **k: 'me'):
+            with mock.patch.object(wizard.setup, 'doctor', return_value=0):
+                wizard.run(self.root, ask=ask, out=quiet, env={})
+        drop = (LANDER, 'The GitHub name you are signed in with on this computer (the factory could not read it)')
+        want = tuple(
+            projectqs.owner_ask('me') if q == projectqs.owner_ask('') else q for q in ACCOUNTS if q not in drop
+        )
+        self.assertEqual(self.exact(asked), want + OWNER_QUESTIONS['new'][len(ACCOUNTS) : -1], asked)  # no write
 
     def test_an_owner_can_say_no_ask_me_for_a_line_by_its_number(self):
         (self.root / '.factory').mkdir()
@@ -471,8 +506,8 @@ class Setup(unittest.TestCase):
                 'acme-runner',
                 'acme-owner',
                 '',
-                '',
-                '',
+                'no',
+                'no',
                 'npm test',
                 '',  # the commands that stay green: as found
                 '',  # the checks its main branch requires could not be read: kept as they are
@@ -548,7 +583,7 @@ class Setup(unittest.TestCase):
         asked = []
 
         replies = iter(
-            ['acme/widgets', '', '', 'lander', 'b1', 'r1', '', 'rn', 'ow', 'practice', '', '', '', 'existing']
+            ['acme/widgets', '', '', 'lander', 'b1', 'r1', '', 'rn', 'ow', 'practice', 'no', 'no', '', 'existing']
         )
 
         def ask(prompt):
@@ -718,7 +753,7 @@ class Setup(unittest.TestCase):
         )
         replies = iter(
             ['acme/widgets', '', '', 'acme-lander', 'acme-builder', 'acme-reviewer', '', 'acme-runner', 'acme-owner']
-            + ['', '', '', '', '', '', '', '', 'y', 'y']
+            + ['', 'no', 'no', '', '', '', '', '', 'y', 'y']
         )
         with mock.patch.object(wizard.setup, 'doctor', return_value=0):  # doctor has its own tests
             wizard.run(self.root, ask=lambda _: next(replies), out=quiet, env={})

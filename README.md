@@ -1,25 +1,22 @@
 # Kilburn
 
-> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
+> **Kilburn**: From functional spec to finished software.
 
-Kilburn takes you from a goal or a functional spec to finished software. You say what you want; it turns that into a
-requirement, a plan and a technical spec for every task, then builds the work a wave at a time with two AI models:
-by default Claude Code writes the specs and builds, and Codex plans, approves each spec and reviews every risky build, so
-a second model family checks the work. By default nothing lands without your approval, and it keeps going, with your yes for each wave, until every requirement has landed or is set aside with a reason. It works on a new
-product and on a large project you already have, beside the team that works on it.
-
-Under the hood, Kilburn is an open-source pipeline that runs the two coding agents through a fixed process: plan,
-specification with tests written first, build, review, testing on the exact version, and a landing that needs the
-owner's recorded approval. Each move from one step to the next is checked by the pipeline's own scripts, not left to the
-agents, and the tests that judge a change come from the main branch. It runs on the model subscriptions you already have.
+Give Kilburn a goal or a functional spec, and it turns it into a plan, technical specs with tests written first, and
+working code, delivered task by task by two AI model families, Claude Code and Codex, that check each other's work,
+until every requirement has landed or is set aside with a reason. Each move between steps is checked by the pipeline's
+own scripts, not the models; the tests that judge a change come from the main branch; in a project Kilburn set up, the
+other model family approves every specification [except a small or urgent card's](docs/HOW-IT-WORKS.md#4-spec-approval) and reviews every
+risky build; and by default nothing lands without the owner's recorded approval. For new products and large existing
+projects alike, on the model subscriptions you already have; an open-source beta.
 
 - **What sets it apart.** The tests that judge a change come from `main`, not from the change; by default nothing lands on a model's word, only on your record for one exact version; and a risky build is reviewed by the other model family.
 - **What it does.** It takes your goal to a plan, a spec for every task, a build and a review, and goes on a wave at a time, with your yes for each wave, until every requirement has landed or is on the Later list with a reason; it also takes over a project you already have, without stopping its team.
 - **Where to read more.** [What Kilburn does](#what-kilburn-does), capability by capability, with the proof; the [known issues](docs/KNOWN-ISSUES.md); the [roadmap](docs/ROADMAP.md); and [a demo on a copy of your project](docs/DEMO.md).
 
-**Beta release.** Version 0.9.2. Every step has code and tests; no real project has run on it yet, so start on a practice project. Read the [known issues](docs/KNOWN-ISSUES.md) and the [roadmap](docs/ROADMAP.md); testers are wanted, as said below.
+**Status: beta.** Version 0.9.3. Kilburn has not yet run on a real project; start on a practice one. It is tested end to end with scripted AI tools and an in-memory GitHub, and the first run on a real project is next. Read the [known issues](docs/KNOWN-ISSUES.md), the [security model](THREAT_MODEL.md) and the [roadmap](docs/ROADMAP.md).
 
-**Not proven yet, said plainly.** Kilburn has not yet run on a real project; start on a practice one. Move to a real one once a practice one has worked. Its guard is tested against stand-ins of the AI tools, not yet against everything each real tool does. In practice mode the agents act under your own sign-in and are not protected from each other ([the sentence on practice mode](#practice-mode-and-real-mode)). It is not for a repository where strangers can open issues or pull requests, a computer that other people share, or a laptop that holds production keys. What it stops and what it does not is said once, under [project status](#project-status); what is known to be wrong, with its severity and the version planned to fix it, is in [the known issues](docs/KNOWN-ISSUES.md), and what each version is for is in [the roadmap](docs/ROADMAP.md).
+**Where to run it.** Start on a practice project, and move to a real one once a practice one has worked. In practice mode the agents act under your own sign-in and are not protected from each other ([the sentence on practice mode](#practice-mode-and-real-mode)), and an agent set on getting past the guard can read your sign-ins: use a practice repository on your own computer, and real mode for real work. It is not for a repository where strangers can open issues or pull requests, a computer that other people share, or a laptop that holds production keys. What it stops and what it does not is said once, under [project status](#project-status); what is known to be wrong, with its severity and the version planned to fix it, is in [the known issues](docs/KNOWN-ISSUES.md), and what each version is for is in [the roadmap](docs/ROADMAP.md).
 
 **Testers wanted.** We would like teams to try Kilburn: first on a practice project, then on a real one. Report what you find as a GitHub issue, saying what you did, what you saw and what you expected; a security problem goes by the private form that [SECURITY.md](SECURITY.md) describes.
 
@@ -39,8 +36,7 @@ Kilburn, the project, is about what it takes to ship programs now that models wr
 - **Who starts what:** you talk to the Codex chat; you start two loops; the loops start the agents ([who starts what](docs/FIRST_HOUR.md#who-starts-what)).
 - **How to start:** `python3 scripts/factory.py demo` in the kit's folder walks the whole flow in about five minutes, up to about eight on a busy machine
   ([quick start](#quick-start)).
-- **What is proven, and what is not:** every step has code and tests, run against stand-ins; there has been no real run
-  yet, and testers are wanted ([project status](#project-status)).
+- **How it is tested:** the tests pass on Python 3.13 and 3.9 on Linux; for 0.9.3 the fast set also passed on a Mac with Apple's own Python 3.9, run from a folder with a long name, and the Windows files passed on GitHub's hosted Windows machine; for 0.9.2 the fast set ran and passed on GitHub's own hosted machines (Linux with Python 3.9 to 3.13, and macOS with Python 3.12) and the full suite ran once on Linux, against an in-memory GitHub, real `git` and scripted model tools; [what only a real run can show](docs/REAL-RUN.md) is listed, and testers are wanted ([project status](#project-status)).
 
 ## What Kilburn does
 
@@ -58,7 +54,7 @@ Kilburn does nine things for the owner of a project, and the first is what holds
 | [Learning](#learning) | A lesson proposed when the same miss happens on two cards, and a report for each wave | `tests/test_learn.py`, `tests/test_report_wave.py` |
 | [Safety](#safety) | A guard on the agents, a real mode that keeps them in a container, a halt, a pause, and a release that verifies and rolls back | `tests/test_hook.py`, `tests/test_redteam.py`, `tests/test_release.py` |
 
-**What beta means here.** This is a beta: every step of the pipeline has code and tests, and the testing goes on, with whole simulated first days on large projects shaped like real ones, an independent reviewer for every change, and test runs on Linux, and the kit's own tests were run once on macOS.
+**What beta means here.** This is a beta: every step of the pipeline has code and tests, and the testing goes on, with whole simulated first days on large projects shaped like real ones, an independent reviewer for every change, and test runs on Linux and, for 0.9.2, the fast set on GitHub's own hosted Linux and macOS machines.
 
 ### Goal-driven delivery
 
@@ -70,7 +66,7 @@ Kilburn does nine things for the owner of a project, and the first is what holds
 
 **What stops a bad result.** The plan check refuses a task that serves no requirement or an unknown one, a requirement no task serves (it names the id), and a wave that names no requirements; no requirement is dropped without a written reason on the Later list. A build that changes a file outside its spec is refused, and a task with a cycle or an unknown dependency is held while the others open.
 
-**Done means** that every requirement's tasks have landed: graded and approved on their exact versions. It does not mean staging-verified; a release is a separate step. The page counts a requirement only when each task serving it has landed.
+**Done means** that every requirement's tasks have landed: graded and approved on their exact versions. That is what the kit checks on every card. The goal of a wave can be checked on its own: when the wave file names a `goal_check` (a journey and a deliberately wrong control), the machine runs it once on the delivered version, and the report shows `verified`, `failed` or `awaiting evidence` beside the closing. A wave that names none is reported closed when its tasks have landed, even if its target measure was missed, and its goal line says `not checked by the kit`, and for a wave with a measure `not checked by the kit (the measure says met)` (or `missed`, or `unknown`): the measure's word is not a check of the goal. It does not mean staging-verified; a release is a separate step. The page counts a requirement only when each task serving it has landed.
 
 **Proof.** These tests show the refusals, the queue, the detector and the counts above: `tests/test_plan.py`, `tests/test_plan_whole.py`, `tests/test_queue.py`, `tests/test_circling.py`, `tests/test_e2e.py`, `tests/test_change_path.py`, `tests/test_report_wave.py`; steps 1c, 5, 7 and 11 of [the flow table](docs/FLOW.md).
 
@@ -162,7 +158,7 @@ Kilburn does nine things for the owner of a project, and the first is what holds
 
 **Proof.** These tests show the guard's refusals, the container and relay, the halts, the release and its rollback, and the scans: `tests/test_hook.py`, `tests/test_redteam.py`, `tests/test_sandbox.py`, `tests/test_relay.py`, `tests/test_halts_survive.py`, `tests/test_release.py`, `tests/test_leaks.py`.
 
-**Planned.** Real mode's container has not met a real container tool, and the Codex hook is wired and shown with a stand-in only ([the known issues](docs/KNOWN-ISSUES.md)).
+**Limits.** Real mode's container and the Codex hook are tested with scripted tools; [the known issues](docs/KNOWN-ISSUES.md) (KI-3 and KI-4) say what a real tool may still change.
 
 ## The pipeline
 
@@ -214,7 +210,7 @@ clone that address instead. The demo needs no `KIT`; the `export KIT=...` comes 
 from the folder that holds the clone (`cd ..` from here). Every `factory ...` command on these pages means
 `python3 $KIT/scripts/factory.py ...`, run in your project's folder, where `KIT` is the folder you cloned the kit into.
 
-The demo runs the kit's real code against an in-memory GitHub and scripted stand-ins for the models, with no account and
+The demo runs the kit's real code against an in-memory GitHub and scripted models, with no account and
 no network. It walks three projects: a new one from the first set-up answer through production, an urgent fix, a lesson
 and a parked card; a half-built one from its facts to the first change landed after the cut-over; and a mature one with
 a JVM build (Scala behind sbt, a React interface behind npm), two gates, a functional specification traced to its code
@@ -295,7 +291,7 @@ in full](docs/HOW-IT-WORKS.md)).
 
 ## The faults it is built to prevent
 
-The ten that matter most, each with code and tests that check it against stand-ins, none yet shown on a real run; [the faults page](docs/FAULTS.md) gives the control and the
+The ten that matter most, each with code and tests; [the faults page](docs/FAULTS.md) gives the control and the
 test for each, and the rest of the list.
 
 1. **An agent approves or lands its own work.**
@@ -353,10 +349,10 @@ one, the owner's commands, a command that clears the mark the owner's commands c
 runs, or a path it builds up from pieces, gets past a guard that reads commands. Real mode's container keeps your GitHub
 sign-in and the approval folder out of the agent's view, and the records are signed.
 
-The pre-tool guard is a check Claude Code runs before each command its agent runs; the kit has wired such a hook for Codex and shown it with a stand-in only, not on a real run, so its guard for Codex rests on Codex's own sandbox and approval settings until then.
+The pre-tool guard is a check Claude Code runs before each command its agent runs; the kit has wired such a hook for Codex; it is tested with a stand-in, and not yet run against a real Codex, so its guard for Codex rests on Codex's own sandbox and approval settings until then.
 
 Practice mode does not stop an agent that sets out to read a sign-in on this machine or to approve its own work;
-real mode's container is built to stop that, and it has not yet been shown on a real container tool. Use practice mode on a practice repository only.
+real mode's container is built to stop that; it is tested with scripted tools, not yet run on a real container tool. Use practice mode on a practice repository only.
 
 In real mode in a container, on a subscription, the agent's own tool sign-in is inside its container, so an agent that
 set out to could read it. Nothing else of yours is. With API keys through the relay, not even that.
@@ -366,7 +362,7 @@ still holds. Use it on code and people you trust.
 
 ## Project status
 
-Version 0.9.2. A beta, with no real run yet; testers are wanted (the first screen says how to report).
+Version 0.9.3. Beta; testers are wanted (the first screen says how to report).
 
 - **Built:** every step above (the [flow table](docs/FLOW.md) names what is only partly built), adoption of a
   half-built project and the cut-over, release and rollback, the status page, learning.
@@ -385,14 +381,15 @@ Version 0.9.2. A beta, with no real run yet; testers are wanted (the first scree
   decision of 27 November 2026). A finding the build fixes is closed by a test that fails when its fix is removed. No
   round has counted towards the go-ahead yet. [The ledger's go-ahead
   rounds](docs/program/BUILD-LEDGER.md#go-ahead-rounds) list each round, its cases and its findings, and that rule.
-- **Not yet run for real.** No real model tool, real GitHub repository or cloud account has been used, and every
-  check so far was made by models of one family, so the rule of two families is first met in a real run. Start on a
-  practice project, and read [the known issues](docs/KNOWN-ISSUES.md) before a real one.
+- **Real runs.** No real model tool, real GitHub repository or cloud account has been used yet, and every check so
+  far was made by models of one family, so the rule of two families is first met in a real run; the first real run,
+  on a practice repository, comes next, before 1.0.0 ([KI-82](docs/KNOWN-ISSUES.md)). Read [the known
+  issues](docs/KNOWN-ISSUES.md) before a real project.
 - **What it stops, in plain words.** It refuses the named commands in its list, a push to `main` and an agent's own approval, and it checks each change against tests that come from `main`. It does not stop a chat you open yourself, a person with your sign-in, a build that forges its own report, or anything on a computer others share. Only a real run can show how much of this holds.
 - **Limits today:** a build written to forge the test runner's own report from inside the run is not stopped by the
   checks: your approval and, for a risky build, the other model family's review of the diff stand against it ([the
   threat model](THREAT_MODEL.md)); practice mode is a guard, not a wall (see [practice mode and real
-  mode](#practice-mode-and-real-mode)); the kit's pre-tool hook for Codex is wired and shown with a stand-in only, not on a real run, so the guard for Codex rests on Codex's own sandbox and approval settings ([what each tool enforces](docs/CODEX.md)); the code
+  mode](#practice-mode-and-real-mode)); the kit's pre-tool hook for Codex is wired and tested with a stand-in, and not yet run against a real Codex, so the guard for Codex rests on Codex's own sandbox and approval settings ([what each tool enforces](docs/CODEX.md)); the code
   map was measured on a large private project, and what is still being fixed is on [large
   projects](docs/LARGE-PROJECTS.md).
 
@@ -461,14 +458,13 @@ has a source for every cell.
 
 Contributions are welcome under the rules in [CONTRIBUTING.md](CONTRIBUTING.md): evidence from GitHub only, fail
 closed, a test through the real path for every rule, and standard library only. The core is `scripts/factory.py` and
-`scripts/sfk/`, with a ceiling of 25,300 lines that only the owner raises. Report a vulnerability as
+`scripts/sfk/`, with a ceiling of 27,000 lines that only the owner raises. Report a vulnerability as
 [SECURITY.md](SECURITY.md) says. Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
 Apache License 2.0: see [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
 ## What only a real run can show
 
-Everything in this README is tested against stand-ins: an in-memory GitHub, real `git`, scripted stand-ins for the
-model tools, and the kit's own approval and container code. The first real run is one trivial task on a practice
-repository, on your own computer, before any real project. [docs/REAL-RUN.md](docs/REAL-RUN.md) lists the 91 things only
+Everything in this README is tested with scripted tools: an in-memory GitHub, real `git`, scripted model tools, and the kit's own approval and container code. The first real run is two tiny waves, one trivial task each, on a practice
+repository, on your own computer, before any real project. [docs/REAL-RUN.md](docs/REAL-RUN.md) lists the 97 things only
 that run can show, grouped by the step of the first hour where each will show, each with what to check and what you
 would see if it is wrong.

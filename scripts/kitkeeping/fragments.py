@@ -321,7 +321,7 @@ def read_row(text):
 
 def table(root, d):
     """A markdown table, one row per `key: value` file in `d` (by file name), columns in first-seen order."""
-    rows = [read_row(f.read_text()) for f in files(root, d)]
+    rows = [read_row(f.read_text(encoding='utf-8')) for f in files(root, d)]
     if not rows:
         raise FactoryError('no rows in %s/' % d)
     cols = []

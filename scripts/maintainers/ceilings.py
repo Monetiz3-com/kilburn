@@ -1,14 +1,15 @@
-"""`factory ceilings`: the size ceilings as they must read after a release, for the kit's maintainers. It counts each
-counted folder (the core, and every package beside it) at a commit, read from git's objects and never from the working
-copy, rounds each count up to the next hundred (never above the ceiling that stands) and prints the decision lines of
-CONTRIBUTING.md rule 5 as they must then read: one line for each, with no history of raises. `--write` puts that
+"""`factory ceilings`: the size ceilings as they must read after a release. It counts each counted folder (the core and
+every package) at a commit, from git's objects and never the working copy, rounds each count up to the next hundred
+(never above the ceiling that stands) and prints the decision lines of CONTRIBUTING.md rule 5. `--write` puts that
 block in CONTRIBUTING.md and names the commit the release commit follows in docs/program/FREEZE; `--check` fails when
-the block is not what the command prints. A folder that holds more than its ceiling is named and nothing is written."""
+the block is not what the command prints. A folder over its ceiling is named and nothing is written."""
 
 import re
 import subprocess
 import textwrap
 from pathlib import Path
+
+from hostos import textio
 
 from sfk.common import FactoryError, safe_git
 
@@ -29,8 +30,7 @@ def _git(root, *args, data=None):
 
 
 def counts(root, ref='HEAD'):
-    """{folder: lines} at `ref`: 'core' is scripts/factory.py and scripts/sfk/, every other folder under scripts/ that
-    has an __init__.py is a package, every .py file counted line by line (a file in a sub-folder too)."""
+    """{folder: lines} at `ref`: 'core' is scripts/factory.py and scripts/sfk/, every other package line by line."""
     files = {}
     for row in _git(root, 'ls-tree', '-r', ref, '--', 'scripts').decode().splitlines():
         meta, _, path = row.partition('\t')
@@ -88,7 +88,7 @@ def run(root, ref='HEAD', write=False, check=False, out=print):
     """Prints the block for `ref` (or writes it, or checks it); returns 1 when something is wrong, else 0."""
     root = Path(root)
     path = root / 'CONTRIBUTING.md'
-    text = path.read_text() if path.is_file() else ''
+    text = path.read_text(encoding='utf-8') if path.is_file() else ''
     held = counts(root, ref)
     over = sorted(n for n, m in held.items() if n in stands(text) and m > stands(text)[n])
     if over:
@@ -105,8 +105,8 @@ def run(root, ref='HEAD', write=False, check=False, out=print):
     if _git(root, 'status', '--porcelain', '--', 'scripts').strip():
         out('NOT written: the code under scripts/ has changes that are not committed, and the count is of the commit')
         return 1
-    path.write_text(text[:start] + wanted + text[end:])
+    textio.write_text(path, text[:start] + wanted + text[end:])
     (root / FREEZE).parent.mkdir(parents=True, exist_ok=True)
-    (root / FREEZE).write_text(_git(root, 'rev-parse', ref).decode().strip() + '\n')
+    textio.write_text((root / FREEZE), _git(root, 'rev-parse', ref).decode().strip() + '\n')
     out('written: CONTRIBUTING.md and %s; commit both' % FREEZE)
     return 0

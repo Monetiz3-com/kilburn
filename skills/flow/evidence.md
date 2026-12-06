@@ -5,6 +5,7 @@ description: Prove work with results anyone can rerun, never with paperwork. Rea
 
 # Proof, not paperwork
 Every `factory` command here is run as `python3 $KIT/scripts/factory.py COMMAND`, in the project's path (go there with `cd` first); `$KIT` is the kit's folder.
+Inside an agent's run the guard runs no command named by a variable: run `echo $KIT` once and write the folder it prints out in full.
 
 ## When
 

@@ -1,21 +1,21 @@
 # Master PRD: Kilburn
 
-> **Kilburn**: From functional spec to finished software, built and checked by two AI models.
+> **Kilburn**: From functional spec to finished software.
 
-This is a record of 28 November 2026: Kilburn's product requirements. Version 0.9.2. It holds the
+This is a record of 28 November 2026: Kilburn's product requirements. Version 0.9.3. It holds the
 problem, the process the owner agreed step by step from 22 to 25 November 2026 ([decisions](#decisions)), the rules,
 and whether each requirement is built. The kit's writers keep it in line with the code, and where the two disagree the
 code is right; the "Built today" column of [the flow](#the-flow) is written by `factory flow-table --write` from the
 tests that pass. Read [Kilburn in two minutes](#kilburn-in-two-minutes) first, then the section you need. What only a
 real run can show is one list, [REAL-RUN.md](../REAL-RUN.md); this record links to it and does not repeat it.
 
-Kilburn is an open-source pipeline that runs coding agents, Claude Code and Codex, through a fixed process: plan,
-specification with tests written first, build, review, testing on the exact version, and a landing that needs the
-owner's recorded approval. Each move from one step to the next is checked by the pipeline's own scripts, not left to the
-agents; the tests that judge a change come from the main branch; and in a project Kilburn set up, a second model family
-approves every specification [except a small or urgent card's](../HOW-IT-WORKS.md#4-spec-approval) and reviews every
-risky build. It runs on the model subscriptions you already have and adopts large existing codebases without stopping
-the team that works on them.
+Give Kilburn a goal or a functional spec, and it turns it into a plan, technical specs with tests written first, and
+working code, delivered task by task by two AI model families, Claude Code and Codex, that check each other's work,
+until every requirement has landed or is set aside with a reason. Each move between steps is checked by the pipeline's
+own scripts, not the models; the tests that judge a change come from the main branch; in a project Kilburn set up, the
+other model family approves every specification [except a small or urgent card's](../HOW-IT-WORKS.md#4-spec-approval) and reviews every
+risky build; and by default nothing lands without the owner's recorded approval. For new products and large existing
+projects alike, on the model subscriptions you already have; an open-source beta.
 
 ## What Kilburn does
 
@@ -68,12 +68,12 @@ P13 status is computed, not typed; P14 proof is a result anyone can rerun; P15 t
 lesson needs the same miss on two cards; P17 an adopted project starts in observe mode; P18 nothing enters the kit
 that a real run did not ask for (a habit); P19 what reaches the owner is a plain choice (held in part).
 
-**What is built, tested and not yet run.** Every step of the flow has code and tests, run against an in-memory GitHub,
+**What is built and tested, and what a real run is next to show.** Every step of the flow has code and tests, run against an in-memory GitHub,
 real `git` and scripted stand-ins for the model tools; the gate's reading of test output is held by what the real test
 tools print (for sbt, four cases are recorded from a real run and the rest written from its documentation). A step whose
 conversation is a skill rather than code, or which needs a real cloud account, is marked "Partly" in [the
 flow](#the-flow), with what is not built; [the real-run page](../REAL-RUN.md) says, for each such step that a real
-cloud account or a real model decides, what a real run must show before the step is marked proven. Each requirement below says whether it is built and tested, built but not yet
+cloud account or a real model decides, what a real run must show before the step is marked as run for real. Each requirement below says whether it is built and tested, built but not yet
 run for real, or not built. A build written to forge the test runner's own report from inside the run is not stopped by
 the checks; the owner's approval and, for a risky build, the other family's review of the diff stand against it ([the
 threat model](../../THREAT_MODEL.md)). Nothing has run for real: [what only a real run can show](../REAL-RUN.md) is the
@@ -148,7 +148,7 @@ The goal is reached when the half-built project lands five real tasks through st
 - a record per task of the hours from card to main, attempts, review rounds, the owner's decisions and reverts
   (`factory report --wave N` computes it from GitHub and main).
 
-**Not reached.** The kit has not met a real run, and the as-is report has been made only on a copy.
+**Not reached.** The first real run is next; so far the as-is report has been made on a copy.
 
 ## 4. Principles
 
@@ -397,7 +397,7 @@ reviewers' work. A real run must still confirm every row.
 | R40 | A team's own pack, changed only by a change the owner approves, reaches agents as the project's own rules | Implemented | `tests/test_pack.py`, `tests/test_w21_own_rules.py` |
 | R41 | The number of agents follows the work, and agents a dead runner left are ended | Implemented | `tests/test_agents_follow_work.py`, `tests/test_leftover_agents.py` |
 | R23 | The plan conversation that turns an idea into a requirement | Partly implemented | `tests/test_flow_skills.py`: a skill the planning model follows (`skills/flow/plan-intake.md`) and checks in code; the conversation itself is the model's; not yet run for real |
-| R24 | A per-call guard for the second model tool, as Claude Code has | Partly implemented | `tests/test_codex_hook_words.py`: the pre-tool hook for Codex is wired and shown with a stand-in; its enforcement on a real run is unproven, and until a real run shows it the guard for Codex rests on Codex's own sandbox and approval settings ([the known issue](../KNOWN-ISSUES.md)) |
+| R24 | A per-call guard for the second model tool, as Claude Code has | Partly implemented | `tests/test_codex_hook_words.py`: the pre-tool hook for Codex is wired and tested with a stand-in, and not yet run against a real Codex, and until a real run shows it the guard for Codex rests on Codex's own sandbox and approval settings ([the known issue](../KNOWN-ISSUES.md)) |
 | R25 | A check that a project's own instruction files let the factory write, and retiring the old process item by item | Planned for 0.10.0 | A person does both at adoption until then |
 | R42 | Real work with two accounts through a GitHub App, so that the agents do not act under the owner's own sign-in | Planned for 0.10.0 | [the build plan](BUILD-PLAN-0.10.0.md) |
 | R43 | Partial work areas for very large repositories | Planned for 0.10.0 | [the build plan](BUILD-PLAN-0.10.0.md) |
@@ -423,7 +423,7 @@ reviewers' work. A real run must still confirm every row.
 
 | Risk | How it is held |
 |---|---|
-| Nothing has met a real model tool, real GitHub or a cloud account | The first real run is one trivial task on a practice repository, on the owner's own computer, before any real project. The list of [what only a real run can show](../REAL-RUN.md) says what it must check. No real project uses the kit until the go-ahead ([ledger](BUILD-LEDGER.md)). |
+| The kit has been tested with stand-ins for a real model tool, a real GitHub and a cloud account | The first real run is two tiny waves, one trivial task each, on a practice repository, on the owner's own computer, before any real project. The list of [what only a real run can show](../REAL-RUN.md) says what it must check. No real project uses the kit until the go-ahead ([ledger](BUILD-LEDGER.md)). |
 | Every check so far was made by one model family | Recorded in the [build ledger](BUILD-LEDGER.md); the rule of two families is first met when the owner's other tool reviews a real run. |
 | The in-memory GitHub is simpler than GitHub (no rate limits, no delays, simpler protection) | The differences are in the list of [what only a real run can show](../REAL-RUN.md), each with what to check. |
 | Practice mode's guard can be got past by an agent that sets out to | Practice mode is for a practice repository only; the page carries a standing line; every practice approval is marked so. Real mode's container is the boundary. |
@@ -473,9 +473,9 @@ the cap; the deploy step runs fixed kit code; each approval can carry the owner'
 version.
 
 Decided by the owner on 25 Nov, later: the daily summary is on; the whole factory is built here first, wave by wave.
-The kit is published as a clean copy with a fresh history ([how](../PUBLISHING.md)); the first real run is one trivial
-task on a practice repository on the owner's own computer, before any real project; no real project uses the kit until
-the go-ahead has been given, and it has not.
+The kit is published as a clean copy with a fresh history ([how](../PUBLISHING.md)); the first real run is two tiny waves,
+one trivial task each, on a practice repository on the owner's own computer, before any real project; no real project uses the kit until
+the go-ahead has been given, which is still to come.
 
 Removed since the first draft: the kit's second way of running work, its own merge train, the hosted grading
 and landing paths with every workflow template, and the stand-alone merge-job loop. A project being adopted

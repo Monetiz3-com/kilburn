@@ -18,12 +18,12 @@ import hashlib
 import json
 import os
 import re
-import signal
 from pathlib import Path
 
 from chatstart import filesafe
 from freshstart import repo as repo_words
 from freshstart import words as fresh_words
+from hostos import procs, shell, textio
 from planning.formatting import format_file
 from setupguard import guard as held
 
@@ -59,7 +59,7 @@ def kit_skills(kit=KIT):
     says `$KIT` (a chat's shell forgets what it exported between commands, so the pointer is read from a file)."""
     out = {}
     for p in sorted((Path(kit) / 'skills' / 'flow').glob('*.md')):
-        text = p.read_text().replace('python3 $KIT/scripts/factory.py', RUN).replace('$KIT', POINTER)
+        text = p.read_text(encoding='utf-8').replace('python3 $KIT/scripts/factory.py', RUN).replace('$KIT', POINTER)
         m = NAME.search(text.split('---')[1] if text.startswith('---') else '')
         if not m:
             raise FactoryError('%s has no name in its front matter' % p.name)
@@ -107,7 +107,7 @@ def said_new(root):
     """True only when the settings file itself says `project: new`: what set-up writes for a new project. An older
     settings file with no such word, or one that says anything else, is not that."""
     try:
-        return json.loads(config_path(root).read_text()).get('project') == 'new'
+        return json.loads(config_path(root).read_text(encoding='utf-8')).get('project') == 'new'
     except (OSError, ValueError, AttributeError):
         return False
 
@@ -118,7 +118,9 @@ def guessed_existing(root, cfg):
     if rules_open(root, cfg) or said_new(root):
         return False
     files = [Path(root) / t['instructions'] for t in INSTALL_TARGETS.values()]
-    return any(f.is_file() and MAP_BEGIN not in f.read_text() for f in files)  # our own map in it: ours, not theirs
+    return any(
+        f.is_file() and MAP_BEGIN not in f.read_text(encoding='utf-8') for f in files
+    )  # our own map in it: ours, not theirs
 
 
 def closed(root, cfg):
@@ -189,14 +191,31 @@ def shapes(root, cfg, kit=KIT, folder=None):
     }
 
 
-def state_of(text, source, done=None):
+def holds_text(text, source):
+    """True when every non-blank line of the kit's text is in the copy, in order, whatever the spacing: a formatter
+    reflows, it does not replace sentences, so a hand-written body under the kit's stamp is not taken for it."""
+    have = iter(' '.join(x.split()) for x in text.splitlines())
+    return all(any(line == got for got in have) for line in (' '.join(x.split()) for x in source.splitlines()) if line)
+
+
+def added_lines(text, source):
+    """The lines of a copy that the kit's text does not have (its stamp left out, the spacing ignored): what another
+    project's formatter added, so a person can see it."""
+    have = {' '.join(x.split()) for x in source.splitlines()}
+    got = (' '.join(x.split()) for x in STAMP.sub('', text).splitlines())
+    return [x for x in got if x and x not in have]
+
+
+def state_of(text, source, done=None, project=None):
     """missing | current | older | edited | foreign | other, for the text of a skill file under a kit skill's name.
     CURRENT only when the whole text equals what this kit writes for it now (`done`: the body after the formatter); a
     stamp marks what the kit wrote and is no proof of origin, so no field it states about itself is trusted. OLDER: the
     digest holds but the text is not the kit's current text (an older version, or the kit's text changed under the same
     version, or a text under a stamp made by hand): reported as out of date, and install replaces it, which is how an
     update arrives. OTHER: it names a newer version (never replaced without the owner's yes). EDITED: the stamp's digest
-    does not match the text: reported, replaced only with `--force`. FOREIGN: no stamp at all."""
+    does not match the text: reported, replaced only with `--force`. FOREIGN: no stamp at all. With `project` (doctor's
+    own), a copy another project's install wrote is CURRENT when it is made from this version's kit text, whatever
+    that project's formatter did to it: the two projects would otherwise report each other's copies as out of date."""
     m = STAMP.search(text)
     if not m:
         return 'edited' if STAMPED_THEN_EDITED.search(text) else 'foreign'
@@ -204,17 +223,21 @@ def state_of(text, source, done=None):
         return 'edited'
     if version_of(m.group(1)) > version_of(__version__):
         return 'other'
+    if project and m.group(2) not in (None, project) and version_of(m.group(1)) == version_of(__version__):
+        if (m.group(4) or m.group(3)) == digest(source) and holds_text(text, source):
+            return 'current'
     return 'current' if text == stamped(done or source, m.group(2) or '', source) else 'older'
 
 
-def state(path, source, done=None):
-    return state_of(path.read_text(), source, done) if path.is_file() else 'missing'
+def state(path, source, done=None, project=None):
+    return state_of(path.read_text(encoding='utf-8'), source, done, project) if path.is_file() else 'missing'
 
 
 def states(root, cfg, tool, kit=KIT):
     skills_dir, _ = target(root, cfg, tool)
     done = shapes(root, cfg, kit, skills_dir)
-    return {name: state(skills_dir / name / 'SKILL.md', src, done[name]) for name, src in kit_skills(kit).items()}
+    who = project_name(root, cfg)  # a copy another project's install wrote is judged by what it is made from
+    return {name: state(skills_dir / name / 'SKILL.md', src, done[name], who) for name, src in kit_skills(kit).items()}
 
 
 def map_block(skills, skills_dir, root='.'):
@@ -279,7 +302,7 @@ class Journal:
         """Write down what is at `path` now, before something else writes it: `undo` then puts exactly that back."""
         path = Path(path)
         if path not in self.before:
-            self.before[path] = path.read_text() if path.is_file() else None
+            self.before[path] = path.read_text(encoding='utf-8') if path.is_file() else None
             held.before(path, self.before[path])  # written down before the file, so a killed run leaves the list
         missing = [p for p in reversed(path.parents) if not p.exists()]
         self.made += [p for p in missing if p not in self.made]
@@ -331,7 +354,7 @@ def check_results(root, cfg):
     out = {}
     for cmd in cfg.get('project_checks') or []:
         r = run(
-            ['sh', '-c', cmd],
+            shell.argv(cmd),
             cwd=str(root),
             env=clean_env(),
             timeout=float(cfg.get('test_timeout_minutes') or 30) * 60,
@@ -383,7 +406,7 @@ def _guarded_install(root, cfg, tool, force, kit, out, take_over):
         )
     journal = Journal(root, cfg.get('format_cmd') or '')
     try:
-        with guard(lambda _: None, also=(signal.SIGHUP,)):  # Ctrl-C, the terminate and the hang-up signal end it here
+        with guard(lambda _: None, also=(procs.HANGUP,)):  # Ctrl-C, the terminate and the hang-up signal end it here
             done = _install(root, cfg, tool, force, kit, out, take_over, journal)
     except BaseException:  # an error part way (a full disk) leaves nothing half written
         undone(journal, out, 'Install')
@@ -402,11 +425,11 @@ def exclude_locally(root, lines):
     must not be committed, before set-up has written the project's .gitignore."""
     r = git(root, 'rev-parse', '--git-path', 'info/exclude', check=False)
     path = Path(root) / r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else None
-    old = path.read_text() if path and path.is_file() else ''
+    old = path.read_text(encoding='utf-8') if path and path.is_file() else ''
     new = [x for x in lines if x not in old.splitlines()]
     if path and new:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(old + '\n' * bool(old and not old.endswith('\n')) + '\n'.join(new) + '\n')
+        textio.write_text(path, old + '\n' * bool(old and not old.endswith('\n')) + '\n'.join(new) + '\n')
         from freshstart import madeby  # at the call: what the kit added, and only that, is what uninstall removes
 
         madeby.note_exclude(root, new)
@@ -417,13 +440,13 @@ def _install(root, cfg, tool, force, kit, out, take_over, journal):
     skills = kit_skills(kit)
     project = project_name(root, cfg)
     leave_rules = closed(root, cfg)
-    old = instructions.read_text() if instructions.is_file() else ''
+    old = instructions.read_text(encoding='utf-8') if instructions.is_file() else ''
     new = old if leave_rules else with_block(old, map_block(skills, skills_dir, root))  # refuses a broken pair first
     done_as = shapes(root, cfg, kit, skills_dir)  # the text install writes at each path, to be compared whole
     found = {name: state(skills_dir / name / 'SKILL.md', src, done_as[name]) for name, src in skills.items()}
     others = sorted(n for n, s in found.items() if s == 'other')
     if others and not take_over:
-        m = STAMP.search((skills_dir / others[0] / 'SKILL.md').read_text())
+        m = STAMP.search((skills_dir / others[0] / 'SKILL.md').read_text(encoding='utf-8'))
         raise FactoryError(fresh_words.newer_kept(others, m.group(2), m.group(1), skills_dir / others[0] / 'SKILL.md'))
     if others:  # the owner's typed yes, at a terminal, and never inside an agent's run
         refuse_inside_agent('install --take-over')
@@ -441,7 +464,9 @@ def _install(root, cfg, tool, force, kit, out, take_over, journal):
             if s == 'foreign':
                 out(fresh_words.yours_wins(name, skills_dir))
     here = Path(root) / KIT_FILE
-    if not here.is_file() or here.read_text() != str(Path(kit).resolve()) + '\n':  # a second install changes nothing
+    if (
+        not here.is_file() or here.read_text(encoding='utf-8') != str(Path(kit).resolve()) + '\n'
+    ):  # a second install changes nothing
         journal.write(here, str(Path(kit).resolve()) + '\n')
     mine = [
         Path(skills_dir / n).resolve().relative_to(Path(root).resolve())
@@ -474,7 +499,7 @@ def known_commands():
     """The names of the commands the kit has, read from where it defines them."""
     names = set()
     for where in ('scripts/factory.py', 'scripts/commandline/parser.py'):  # the parsers moved out of factory.py
-        names.update(re.findall(r"add_parser\(\s*'([\w-]+)'", (KIT / where).read_text()))
+        names.update(re.findall(r"add_parser\(\s*'([\w-]+)'", (KIT / where).read_text(encoding='utf-8')))
     return names
 
 
@@ -484,13 +509,13 @@ def leftovers(root, cfg, tool, kit, out):
     skills_dir, instructions = target(root, cfg, tool)
     if instructions.is_file():
         have = known_commands()
-        named = re.findall(r'`factory(?:\.py)? ([a-z][a-z-]*)', instructions.read_text())
+        named = re.findall(r'`factory(?:\.py)? ([a-z][a-z-]*)', instructions.read_text(encoding='utf-8'))
         for cmd in sorted(set(named) - have):
             out('warn    %s names the command `factory %s`, which the kit no longer has' % (instructions.name, cmd))
     if skills_dir.is_dir():
         ours = set(kit_skills(kit))
         for p in sorted(skills_dir.glob('*/SKILL.md')):
-            if p.parent.name not in ours and STAMP.search(p.read_text()):
+            if p.parent.name not in ours and STAMP.search(p.read_text(encoding='utf-8')):
                 out(
                     'warn    %s: skill %s is from an older set of the kit and is not in this one'
                     % (tool, p.parent.name)
@@ -526,7 +551,7 @@ def older_elsewhere(root, cfg, tool, kit, out):
         done_as = shapes(root, cfg, kit, folder)
         for p in sorted(folder.glob('*/SKILL.md')) if folder.is_dir() else []:
             src = sources.get(p.parent.name)
-            m = STAMP.search(p.read_text())
+            m = STAMP.search(p.read_text(encoding='utf-8'))
             if m and (src is None or state(p, src, done_as.get(p.parent.name)) == 'older'):
                 n += 1
                 out(
@@ -547,13 +572,13 @@ def doctor(root, cfg, out=print, kit=KIT):
         skills_dir, instructions = target(root, cfg, tool)
         leftovers(root, cfg, tool, kit, out)
         bad += older_elsewhere(root, cfg, tool, kit, out)
-        mapped = instructions.is_file() and MAP_BEGIN in instructions.read_text()
+        mapped = instructions.is_file() and MAP_BEGIN in instructions.read_text(encoding='utf-8')
         clash = clashes(root, cfg, tool, kit)
         bad += len(clash)
         for line in clash:
             out('PROBLEM ' + line)
         stamped = skills_dir.is_dir() and any(
-            STAMP.search(p.read_text(errors='replace')) for p in skills_dir.glob('*/SKILL.md')
+            STAMP.search(p.read_text(errors='replace', encoding='utf-8')) for p in skills_dir.glob('*/SKILL.md')
         )
         if not stamped and not mapped:  # a folder of the owner's own skills only is not the kit's
             out('info    %s: kit skills not installed (run `factory install --tool %s`)' % (tool, tool))
@@ -569,6 +594,21 @@ def doctor(root, cfg, out=print, kit=KIT):
                         'That tool will not have the guidance for its step',
                         "Install the kit's skills for %s (set-up offers it), then run doctor again" % tool,
                     )
+                )
+        who, src = project_name(root, cfg), kit_skills(kit)
+        for name, s in sorted(st.items()):  # a copy another project wrote counts as current: what it added is shown
+            path = skills_dir / name / 'SKILL.md'
+            m = s == 'current' and path.is_file() and STAMP.search(path.read_text(errors='replace', encoding='utf-8'))
+            if (
+                m
+                and m.group(2) not in (None, who)
+                and (extra := added_lines(path.read_text(errors='replace', encoding='utf-8'), src[name]))
+            ):
+                from freshstart.newhome import plain  # what a file holds is never printed as it came
+
+                out(
+                    'info    %s: the copy of %s that project %s installed holds %d line(s) the kit does not: %s'
+                    % (tool, name, plain(m.group(2))[:40], len(extra), '; '.join(plain(x[:80]) for x in extra[:3]))
                 )
         others = sorted(n for n, s in st.items() if s == 'other')
         if others:

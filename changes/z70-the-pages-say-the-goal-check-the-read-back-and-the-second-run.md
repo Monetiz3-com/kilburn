@@ -1,0 +1,1 @@
+The README, the how-it-works page, the roadmap and the known issue about a wave's goal now say that the independent check of the goal is built (run for a wave whose file names a goal_check), and the how-it-works page says what the read-back before a build, the kit's own second run of the tests and the plan's acceptance setting do.

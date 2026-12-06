@@ -63,8 +63,7 @@ class TheSecretsListSaysHowMuchWasRead(unittest.TestCase):
             kept = lookscan.tracked_said(Path('.'), {})
         line = next(x for x in kept if 'look like secrets' in x)
         self.assertIn('300 of 1000', line)
-        self.assertIn('and 4 more', line)
-        self.assertIn('config/a4.env', line)
+        self.assertIn('config/ (9 files)', line)  # nine of one folder: the folder, once, with its count
         self.assertNotIn('config/a5.env', line)
         self.assertIn('rotated', line)
 

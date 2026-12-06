@@ -6,6 +6,8 @@ repository are `sfk/hidden.py`, in the core. Messages name a wave and a fault, n
 import json
 from pathlib import Path
 
+from hostos import textio
+
 from sfk import gateprofile, queue, tasks, words
 from sfk import hidden as core
 from sfk.common import git, run, tree_read, tree_write
@@ -48,7 +50,7 @@ def plant(work):
 
 def _record(root):
     try:
-        data = json.loads((Path(root) / '.factory' / PLANTED).read_text())
+        data = json.loads((Path(root) / '.factory' / PLANTED).read_text(encoding='utf-8'))
         return data if isinstance(data, dict) else {}
     except (OSError, ValueError):
         return {}
@@ -109,7 +111,7 @@ def prove_waves(root, cfg, main_sha, out=print):
     if record != before:  # nothing is written on a pass that proved nothing
         path = Path(root) / '.factory' / PLANTED
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(record, sort_keys=True))
+        textio.write_text(path, json.dumps(record, sort_keys=True))
     return record
 
 
